@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { Link, useSearchParams } from 'react-router';
 import {
   AlertTriangle, BookOpenCheck, ChevronDown, ChevronUp, History, Info, Plus, Power, RefreshCw, Thermometer,
 } from 'lucide-react';
@@ -20,6 +21,7 @@ import { formatTemperatureRange } from '@/utils/temperature';
 import { cn } from '@/utils/cn';
 import { LABEL_TEMPLATES, setKitchenLabelTemplate, type LabelTemplateId } from '@/utils/labelTemplates';
 import { EXPIRY_MONTHS_MAX, EXPIRY_MONTHS_MIN, parseExpiryMonths, toastAvisoValidade } from '@/utils/expiryWarning';
+import { RULES_TABS, nextRulesTab, parseRulesTab, showBlockingBadge, type RulesTab } from '@/utils/rulesTabs';
 import { BLOQUEADO_NAO_IMPRIME, confirmaBloqueio, semRegraResumo, toastBloqueio, usaDiasDoCadastro } from '@/utils/semRegra';
 
 const SOURCE_TYPE_LABEL: Record<RuleSourceType, string> = {
@@ -80,6 +82,20 @@ export function ShelfLifeRulesPage() {
   const [settingsBusy, setSettingsBusy] = useState(false);
 
   const missingRequest = useRef(0);
+  const rulesRequest = useRef(0);
+  const focusedHighlight = useRef<string | null>(null);
+
+  const [searchParams, setSearchParams] = useSearchParams();
+  const tab = parseRulesTab(searchParams.get('aba'));
+  const [highlightId, setHighlightId] = useState<string | null>(null);
+
+  function selectTab(next: RulesTab) {
+    setSearchParams((current) => {
+      const params = new URLSearchParams(current);
+      if (next === 'regras') params.delete('aba'); else params.set('aba', next);
+      return params;
+    }, { replace: true });
+  }
 
   async function saveExpiryMonths(value: number | null) {
     setSettingsBusy(true);
@@ -192,6 +208,7 @@ export function ShelfLifeRulesPage() {
   useEffect(() => { setPage(1); }, [productId, category, storageType, includeInactive]);
 
   const fetchRules = useCallback(async () => {
+    const request = ++rulesRequest.current;
     setLoading(true);
     setLoadError('');
     const filters: RuleFilters = {
@@ -203,17 +220,31 @@ export function ShelfLifeRulesPage() {
     };
     try {
       const { data } = await ruleApi.list(filters);
+      if (request !== rulesRequest.current) return; // resposta antiga: descarta
       setRules(data.data);
       setMeta({ total: data.meta.total, totalPages: data.meta.totalPages, page: data.meta.page });
     } catch (error) {
+      if (request !== rulesRequest.current) return;
       setRules([]);
       setLoadError(extractError(error));
     } finally {
-      setLoading(false);
+      if (request === rulesRequest.current) setLoading(false);
     }
   }, [page, productId, category, storageType, includeInactive]);
 
   useEffect(() => { void fetchRules(); }, [fetchRules]);
+
+  // Regra recém-criada na aba "Sem regra": rola até ela quando estiver na lista; o destaque some sozinho.
+  useEffect(() => {
+    if (!highlightId || tab !== 'regras' || loading) return;
+    const element = document.getElementById(`regra-${highlightId}`);
+    if (element) {
+      element.scrollIntoView({ block: 'center', behavior: 'smooth' });
+      if (focusedHighlight.current !== highlightId) { focusedHighlight.current = highlightId; element.focus({ preventScroll: true }); }
+    }
+    const timer = window.setTimeout(() => setHighlightId(null), 6000);
+    return () => window.clearTimeout(timer);
+  }, [highlightId, tab, loading, rules]);
 
   async function deactivate(rule: ShelfLifeRule) {
     setBusy(true);
@@ -256,109 +287,182 @@ export function ShelfLifeRulesPage() {
         </span>
       </div>
 
-      <RequireRuleCard
-        settings={settings}
-        error={settingsError}
-        busy={settingsBusy}
-        onRetry={() => void fetchSettings()}
-        onToggle={() => {
-          if (!settings || settingsBusy) return;
-          if (settings.requireValidatedRule) void saveRequirement(false);
-          else void askEnable();
+      <div
+        role="tablist"
+        aria-label="Seções de Regras de validade"
+        className="flex gap-1 overflow-x-auto border-b border-slate-200"
+        onKeyDown={(event) => {
+          const next = nextRulesTab(tab, event.key);
+          if (!next) return;
+          event.preventDefault();
+          selectTab(next);
+          document.getElementById(`aba-${next}`)?.focus();
         }}
-      />
-
-      {settings && <KitchenTemplateCard settings={settings} busy={settingsBusy} onSave={(value) => void saveLabelTemplate(value)} />}
-
-      {settings && <ExpiryWarningCard settings={settings} busy={settingsBusy} onSave={(value) => void saveExpiryMonths(value)} />}
-
-      <MissingRulesSection
-        blocking={settings?.requireValidatedRule === true}
-        items={missing}
-        meta={missingMeta}
-        loading={missingLoading}
-        error={missingError}
-        onRetry={() => void fetchMissing()}
-        onCreate={(item, storage) => setDialog({
-          kind: 'create',
-          prefill: { productId: item.id, productLabel: `${item.name} — ${item.brand}`, storageType: storage },
-        })}
-      />
-
-      <div className="card grid grid-cols-1 gap-3 bg-white p-4 sm:p-5 md:grid-cols-2 xl:grid-cols-5">
-        <select className="input text-xs" aria-label="Filtrar por produto" value={productId} onChange={(e) => setProductId(e.target.value)}>
-          <option value="">Todos os produtos</option>
-          {products.map((product) => <option key={product.id} value={product.id}>{product.name} — {product.brand}</option>)}
-        </select>
-        <select className="input text-xs" aria-label="Filtrar por categoria" value={category} onChange={(e) => setCategory(e.target.value)}>
-          <option value="">Todas as categorias</option>
-          {categories.map((item) => <option key={item} value={item}>{item}</option>)}
-        </select>
-        <select className="input text-xs" aria-label="Filtrar por armazenamento" value={storageType} onChange={(e) => setStorageType(e.target.value as StorageType | '')}>
-          <option value="">Todo armazenamento</option>
-          <option value="REFRIGERADO">Refrigerado</option>
-          <option value="CONGELADO">Congelado</option>
-          <option value="AMBIENTE">Ambiente</option>
-        </select>
-        <label className="flex min-h-[2.5rem] items-center gap-2 text-xs font-semibold text-slate-600">
-          <input
-            type="checkbox"
-            className="h-4 w-4 accent-brand-600"
-            checked={includeInactive}
-            onChange={(e) => setIncludeInactive(e.target.checked)}
-          />
-          Mostrar inativas
-        </label>
-        <div className="flex items-center gap-2">
-          <button type="button" onClick={() => void fetchRules()} className="btn btn-outline btn-sm gap-1.5">
-            <RefreshCw className={cn('h-3.5 w-3.5', loading && 'animate-spin')} />
-            <span>Atualizar</span>
-          </button>
-          {hasFilters && (
+      >
+        {RULES_TABS.map((id) => {
+          const selected = tab === id;
+          const alert = id === 'sem-regra' && showBlockingBadge(settings?.requireValidatedRule, missingMeta.total);
+          const unknownAlert = id === 'sem-regra' && settings?.requireValidatedRule === true && Boolean(missingError);
+          const count = id === 'regras' ? (loading ? null : meta.total)
+            : id === 'sem-regra' ? ((missingLoading && missing.length === 0) || missingError ? null : missingMeta.total)
+              : null;
+          const label = id === 'regras' ? 'Regras' : id === 'sem-regra' ? 'Sem regra' : 'Ajustes da cozinha';
+          return (
             <button
+              key={id}
+              id={`aba-${id}`}
               type="button"
-              className="btn btn-ghost btn-sm text-slate-500"
-              onClick={() => { setProductId(''); setCategory(''); setStorageType(''); setIncludeInactive(false); }}
+              role="tab"
+              aria-selected={selected}
+              aria-controls={`painel-${id}`}
+              tabIndex={selected ? 0 : -1}
+              onClick={() => selectTab(id)}
+              className={cn(
+                'inline-flex min-h-11 shrink-0 items-center gap-1.5 border-b-2 px-4 text-sm font-bold transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-brand-500',
+                selected ? 'border-brand-500 text-charcoal-800' : 'border-transparent text-slate-500 hover:text-charcoal-800',
+              )}
             >
-              Limpar filtros
+              <span>{label}</span>
+              {unknownAlert && (
+                <span className="rounded-full bg-red-600 px-2 py-0.5 text-xs font-bold text-white">
+                  <span aria-hidden="true">!</span>
+                  <span className="sr-only">não foi possível verificar produtos bloqueados</span>
+                </span>
+              )}
+              {count !== null && (
+                alert ? (
+                  <span className="rounded-full bg-red-600 px-2 py-0.5 text-xs font-bold text-white">
+                    <span aria-hidden="true">{count}</span>
+                    <span className="sr-only">{count === 1 ? ' produto bloqueado: não imprime' : ' produtos bloqueados: não imprimem'}</span>
+                  </span>
+                ) : (
+                  <span className="text-slate-400">({count})</span>
+                )
+              )}
             </button>
-          )}
-        </div>
+          );
+        })}
       </div>
 
-      {loading ? (
-        <InlineLoader text="Carregando regras…" />
-      ) : loadError ? (
-        <div role="alert" className="flex items-start gap-2.5 rounded-xl border border-rose-200 bg-rose-50 p-4 text-xs font-semibold text-rose-700">
-          <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0" />
-          <span className="min-w-0 flex-1 break-words">{loadError}</span>
-          <button type="button" className="btn btn-outline btn-sm" onClick={() => void fetchRules()}>Tentar de novo</button>
+      {tab === 'regras' && (
+        <div id="painel-regras" role="tabpanel" aria-labelledby="aba-regras" className="space-y-6">
+          <div className="card grid grid-cols-1 gap-3 bg-white p-4 sm:p-5 md:grid-cols-2 xl:grid-cols-5">
+            <select className="input text-xs" aria-label="Filtrar por produto" value={productId} onChange={(e) => setProductId(e.target.value)}>
+              <option value="">Todos os produtos</option>
+              {products.map((product) => <option key={product.id} value={product.id}>{product.name} — {product.brand}</option>)}
+            </select>
+            <select className="input text-xs" aria-label="Filtrar por categoria" value={category} onChange={(e) => setCategory(e.target.value)}>
+              <option value="">Todas as categorias</option>
+              {categories.map((item) => <option key={item} value={item}>{item}</option>)}
+            </select>
+            <select className="input text-xs" aria-label="Filtrar por armazenamento" value={storageType} onChange={(e) => setStorageType(e.target.value as StorageType | '')}>
+              <option value="">Todo armazenamento</option>
+              <option value="REFRIGERADO">Refrigerado</option>
+              <option value="CONGELADO">Congelado</option>
+              <option value="AMBIENTE">Ambiente</option>
+            </select>
+            <label className="flex min-h-[2.5rem] items-center gap-2 text-xs font-semibold text-slate-600">
+              <input
+                type="checkbox"
+                className="h-4 w-4 accent-brand-600"
+                checked={includeInactive}
+                onChange={(e) => setIncludeInactive(e.target.checked)}
+              />
+              Mostrar inativas
+            </label>
+            <div className="flex items-center gap-2">
+              <button type="button" onClick={() => void fetchRules()} className="btn btn-outline btn-sm gap-1.5">
+                <RefreshCw className={cn('h-3.5 w-3.5', loading && 'animate-spin')} />
+                <span>Atualizar</span>
+              </button>
+              {hasFilters && (
+                <button
+                  type="button"
+                  className="btn btn-ghost btn-sm text-slate-500"
+                  onClick={() => { setProductId(''); setCategory(''); setStorageType(''); setIncludeInactive(false); }}
+                >
+                  Limpar filtros
+                </button>
+              )}
+            </div>
+          </div>
+
+          {loading ? (
+            <InlineLoader text="Carregando regras…" />
+          ) : loadError ? (
+            <div role="alert" className="flex items-start gap-2.5 rounded-xl border border-rose-200 bg-rose-50 p-4 text-xs font-semibold text-rose-700">
+              <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0" />
+              <span className="min-w-0 flex-1 break-words">{loadError}</span>
+              <button type="button" className="btn btn-outline btn-sm" onClick={() => void fetchRules()}>Tentar de novo</button>
+            </div>
+          ) : rules.length === 0 ? (
+            <EmptyState
+              icon="📋"
+              title="Nenhuma regra encontrada"
+              desc={hasFilters
+                ? 'Nenhuma regra corresponde aos filtros. Sem regra, a etiqueta usa o prazo do cadastro do produto, com aviso.'
+                : 'Sem regra validada, a etiqueta usa o prazo do cadastro do produto, com aviso. Cadastre uma regra com fonte e responsável.'}
+              action={<button type="button" className="btn btn-primary" onClick={() => setDialog({ kind: 'create' })}><Plus className="h-4 w-4" /> Nova regra</button>}
+            />
+          ) : (
+            <>
+              <ul className="space-y-3">
+                {rules.map((rule) => (
+                  <li key={rule.id}>
+                    <RuleCard
+                      rule={rule}
+                      highlight={rule.id === highlightId}
+                      onVersion={() => setDialog({ kind: 'version', rule })}
+                      onHistory={() => setDialog({ kind: 'history', rule })}
+                      onDeactivate={() => setDialog({ kind: 'deactivate', rule })}
+                    />
+                  </li>
+                ))}
+              </ul>
+              <Pagination page={meta.page} totalPages={meta.totalPages} onPage={setPage} />
+            </>
+          )}
         </div>
-      ) : rules.length === 0 ? (
-        <EmptyState
-          icon="📋"
-          title="Nenhuma regra encontrada"
-          desc={hasFilters
-            ? 'Nenhuma regra corresponde aos filtros. Sem regra, a etiqueta usa o prazo do cadastro do produto, com aviso.'
-            : 'Sem regra validada, a etiqueta usa o prazo do cadastro do produto, com aviso. Cadastre uma regra com fonte e responsável.'}
-          action={<button type="button" className="btn btn-primary" onClick={() => setDialog({ kind: 'create' })}><Plus className="h-4 w-4" /> Nova regra</button>}
-        />
-      ) : (
-        <>
-          <ul className="space-y-3">
-            {rules.map((rule) => (
-              <li key={rule.id}>
-                <RuleCard
-                  rule={rule}
-                  onVersion={() => setDialog({ kind: 'version', rule })}
-                  onHistory={() => setDialog({ kind: 'history', rule })}
-                  onDeactivate={() => setDialog({ kind: 'deactivate', rule })}
-                />
-              </li>
-            ))}
-          </ul>
-          <Pagination page={meta.page} totalPages={meta.totalPages} onPage={setPage} />
-        </>
+      )}
+
+      {tab === 'sem-regra' && (
+        <div id="painel-sem-regra" role="tabpanel" aria-labelledby="aba-sem-regra" className="space-y-6">
+          <MissingRulesSection
+            blocking={settings?.requireValidatedRule === true}
+            items={missing}
+            meta={missingMeta}
+            loading={missingLoading}
+            error={missingError}
+            onRetry={() => void fetchMissing()}
+            onCreate={(item, storage) => setDialog({
+              kind: 'create',
+              prefill: { productId: item.id, productLabel: `${item.name} — ${item.brand}`, storageType: storage },
+            })}
+          />
+        </div>
+      )}
+
+      {tab === 'ajustes' && (
+        <div id="painel-ajustes" role="tabpanel" aria-labelledby="aba-ajustes" className="space-y-6">
+          <RequireRuleCard
+            settings={settings}
+            error={settingsError}
+            busy={settingsBusy}
+            onRetry={() => void fetchSettings()}
+            onToggle={() => {
+              if (!settings || settingsBusy) return;
+              if (settings.requireValidatedRule) void saveRequirement(false);
+              else void askEnable();
+            }}
+          />
+          {settings && <KitchenTemplateCard settings={settings} busy={settingsBusy} onSave={(value) => void saveLabelTemplate(value)} />}
+
+          {settings && <ExpiryWarningCard settings={settings} busy={settingsBusy} onSave={(value) => void saveExpiryMonths(value)} />}
+          <p className="text-xs leading-relaxed text-slate-500">
+            O cabeçalho do relatório (nome da cozinha e responsável técnico) fica em <Link to="/reports" className="font-semibold text-brand-700 underline">Relatório</Link>.
+            O registro de temperatura dos equipamentos fica em <Link to="/equipment" className="font-semibold text-brand-700 underline">Temperaturas</Link>.
+          </p>
+        </div>
       )}
 
       {(dialog?.kind === 'create' || dialog?.kind === 'version') && (
@@ -368,7 +472,27 @@ export function ShelfLifeRulesPage() {
           products={products}
           categories={categories}
           onClose={() => setDialog(null)}
-          onSaved={(message) => { toast(message, 'success'); setDialog(null); void fetchRules(); void fetchMissing(); }}
+          onSaved={(message, created) => {
+            toast(message, 'success');
+            const fromMissing = dialog.kind === 'create' && Boolean(dialog.prefill);
+            setDialog(null);
+            if (fromMissing && created) {
+              // Filtra pelo alvo da regra criada (produto, ou categoria se for de categoria), para ela aparecer
+              // mesmo fora da página 1, e a destaca.
+              const nextProduct = created.productId ?? '';
+              const nextCategory = created.productId ? '' : (created.category ?? '');
+              const changes = productId !== nextProduct || category !== nextCategory || storageType !== ''
+                || includeInactive || page !== 1;
+              setProductId(nextProduct); setCategory(nextCategory); setStorageType(''); setIncludeInactive(false); setPage(1);
+              setHighlightId(created.id);
+              selectTab('regras');
+              void fetchMissing();
+              // Com filtro novo, o efeito de filtros já busca; só busca à mão se nada mudou.
+              if (!changes) void fetchRules();
+              return;
+            }
+            void fetchRules(); void fetchMissing();
+          }}
         />
       )}
       {dialog?.kind === 'history' && <HistoryDialog rule={dialog.rule} onClose={() => setDialog(null)} />}
@@ -645,12 +769,12 @@ function MissingRulesSection({ blocking, items, meta, loading, error, onRetry, o
 }
 
 // ── Cartão ────────────────────────────────────────────────
-function RuleCard({ rule, onVersion, onHistory, onDeactivate }: {
-  rule: ShelfLifeRule; onVersion: () => void; onHistory: () => void; onDeactivate: () => void;
+function RuleCard({ rule, highlight, onVersion, onHistory, onDeactivate }: {
+  rule: ShelfLifeRule; highlight?: boolean; onVersion: () => void; onHistory: () => void; onDeactivate: () => void;
 }) {
   const range = formatTemperatureRange(rule.minTemperature, rule.maxTemperature);
   return (
-    <div className={cn('card flex flex-col gap-4 p-4 sm:p-5 lg:flex-row lg:items-start lg:justify-between', !rule.active && 'bg-slate-50 opacity-80')}>
+    <div id={`regra-${rule.id}`} tabIndex={-1} className={cn('card flex flex-col gap-4 p-4 sm:p-5 lg:flex-row lg:items-start lg:justify-between', !rule.active && 'bg-slate-50 opacity-80', highlight && 'ring-2 ring-brand-500', 'focus:outline-none')}>
       <div className="min-w-0 flex-1 space-y-2">
         <div className="flex flex-wrap items-center gap-2">
           <h3 className="min-w-0 break-words text-base font-bold text-charcoal-800">{targetName(rule)}</h3>
@@ -732,7 +856,7 @@ function RuleFormDialog({ rule, prefill, products, categories, onClose, onSaved 
   products: Product[];
   categories: string[];
   onClose: () => void;
-  onSaved: (message: string) => void;
+  onSaved: (message: string, created?: ShelfLifeRule) => void;
 }) {
   const isVersion = rule !== null;
   const today = useMemo(todayLocal, []);
@@ -807,8 +931,8 @@ function RuleFormDialog({ rule, prefill, products, categories, onClose, onSaved 
           storageType: form.storageType,
           ...(form.target === 'product' ? { productId: form.productId } : { category: form.category.trim() }),
         };
-        await ruleApi.create(payload);
-        onSaved('Regra criada.');
+        const { data } = await ruleApi.create(payload);
+        onSaved('Regra criada.', data.data);
       }
     } catch (err) {
       setError(extractError(err));

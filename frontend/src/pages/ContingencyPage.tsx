@@ -112,6 +112,11 @@ export function ContingencyPage() {
 
   return (
     <div className="space-y-6">
+      <div className="lg:hidden">
+        <h1 className="page-title">Plano B</h1>
+        <p className="page-subtitle">Etiquetas de papel usadas quando a rede caiu</p>
+      </div>
+
       <div role="note" className="flex items-start gap-3 rounded-2xl border border-amber-200 bg-amber-50 p-4 text-sm text-amber-950">
         <FileText className="mt-0.5 h-5 w-5 shrink-0 text-amber-600" aria-hidden="true" />
         <p>
