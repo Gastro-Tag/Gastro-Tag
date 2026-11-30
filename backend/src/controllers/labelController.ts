@@ -14,8 +14,8 @@ const labelFields = z.object({
   lotId:       z.string().uuid().optional(),
   originalExpiryDate: dateSchema.optional(),
   openedAt:    dateSchema.optional(),
-  storageType: z.enum(['REFRIGERADO', 'CONGELADO']),
-  // Medição em °C; o servidor arredonda a uma casa e gera o texto impresso ("4,0 °C").
+  storageType: z.enum(['REFRIGERADO', 'CONGELADO', 'AMBIENTE']),
+  // Medição em °C (não vem em temperatura ambiente); o servidor arredonda a uma casa e gera o texto impresso ("4,0 °C").
   // zod 4 já recusa NaN e Infinity em z.number().
   storageTemperature: z.number({
     error: (issue) => (issue.input === undefined
@@ -32,7 +32,22 @@ const oneExpirySource = (data: { lotId?: string; originalExpiryDate?: string }) 
   Boolean(data.lotId) !== Boolean(data.originalExpiryDate);
 const expirySourceError = { message: 'Escolha um lote ou informe a validade da embalagem.' };
 
-const previewSchema = labelFields.refine(oneExpirySource, expirySourceError);
+/**
+ * Temperatura conforme o armazenamento: em temperatura ambiente não pode vir; nos outros é obrigatória
+ * na etiqueta e no Dividir (`required`) e opcional nas prévias (sem ela a faixa da regra não é conferida).
+ */
+const temperatureForStorage = (required: boolean) =>
+  (data: { storageType: string; storageTemperature?: number }, ctx: z.RefinementCtx) => {
+    if (data.storageType === 'AMBIENTE') {
+      if (data.storageTemperature !== undefined) {
+        ctx.addIssue({ code: 'custom', path: ['storageTemperature'], message: 'Produto em temperatura ambiente não leva temperatura.' });
+      }
+    } else if (required && data.storageTemperature === undefined) {
+      ctx.addIssue({ code: 'custom', path: ['storageTemperature'], message: 'Informe a temperatura medida em °C.' });
+    }
+  };
+
+const previewSchema = labelFields.refine(oneExpirySource, expirySourceError).superRefine(temperatureForStorage(false));
 
 // Token do operador confirmado com PIN no totem (POST /totem/operators/verify).
 const handlerTokenSchema = z.string().min(1).max(2000).optional();
@@ -59,7 +74,6 @@ const measurementFields = {
 
 const createSchema = labelFields.extend({
   ...measurementFields,
-  storageTemperature: labelFields.shape.storageTemperature.unwrap(),
   lot: z.string().trim().min(1).max(60).refine((value) => !value.includes('\u0000'), 'Lote inválido.').optional(),
   responsibleName: responsibleNameSchema.optional(),
   handlerToken: handlerTokenSchema,
@@ -68,14 +82,15 @@ const createSchema = labelFields.extend({
   .refine(nameOrHandler, nameOrHandlerError)
   .refine((data) => (data.lotId ? !data.lot : Boolean(data.lot)), {
     message: 'Informe o lote da embalagem.',
-  });
+  })
+  .superRefine(temperatureForStorage(true));
 const filterFields = z.object({
   productId: z.string().uuid().optional(),
   userId: z.string().uuid().optional(),
   q: z.string().max(120).optional(),
   from: dateSchema.optional(),
   to: dateSchema.optional(),
-  storageType: z.enum(['REFRIGERADO', 'CONGELADO']).optional(),
+  storageType: z.enum(['REFRIGERADO', 'CONGELADO', 'AMBIENTE']).optional(),
   status: z.enum(['ATIVA', 'ENCERRADA']).optional(),
   // Pela data da cozinha. Faz sentido junto com status=ATIVA.
   due: z.enum(['expired', 'today', 'upcoming']).optional(),
@@ -124,24 +139,24 @@ const closeSchema = z.object({
   message: 'Descreva o motivo do descarte na observação (mínimo 3 caracteres).',
 });
 
-const splitPreviewSchema = z.object({
+const splitFields = z.object({
   storageType: labelFields.shape.storageType,
   storageTemperature: labelFields.shape.storageTemperature,
 });
+const splitPreviewSchema = splitFields.superRefine(temperatureForStorage(false));
 
-const splitSchema = splitPreviewSchema.extend({
+const splitSchema = splitFields.extend({
   ...measurementFields,
   count: z.number({
     error: (issue) => (issue.input === undefined ? 'Informe a quantidade de etiquetas.' : 'Quantidade inválida.'),
   })
     .int('A quantidade deve ser um número inteiro.')
     .min(1, 'A quantidade deve ser de 1 a 20 etiquetas.').max(20, 'A quantidade deve ser de 1 a 20 etiquetas.'),
-  storageTemperature: labelFields.shape.storageTemperature.unwrap(),
   responsibleName: responsibleNameSchema.optional(),
   handlerToken: handlerTokenSchema,
   closeParent: z.boolean().optional(),
   requestId: z.string().uuid().optional(),
-}).refine(nameOrHandler, nameOrHandlerError);
+}).refine(nameOrHandler, nameOrHandlerError).superRefine(temperatureForStorage(true));
 
 const actor = (req: Request) => ({ id: req.user!.sub, name: req.user!.name, role: req.user!.role });
 

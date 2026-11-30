@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import { labelApi } from '@/services';
 import { extractError, extractErrorCode } from '@/services/api';
 import type { SplitPreview, StorageType } from '@/types';
+import { hasTemperature } from '@/utils/temperature';
 
 export type SplitPreviewState =
   | { status: 'loading' }
@@ -16,11 +17,13 @@ export function useSplitPreview(parentId: string | null, storageType: StorageTyp
     if (!parentId) return;
     let active = true;
     setState({ status: 'loading' });
-    labelApi.splitPreview(parentId, { storageType, storageTemperature: temperature ?? undefined })
+    // Ambiente nunca envia temperatura (o servidor responde 422).
+    const sent = hasTemperature(storageType) ? temperature ?? undefined : undefined;
+    labelApi.splitPreview(parentId, { storageType, storageTemperature: sent })
       .then(({ data }) => { if (active) setState({ status: 'ok', data: data.data }); })
       .catch((error) => { if (active) setState({ status: 'error', message: extractError(error), code: extractErrorCode(error) }); });
     return () => { active = false; };
-  }, [parentId, storageType, temperature]);
+  }, [parentId, storageType, hasTemperature(storageType) ? temperature : null]); // eslint-disable-line react-hooks/exhaustive-deps
 
   return state;
 }

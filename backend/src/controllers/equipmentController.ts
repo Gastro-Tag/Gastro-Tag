@@ -33,6 +33,7 @@ const rangeOrder = [
 
 const createSchema = z.strictObject({
   name: nameSchema,
+  // Só geladeira e freezer: temperatura ambiente não é equipamento com faixa (AMBIENTE → 422).
   storageType: z.enum(['REFRIGERADO', 'CONGELADO'], { error: 'Escolha o tipo de armazenamento do equipamento.' }),
   minTemperature: temperature('A temperatura mínima'),
   maxTemperature: temperature('A temperatura máxima'),

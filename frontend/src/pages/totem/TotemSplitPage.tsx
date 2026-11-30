@@ -1,21 +1,22 @@
 import { useEffect, useRef, useState } from 'react';
 import { useNavigate, useParams } from 'react-router';
 import {
-  AlertTriangle, ArrowLeft, Check, CheckCircle2, Minus, Plus, Printer, Refrigerator, Scissors, Snowflake, Thermometer, User,
+  AlertTriangle, ArrowLeft, Check, CheckCircle2, Minus, Plus, Printer, Scissors, Thermometer, User,
 } from 'lucide-react';
+import { StorageIcon } from '@/components/ui/StorageIcon';
 import { labelApi, productApi } from '@/services';
 import { extractError } from '@/services/api';
 import { RULE_REQUIRED_CODE } from '@/utils/semRegra';
 import type { Label, Product, SplitResult, StorageType, TemperatureSource } from '@/types';
 import { Spinner } from '@/components/ui/Spinner';
 import { KeyboardSheet } from '@/components/totem/KeyboardSheet';
-import { Centered, FieldButton, TempButton, storagesOf } from '@/pages/totem/TotemLabelPage';
+import { Centered, FieldButton, TempButton } from '@/pages/totem/TotemLabelPage';
 import { useSplitPreview } from '@/hooks/useSplitPreview';
 import { useTotemStore } from '@/store/totemStore';
 import { formatBR } from '@/utils/date';
-import { DEFAULT_TEMP, STORAGE_LABEL, getHandlerToken, getOperator, weekdayShort } from '@/utils/totem';
+import { DEFAULT_TEMP, STORAGE_LABEL, getHandlerToken, getOperator, printStep, storagesOf, weekdayShort } from '@/utils/totem';
 import { printSplitChildren } from '@/utils/split';
-import { formatTemperatureRange, formatTemperatureShort, parseTemperature, resolveTemperatureSource, temperatureDraft } from '@/utils/temperature';
+import { formatTemperatureRange, formatTemperatureShort, hasTemperature, parseTemperature, resolveTemperatureSource, temperatureDraft, temperaturePayload } from '@/utils/temperature';
 import { createRequestKeeper } from '@/utils/requestId';
 import { isHandlerInvalid } from '@/utils/handler';
 import { cn } from '@/utils/cn';
@@ -92,6 +93,9 @@ export function TotemSplitPage() {
   }, [done, seconds, navigate]);
 
   const confirmedTemp = temps[storage];
+  const needsTemp = hasTemperature(storage);
+  // Ambiente não tem temperatura: o botão já é DIVIDIR E IMPRIMIR.
+  const tempPending = printStep(storage, confirmedTemp) === 'temperatura';
   const preview = useSplitPreview(parent?.id ?? null, storage, confirmedTemp ?? null);
   const canPrint = Boolean(parent && preview.status === 'ok' && !submitting);
 
@@ -111,15 +115,15 @@ export function TotemSplitPage() {
     const responsible = getOperator();
     if (!responsible) { syncOperator(); openOperatorSheet(); return; }
     const temperature = temps[storage];
-    if (temperature === undefined) { setSheet(true); return; }
+    if (printStep(storage, temperature) === 'temperatura') { setSheet(true); return; }
 
     lock.current = true;
     setSubmitting(true);
     setSubmitError('');
     let created: SplitResult | null = null;
     try {
-      const payload = { count, storageType: storage, storageTemperature: temperature, responsibleName: responsible, closeParent };
-      const { data } = await labelApi.split(parent.id, { ...payload, handlerToken: getHandlerToken() || undefined, temperatureSource: tempSources[storage], requestId: requests.idFor({ ...payload, parentId: parent.id }) });
+      const payload = { count, storageType: storage, ...(hasTemperature(storage) && temperature !== undefined ? { storageTemperature: temperature } : {}), responsibleName: responsible, closeParent };
+      const { data } = await labelApi.split(parent.id, { ...payload, handlerToken: getHandlerToken() || undefined, ...temperaturePayload(storage, temperature, tempSources[storage]), requestId: requests.idFor({ ...payload, parentId: parent.id }) });
       created = data.data;
       requests.reset(); // a próxima divisão, mesmo igual, é outro pedido
       await printSplitChildren(created, logo(), preview.data.fractionedAt);
@@ -261,13 +265,12 @@ export function TotemSplitPage() {
         ) : (
           <div className="grid grid-cols-1 gap-2 sm:grid-cols-2 sm:gap-3">
             {labels.map((label) => {
-              const StorageIcon = label.storageType === 'REFRIGERADO' ? Refrigerator : Snowflake;
               return (
                 <button
                   key={label.id} type="button" onClick={() => choose(label)}
                   className="flex min-h-[96px] min-w-0 touch-manipulation items-center gap-3 rounded-2xl border-4 border-slate-200 bg-white px-4 py-3 text-left active:scale-[0.98] sm:gap-4 sm:px-5"
                 >
-                  <StorageIcon className={cn('h-8 w-8 shrink-0', label.storageType === 'REFRIGERADO' ? 'text-sky-600' : 'text-indigo-600')} />
+                  <StorageIcon type={label.storageType} className="h-8 w-8 shrink-0" />
                   <span className="min-w-0 flex-1">
                     <span className="block font-mono text-2xl font-extrabold">{label.shortCode}</span>
                     <span className="block break-words text-base font-semibold text-slate-500 sm:text-lg">
@@ -321,9 +324,8 @@ export function TotemSplitPage() {
         </div>
       </div>
 
-      <div className={cn('grid gap-2 sm:gap-3', storagesOf(product).length > 1 ? 'grid-cols-2' : 'grid-cols-1')}>
+      <div className={cn('grid gap-2 sm:gap-3', storagesOf(product).length === 2 && 'grid-cols-2', storagesOf(product).length >= 3 && 'grid-cols-1 sm:grid-cols-3', storagesOf(product).length === 1 && 'grid-cols-1')}>
         {storagesOf(product).map((type) => {
-          const Icon = type === 'REFRIGERADO' ? Refrigerator : Snowflake;
           const selected = storage === type;
           return (
             <button
@@ -334,7 +336,7 @@ export function TotemSplitPage() {
                 selected ? 'border-brand-500 bg-orange-50/50' : 'border-slate-200 bg-white',
               )}
             >
-              <Icon className={cn('h-8 w-8 shrink-0 sm:h-10 sm:w-10', type === 'REFRIGERADO' ? 'text-sky-600' : 'text-indigo-600')} />
+              <StorageIcon type={type} className="h-8 w-8 shrink-0 sm:h-10 sm:w-10" />
               <span className="min-w-0 text-xl font-extrabold sm:text-3xl">{STORAGE_LABEL[type]}</span>
               {selected && (
                 <span className="absolute right-2 top-2 flex h-7 w-7 items-center justify-center rounded-full bg-brand-500 text-white">
@@ -378,8 +380,8 @@ export function TotemSplitPage() {
         <Warn>Prazo do cadastro do produto, sem regra validada.</Warn>
       )}
 
-      <div className="grid grid-cols-1 gap-2 sm:grid-cols-2 sm:gap-3">
-        <TempButton suggested={DEFAULT_TEMP[storage]} confirmed={confirmedTemp} range={range} onClick={() => setSheet(true)} />
+      <div className={cn('grid grid-cols-1 gap-2 sm:gap-3', needsTemp && 'sm:grid-cols-2')}>
+        {hasTemperature(storage) && <TempButton suggested={DEFAULT_TEMP[storage]} confirmed={confirmedTemp} range={range} onClick={() => setSheet(true)} />}
         <FieldButton icon={<User className="h-6 w-6" />} label="Responsável" value={operator || 'Informar'} onClick={openOperatorSheet} warn={!operator} />
       </div>
 
@@ -415,12 +417,12 @@ export function TotemSplitPage() {
           {submitting ? <Spinner size="md" className="text-white" /> : (
             <>
               <span className="flex items-center gap-2 sm:gap-3">
-                {confirmedTemp === undefined
+                {tempPending
                   ? <><Thermometer className="h-6 w-6 shrink-0 sm:h-8 sm:w-8" /> CONFIRMAR TEMPERATURA</>
                   : <><Scissors className="h-6 w-6 shrink-0 sm:h-8 sm:w-8" /> DIVIDIR E IMPRIMIR ({count})</>}
               </span>
               <span className="mt-1 text-sm font-semibold opacity-90 sm:text-lg">
-                {confirmedTemp === undefined
+                {tempPending && hasTemperature(storage)
                   ? `Antes de imprimir · sugerida ${formatTemperatureShort(DEFAULT_TEMP[storage])}`
                   : `${STORAGE_LABEL[storage]}${discardText ? ` · descarte ${discardText}` : ''}`}
               </span>
@@ -429,7 +431,7 @@ export function TotemSplitPage() {
         </button>
       </div>
 
-      {sheet && (
+      {sheet && hasTemperature(storage) && (
         <KeyboardSheet
           title={`Temperatura — ${STORAGE_LABEL[storage]}`}
           hint={`Sugestão: ${formatTemperatureShort(DEFAULT_TEMP[storage])}. Confira o termômetro e confirme o valor medido. Use ± para negativo.`}

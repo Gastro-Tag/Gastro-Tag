@@ -1,7 +1,7 @@
 import { beforeEach, describe, expect, it } from 'vitest';
 import {
   cleanName, clearOperator, getHandlerToken, getOperatorSession, rememberVerifiedOperator, dateDraft, formatDateDraft, getOperator, getRecentOperators,
-  normalizeText, parseDateDraft, rememberOperator,
+  normalizeText, parseDateDraft, rememberOperator, storagesOf, printStep, getLastStorage, rememberChoices, STORAGE_LABEL,
 } from './totem';
 
 const HOUR = 60 * 60 * 1000;
@@ -127,5 +127,48 @@ describe('operador com PIN', () => {
     expect(getOperatorSession(T0)).toBeNull();
     expect(getOperator(T0)).toBe('');
     expect(getHandlerToken(T0)).toBe('');
+  });
+});
+
+describe('storagesOf (armazenamentos do produto)', () => {
+  const none = { daysValidRefrigerated: 0, daysValidFrozen: 0, daysValidAmbient: 0 };
+  it('só Ambiente quando só ele tem prazo', () => {
+    expect(storagesOf({ ...none, daysValidAmbient: 180 })).toEqual(['AMBIENTE']);
+  });
+  it('mantém a ordem Refrigerado, Congelado, Ambiente', () => {
+    expect(storagesOf({ daysValidRefrigerated: 3, daysValidFrozen: 30, daysValidAmbient: 7 })).toEqual(['REFRIGERADO', 'CONGELADO', 'AMBIENTE']);
+    expect(storagesOf({ ...none, daysValidRefrigerated: 3 })).toEqual(['REFRIGERADO']);
+    expect(storagesOf({ ...none, daysValidFrozen: 30 })).toEqual(['CONGELADO']);
+  });
+  it('produto sem daysValidAmbient na resposta não quebra', () => {
+    expect(storagesOf({ daysValidRefrigerated: 3, daysValidFrozen: 0 } as never)).toEqual(['REFRIGERADO']);
+  });
+  it('sem nenhum prazo, deixa o servidor decidir, só com os de temperatura', () => {
+    expect(storagesOf(none)).toEqual(['REFRIGERADO', 'CONGELADO']);
+  });
+});
+
+describe('printStep (pular a temperatura no Ambiente)', () => {
+  it('Ambiente imprime direto, sem temperatura', () => {
+    expect(printStep('AMBIENTE', undefined)).toBe('imprimir');
+  });
+  it('Refrigerado e Congelado pedem a temperatura até confirmar', () => {
+    expect(printStep('REFRIGERADO', undefined)).toBe('temperatura');
+    expect(printStep('CONGELADO', undefined)).toBe('temperatura');
+    expect(printStep('REFRIGERADO', 4)).toBe('imprimir');
+    expect(printStep('CONGELADO', 0)).toBe('imprimir');
+  });
+});
+
+describe('último armazenamento por produto', () => {
+  it('guarda e devolve AMBIENTE', () => {
+    expect(getLastStorage('p1')).toBeNull();
+    rememberChoices('p1', 'AMBIENTE');
+    expect(getLastStorage('p1')).toBe('AMBIENTE');
+    rememberChoices('p1', 'CONGELADO');
+    expect(getLastStorage('p1')).toBe('CONGELADO');
+  });
+  it('STORAGE_LABEL tem Ambiente', () => {
+    expect(STORAGE_LABEL.AMBIENTE).toBe('Ambiente');
   });
 });

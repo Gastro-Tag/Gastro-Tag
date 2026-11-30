@@ -11,12 +11,14 @@ const productFields = z.object({
   category: z.string().max(60).refine((value) => !value.includes('\u0000'), 'Categoria inválida.').nullable().optional(),
   daysValidRefrigerated: z.number().int().min(0).max(365),
   daysValidFrozen: z.number().int().min(0).max(1095),
+  // Depois de aberto, em temperatura ambiente (farinha, açúcar, café). Opcional: sem ele, 0 (sem prazo).
+  daysValidAmbient: z.number().int().min(0).max(1095).optional(),
   unit: z.string().max(20).optional(),
   notes: z.string().max(500).optional(),
 });
 
 const createSchema = productFields.refine(
-  (d) => d.daysValidRefrigerated > 0 || d.daysValidFrozen > 0,
+  (d) => d.daysValidRefrigerated > 0 || d.daysValidFrozen > 0 || (d.daysValidAmbient ?? 0) > 0,
   {
     message: 'Informe ao menos um tipo de validade pós-abertura.',
   },
@@ -29,7 +31,7 @@ const listQuerySchema = z.object({
   status: z
     .enum(['all', 'valid', 'expiring', 'expired', 'recent', 'no_lot'])
     .optional(),
-  storage: z.enum(['refrigerado', 'congelado']).optional(),
+  storage: z.enum(['refrigerado', 'congelado', 'ambiente']).optional(),
   category: z.string().optional(),
   sort: z.enum(['name', 'brand', 'date', 'created']).optional(),
   order: z.enum(['asc', 'desc']).optional(),

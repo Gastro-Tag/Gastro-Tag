@@ -1,4 +1,4 @@
-import type { StorageType, TemperatureSource } from '@/types';
+import type { StorageType, TemperatureSource, TemperatureStorageType } from '@/types';
 
 /** Faixa aceita pela API na etiqueta (°C). */
 export const TEMP_MIN = -50;
@@ -8,10 +8,20 @@ export const TEMP_MAX = 30;
  * Valores sugeridos por armazenamento. São só sugestão: não contam como medição
  * e o operador precisa digitá-los ou confirmá-los a cada etiqueta.
  */
-export const SUGGESTED_TEMPERATURE: Record<StorageType, number> = {
+export const SUGGESTED_TEMPERATURE: Record<TemperatureStorageType, number> = {
   REFRIGERADO: 4,
   CONGELADO: -18,
 };
+
+/** Ambiente não tem temperatura medida nem sugerida: a etiqueta sai sem esse campo. */
+export function hasTemperature(storage: StorageType | '' | null | undefined): storage is TemperatureStorageType {
+  return storage === 'REFRIGERADO' || storage === 'CONGELADO';
+}
+
+/** Sugestão de temperatura; nula para AMBIENTE. */
+export function suggestedTemperature(storage: StorageType): number | null {
+  return hasTemperature(storage) ? SUGGESTED_TEMPERATURE[storage] : null;
+}
 
 /** "4", "-18", "−18", "4,5", "4 °C" → número com uma casa; null se inválido ou fora de −50..30. */
 export function parseTemperature(raw: string): number | null {
@@ -49,6 +59,17 @@ export function formatTemperatureRange(min: number | null | undefined, max: numb
   if (min != null) return `mínimo ${formatTemperatureShort(min)}`;
   if (max != null) return `máximo ${formatTemperatureShort(max)}`;
   return null;
+}
+
+/**
+ * Campos de temperatura do corpo de create/split. Ambiente não envia nenhum
+ * (o servidor responde 422 se vier temperatura ou origem).
+ */
+export function temperaturePayload(
+  storage: StorageType, temperature: number | undefined | null, source: TemperatureSource | undefined,
+): { storageTemperature?: number; temperatureSource?: TemperatureSource } {
+  if (!hasTemperature(storage) || temperature == null) return {};
+  return source ? { storageTemperature: temperature, temperatureSource: source } : { storageTemperature: temperature };
 }
 
 /**
