@@ -2,8 +2,9 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { useLocation, useNavigate, useParams } from 'react-router';
 import {
   AlertTriangle, ArrowLeft, CalendarDays, Check, CheckCircle2, Hash, Minus, Plus,
-  Printer, Refrigerator, Scissors, Snowflake, Thermometer, User,
+  Printer, Scissors, Thermometer, User,
 } from 'lucide-react';
+import { StorageIcon } from '@/components/ui/StorageIcon';
 import { labelApi, productApi } from '@/services';
 import { extractError, extractErrorCode } from '@/services/api';
 import { RULE_REQUIRED_CODE } from '@/utils/semRegra';
@@ -17,16 +18,15 @@ import { expiresInText, firstToUseLotIds } from '@/utils/useFirst';
 import { printLabel } from '@/utils/printLabel';
 import {
   DEFAULT_TEMP, STORAGE_LABEL, UNREADABLE_LOT, dateDraft, formatDateDraft,
-  getHandlerToken, getLastStorage, getOperator, parseDateDraft, rememberChoices, weekdayShort,
+  getHandlerToken, getLastStorage, getOperator, parseDateDraft, printStep, rememberChoices, storagesOf, weekdayShort,
 } from '@/utils/totem';
-import { formatTemperature, formatTemperatureShort, formatTemperatureRange, parseTemperature, resolveTemperatureSource, temperatureDraft } from '@/utils/temperature';
+import { formatTemperature, formatTemperatureShort, formatTemperatureRange, hasTemperature, parseTemperature, resolveTemperatureSource, temperatureDraft, temperaturePayload } from '@/utils/temperature';
 import { elapsedFlowMs, flowStartFromState } from '@/utils/flowTime';
 import { cn } from '@/utils/cn';
 import { LabelTemplateStatus } from '@/components/labels/LabelTemplateStatus';
 import { createRequestKeeper } from '@/utils/requestId';
 import { isHandlerInvalid } from '@/utils/handler';
 
-const ALL_STORAGES: StorageType[] = ['REFRIGERADO', 'CONGELADO'];
 const SUCCESS_SECONDS = 10;
 const MAX_COPIES = 9;
 
@@ -126,7 +126,7 @@ export function TotemLabelPage() {
     let active = true;
     for (const type of options) {
       setPreviews((current) => ({ ...current, [type]: { status: 'loading' } }));
-      labelApi.preview({ ...source, productId: product.id, storageType: type, storageTemperature: temps[type] })
+      labelApi.preview({ ...source, productId: product.id, storageType: type, storageTemperature: hasTemperature(type) ? temps[type] : undefined })
         .then(({ data }) => {
           if (!active) return;
           setPreviews((current) => ({ ...current, [type]: { status: 'ok', data: data.data } }));
@@ -153,6 +153,9 @@ export function TotemLabelPage() {
   const isPackage = Boolean(source?.originalExpiryDate);
   const lotReady = !isPackage || Boolean(lot.trim());
   const confirmedTemp = storage ? temps[storage] : undefined;
+  const needsTemp = hasTemperature(storage);
+  // Ambiente nunca fica "esperando temperatura": o botão já é IMPRIMIR.
+  const tempPending = storage !== null && printStep(storage, confirmedTemp) === 'temperatura';
   const expiryWarning = selectedPreview?.status === 'ok' ? selectedPreview.data.expiryWarning ?? null : null;
   const typedExpiry = selectedPreview?.status === 'ok' ? selectedPreview.data.originalExpiryDate : '';
   const expiryPending = needsExpiryConfirmation(expiryWarning, `${productId}|${typedExpiry}`, expiryConfirmed);
@@ -173,8 +176,9 @@ export function TotemLabelPage() {
     if (!responsible) { syncOperator(); openOperatorSheet(); return; }
     if (!source || selectedPreview?.status !== 'ok' || !lotReady || expiryPending) return;
     // Imprimir só depois de o operador confirmar a temperatura no teclado numérico.
+    // Ambiente não tem teclado de temperatura: imprime direto.
     const temperature = temps[storage];
-    if (temperature === undefined) { setSheet('temp'); return; }
+    if (printStep(storage, temperature) === 'temperatura') { setSheet('temp'); return; }
 
     lock.current = true;
     setSubmitting(true);
@@ -187,12 +191,12 @@ export function TotemLabelPage() {
         lot: isPackage ? lot.trim() : undefined,
         responsibleName: responsible,
         storageType: storage,
-        storageTemperature: temperature,
+        ...(hasTemperature(storage) && temperature !== undefined ? { storageTemperature: temperature } : {}),
       };
       const flowMs = elapsedFlowMs(flowStart.current, performance.now());
       // Com PIN confirmado o servidor usa o nome do operador do token; sem ele vale o nome digitado.
       const handlerToken = getHandlerToken() || undefined;
-      const { data } = await labelApi.create({ ...payload, handlerToken, flowMs, temperatureSource: tempSources[storage], requestId: requests.idFor(payload) });
+      const { data } = await labelApi.create({ ...payload, handlerToken, flowMs, ...temperaturePayload(storage, temperature, tempSources[storage]), requestId: requests.idFor(payload) });
       const label: Label = data.data;
       created = label;
       requests.reset(); // a próxima etiqueta, mesmo igual, é outro pedido
@@ -356,13 +360,13 @@ export function TotemLabelPage() {
       </section>
 
       {/* Armazenamento: cada cartão já mostra a data de descarte calculada. */}
-      <div className={cn('grid grid-cols-1 gap-3 sm:gap-4', options.length > 1 && 'sm:grid-cols-2')}>
+      <div className={cn('grid grid-cols-1 gap-3 sm:gap-4', options.length === 2 && 'sm:grid-cols-2', options.length >= 3 && 'sm:grid-cols-3')}>
         {options.map((type) => (
           <StorageCard
             key={type}
             type={type}
             temp={temps[type]}
-            suggested={DEFAULT_TEMP[type]}
+            suggested={hasTemperature(type) ? DEFAULT_TEMP[type] : null}
             selected={storage === type}
             state={previews[type]}
             waiting={!source}
@@ -415,14 +419,16 @@ export function TotemLabelPage() {
       )}
 
       {/* Dados já preenchidos: tocar só se precisar mudar. */}
-      <div className={cn('grid grid-cols-1 gap-2 sm:gap-3', isPackage ? 'sm:grid-cols-3' : 'sm:grid-cols-2')}>
+      <div className={cn('grid grid-cols-1 gap-2 sm:gap-3', (isPackage ? 1 : 0) + (needsTemp ? 1 : 0) === 1 ? 'sm:grid-cols-2' : (isPackage && needsTemp) ? 'sm:grid-cols-3' : 'sm:grid-cols-1')}>
         {isPackage && <FieldButton icon={<Hash className="h-6 w-6" />} label="Lote" value={lot || 'Informar'} onClick={() => setSheet('lot')} warn={!lot.trim()} />}
-        <TempButton
-          suggested={DEFAULT_TEMP[storage]}
-          confirmed={confirmedTemp}
-          range={selectedPreview?.status === 'ok' ? formatTemperatureRange(selectedPreview.data.rule.minTemperature, selectedPreview.data.rule.maxTemperature) : null}
-          onClick={() => setSheet('temp')}
-        />
+        {hasTemperature(storage) && (
+          <TempButton
+            suggested={DEFAULT_TEMP[storage]}
+            confirmed={confirmedTemp}
+            range={selectedPreview?.status === 'ok' ? formatTemperatureRange(selectedPreview.data.rule.minTemperature, selectedPreview.data.rule.maxTemperature) : null}
+            onClick={() => setSheet('temp')}
+          />
+        )}
         <FieldButton icon={<User className="h-6 w-6" />} label="Responsável" value={operator || 'Informar'} onClick={openOperatorSheet} warn={!operator} />
       </div>
 
@@ -465,12 +471,12 @@ export function TotemLabelPage() {
           ) : (
             <>
               <span className="flex items-center gap-2 sm:gap-3">
-                {confirmedTemp === undefined
+                {tempPending
                   ? <><Thermometer className="h-6 w-6 shrink-0 sm:h-8 sm:w-8" /> CONFIRMAR TEMPERATURA</>
                   : <><Printer className="h-6 w-6 shrink-0 sm:h-8 sm:w-8" /> IMPRIMIR ETIQUETA{copies > 1 ? ` (${copies})` : ''}</>}
               </span>
               <span className="mt-1 text-sm font-semibold opacity-90 sm:text-lg">
-                {confirmedTemp === undefined
+                {tempPending && hasTemperature(storage)
                   ? `Antes de imprimir · sugerida ${formatTemperatureShort(DEFAULT_TEMP[storage])}`
                   : `${STORAGE_LABEL[storage]}${discardText ? ` · descarte ${discardText}` : ''}`}
               </span>
@@ -522,7 +528,7 @@ export function TotemLabelPage() {
         />
       )}
 
-      {sheet === 'temp' && (
+      {sheet === 'temp' && hasTemperature(storage) && (
         <KeyboardSheet
           title={`Temperatura — ${STORAGE_LABEL[storage]}`}
           hint={`Sugestão: ${formatTemperatureShort(DEFAULT_TEMP[storage])}. Confira o termômetro e confirme o valor medido. Use ± para negativo.`}
@@ -552,13 +558,6 @@ export function TotemLabelPage() {
 // ── Peças ─────────────────────────────────────────────────
 function usableLots(product: Product): ProductLot[] {
   return (product.lots ?? []).filter((item) => item.computedStatus !== 'expired');
-}
-
-export function storagesOf(product: Product): StorageType[] {
-  const available = ALL_STORAGES.filter((type) =>
-    (type === 'REFRIGERADO' ? product.daysValidRefrigerated : product.daysValidFrozen) > 0);
-  // Sem prazo no produto, o servidor ainda pode ter regra: deixa o cálculo decidir.
-  return available.length > 0 ? available : ALL_STORAGES;
 }
 
 export function Centered({ children }: { children: React.ReactNode }) {
@@ -597,10 +596,8 @@ function SourceButton({ selected, title, subtitle, badge, onClick }: {
 }
 
 function StorageCard({ type, temp, suggested, selected, state, waiting, onSelect }: {
-  type: StorageType; temp: number | undefined; suggested: number; selected: boolean; state?: PreviewState; waiting: boolean; onSelect: () => void;
+  type: StorageType; temp: number | undefined; suggested: number | null; selected: boolean; state?: PreviewState; waiting: boolean; onSelect: () => void;
 }) {
-  const Icon = type === 'REFRIGERADO' ? Refrigerator : Snowflake;
-  const iconColor = type === 'REFRIGERADO' ? 'text-sky-600' : 'text-indigo-600';
   const ok = state?.status === 'ok' ? state.data : null;
 
   return (
@@ -619,10 +616,12 @@ function StorageCard({ type, temp, suggested, selected, state, waiting, onSelect
         </span>
       )}
       <div className="flex items-center gap-3">
-        <Icon className={cn('h-8 w-8 sm:h-10 sm:w-10', iconColor)} />
+        <StorageIcon type={type} className="h-8 w-8 sm:h-10 sm:w-10" />
         <div>
           <div className="text-2xl font-extrabold sm:text-3xl">{STORAGE_LABEL[type]}</div>
-          {temp !== undefined ? (
+          {suggested === null ? (
+            <div className="text-lg font-semibold text-slate-500">Sem temperatura</div>
+          ) : temp !== undefined ? (
             <div className="text-lg font-semibold text-slate-500">{formatTemperature(temp)}</div>
           ) : (
             <div className="text-lg font-bold text-amber-700">{formatTemperatureShort(suggested)} sugerida</div>

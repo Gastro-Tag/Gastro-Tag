@@ -13,7 +13,8 @@ import { useDueLabels } from '@/hooks/useDueLabels';
 import { useEquipmentSummary } from '@/hooks/useEquipmentSummary';
 import { formatBR, formatDateTimeBR } from '@/utils/date';
 import { printLabel } from '@/utils/printLabel';
-import { getUsage, normalizeText } from '@/utils/totem';
+import { STORAGE_LABEL, getUsage, normalizeText } from '@/utils/totem';
+import { StorageIcon } from '@/components/ui/StorageIcon';
 import { cn } from '@/utils/cn';
 
 type Tab = 'nova' | 'ultimas';
@@ -336,6 +337,7 @@ function ProductTile({ product, onPress }: { product: Product; onPress: () => vo
         <div className="flex gap-2 text-slate-400">
           {product.daysValidRefrigerated > 0 && <Refrigerator className="h-6 w-6 text-sky-600" aria-label="Refrigerado" />}
           {product.daysValidFrozen > 0 && <Snowflake className="h-6 w-6 text-indigo-600" aria-label="Congelado" />}
+          {(product.daysValidAmbient ?? 0) > 0 && <StorageIcon type="AMBIENTE" className="h-6 w-6" label="Ambiente" />}
         </div>
         {expired && <span className="rounded-full bg-rose-600 px-3 py-1 text-sm font-extrabold text-white">Lote vencido</span>}
         {expiring && (
@@ -427,7 +429,7 @@ function RecentLabels({ onNotice }: { onNotice: (notice: Notice) => void }) {
             <div className="line-clamp-2 break-words text-xl font-extrabold sm:text-2xl">{label.productName ?? label.product?.name ?? '—'}</div>
             <div className="mt-1 flex flex-wrap gap-x-5 gap-y-1 text-base font-medium text-slate-500">
               <span>Lote <strong className="text-charcoal-800">{label.lot}</strong></span>
-              <span>{label.storageType === 'REFRIGERADO' ? 'Refrigerado' : 'Congelado'}</span>
+              <span>{STORAGE_LABEL[label.storageType]}</span>
               <span>Descarte <strong className="text-brand-700">{formatBR(label.discardAt)}</strong></span>
               <span>{formatDateTimeBR(label.createdAt)}</span>
             </div>

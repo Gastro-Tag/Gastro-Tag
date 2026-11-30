@@ -3008,7 +3008,7 @@ describe('medição de tempo e origem da temperatura', () => {
         total: 8, withFlow: 5, discardedFlows: 0, flowMedianMs: 3_000,
         // percentile_cont(0.9) de 1, 2, 3, 4 e 5 s: 4 s + 0,6 × 1 s.
         flowP90Ms: 4_600,
-        withTemperatureSource: 7, suggestedCount: 5, typedCount: 2,
+        withTemperatureSource: 7, suggestedCount: 5, typedCount: 2, ambientCount: 0,
         byDay: [
           { date: day1, total: 4, flowMedianMs: 2_000, suggestedCount: 2, typedCount: 1 },
           { date: day2, total: 4, flowMedianMs: 4_500, suggestedCount: 3, typedCount: 1 },
@@ -3286,7 +3286,7 @@ describe('relatório do período para imprimir', () => {
       discardedByReason: { PRAZO_VENCIDO: 0, ALTERACAO_SENSORIAL: 1, EMBALAGEM_DANIFICADA: 0, OUTRO: 1 },
       handlerVerified: 1, withoutRule: 6,
       // Sem a cancelada (SUGERIDO): 1 sugerida, 2 digitadas, 4 sem registro.
-      temperatureSuggested: 1, temperatureTyped: 2, temperatureUnknown: 4,
+      temperatureSuggested: 1, temperatureTyped: 2, temperatureUnknown: 4, temperatureAmbient: 0,
     });
     const rows = res.body.data.rows as Record<string, unknown>[];
     expect(rows).toHaveLength(8);
@@ -4183,5 +4183,323 @@ describe('temperatura dos equipamentos', () => {
     await createEquipment({ name: equipment.name });
     const history = await getReadings({ equipmentId: equipment.id });
     expect(history.body.data.map((row: { id: string }) => row.id)).toEqual([reading.body.data.id]);
+  });
+});
+
+describe('armazenamento em temperatura ambiente', () => {
+  const tag = suffix.slice(0, 8);
+  const category = `Secos ${tag}`;
+  let adminToken = '';
+  const asAdmin = () => `Bearer ${adminToken}`;
+  // Produtos (prazos fictícios, só para o teste): só ambiente; com regra ambiente; ambiente e refrigerado; sem ambiente.
+  let ambientOnlyId = '';
+  let ruleProductId = '';
+  let mixedId = '';
+  let noAmbientId = '';
+  let ambientRuleId = '';
+  const AMBIENT_ERROR = 'Produto em temperatura ambiente não leva temperatura.';
+  const RANGE_ERROR = 'Regra de temperatura ambiente não tem faixa de temperatura.';
+
+  const labelBody = (productId: string, body: object = {}) => ({
+    productId, lot: 'LOT-AMB', originalExpiryDate: daysFromToday(60), openedAt: today(),
+    responsibleName: 'Turno de teste', storageType: 'AMBIENTE', ...body,
+  });
+  const preview = (productId: string, body: object = {}) =>
+    request(app).post('/api/labels/preview').set('Authorization', asAdmin()).send(labelBody(productId, body));
+  const create = (productId: string, body: object = {}) =>
+    request(app).post('/api/labels').set('Authorization', asAdmin()).send(labelBody(productId, body));
+  const newLabel = async (productId: string, body: object = {}) => {
+    const res = await create(productId, body);
+    expect(res.status).toBe(201);
+    return res.body.data as { id: string; shortCode: string };
+  };
+  const rules = (method: 'post' | 'put', path = '') =>
+    request(app)[method](`/api/shelf-life-rules${path}`).set('Authorization', asAdmin());
+  const createProduct = async (body: object) => {
+    const res = await request(app).post('/api/products').set('Authorization', asAdmin())
+      .send({ brand: 'Teste', daysValidRefrigerated: 0, daysValidFrozen: 0, ...body });
+    if (res.status === 201) productIds.push(res.body.data.id);
+    return res;
+  };
+
+  beforeAll(async () => {
+    const login = await request(app).post('/api/auth/login').set('X-Forwarded-For', '198.51.100.90')
+      .send({ email, password: 'TestPassword123!' });
+    adminToken = login.body.data.accessToken;
+    const make = async (name: string, data: object) => {
+      const created = await prisma.product.create({ data: { name: `${name} ${tag}`, brand: 'Teste', ...data } });
+      productIds.push(created.id);
+      return created.id;
+    };
+    ruleProductId = await make('Ambiente com regra', { daysValidAmbient: 30, category });
+    mixedId = await make('Ambiente e refrigerado', { daysValidRefrigerated: 3, daysValidAmbient: 30 });
+    noAmbientId = await make('Sem ambiente', { daysValidRefrigerated: 3, daysValidFrozen: 30 });
+  });
+
+  afterAll(() => prisma.kitchenSettings.updateMany({ data: { requireValidatedRule: false } }));
+
+  it('accepts daysValidAmbient on products and still requires at least one shelf life', async () => {
+    const onlyAmbient = await createProduct({ name: `Farinha ${tag}`, daysValidAmbient: 90 });
+    expect(onlyAmbient.status).toBe(201);
+    expect(onlyAmbient.body.data).toMatchObject({ daysValidRefrigerated: 0, daysValidFrozen: 0, daysValidAmbient: 90 });
+    ambientOnlyId = onlyAmbient.body.data.id;
+
+    // Sem o campo, fica 0 (o produto antigo continua igual).
+    const without = await createProduct({ name: `Leite ${tag}`, daysValidRefrigerated: 3 });
+    expect(without.status).toBe(201);
+    expect(without.body.data.daysValidAmbient).toBe(0);
+
+    expect((await createProduct({ name: `Nada ${tag}`, daysValidAmbient: 0 })).status).toBe(422);
+    expect((await createProduct({ name: `Demais ${tag}`, daysValidAmbient: 1096 })).status).toBe(422);
+    expect((await createProduct({ name: `Fração ${tag}`, daysValidAmbient: 1.5 })).status).toBe(422);
+
+    // Update parcial: zerar o único prazo é recusado; mudar o ambiente funciona e volta na resposta.
+    const put = (body: object) => request(app).put(`/api/products/${ambientOnlyId}`).set('Authorization', asAdmin()).send(body);
+    expect((await put({ daysValidAmbient: 0 })).status).toBe(422);
+    const changed = await put({ daysValidAmbient: 60 });
+    expect(changed.status).toBe(200);
+    expect(changed.body.data.daysValidAmbient).toBe(60);
+    expect((await put({ daysValidAmbient: 90 })).status).toBe(200);
+
+    const byId = await request(app).get(`/api/products/${ambientOnlyId}`).set('Authorization', asAdmin());
+    expect(byId.body.data.daysValidAmbient).toBe(90);
+
+    // Filtro da lista por armazenamento.
+    const list = await request(app).get('/api/products').query({ search: tag, storage: 'ambiente', limit: 100 })
+      .set('Authorization', asAdmin());
+    expect(list.status).toBe(200);
+    const ids = list.body.data.map((product: { id: string }) => product.id);
+    expect(ids).toEqual(expect.arrayContaining([ambientOnlyId, ruleProductId, mixedId]));
+    expect(ids).not.toContain(noAmbientId);
+    expect(ids).not.toContain(without.body.data.id);
+  });
+
+  it('accepts AMBIENTE rules only without a temperature range, also on new versions', async () => {
+    const withMin = await rules('post').send({
+      ...ruleBody, productId: ruleProductId, storageType: 'AMBIENTE', shelfLifeDays: 10, minTemperature: 15,
+    });
+    expect(withMin.status).toBe(422);
+    expect(withMin.body.error.message).toBe(RANGE_ERROR);
+    const withMax = await rules('post').send({
+      ...ruleBody, productId: ruleProductId, storageType: 'AMBIENTE', shelfLifeDays: 10, minTemperature: null, maxTemperature: 25,
+    });
+    expect(withMax.status).toBe(422);
+
+    const created = await rules('post').send({
+      ...ruleBody, productId: ruleProductId, storageType: 'AMBIENTE', shelfLifeDays: 10, minTemperature: null, maxTemperature: null,
+    });
+    expect(created.status).toBe(201);
+    ruleIds.push(created.body.data.id);
+    expect(created.body.data).toMatchObject({ storageType: 'AMBIENTE', minTemperature: null, maxTemperature: null });
+
+    // Uma regra ativa por alvo + armazenamento.
+    const duplicate = await rules('post').send({ ...ruleBody, productId: ruleProductId, storageType: 'AMBIENTE', shelfLifeDays: 12 });
+    expect(duplicate.status).toBe(409);
+
+    // Nova versão herda o armazenamento: com faixa, 422; sem faixa, cria a v2.
+    const versionWithRange = await rules('put', `/${created.body.data.id}`).send({ ...ruleBody, shelfLifeDays: 10, maxTemperature: 25 });
+    expect(versionWithRange.status).toBe(422);
+    expect(versionWithRange.body.error.message).toBe(RANGE_ERROR);
+    const v2 = await rules('put', `/${created.body.data.id}`).send({ ...ruleBody, shelfLifeDays: 10 });
+    expect(v2.status).toBe(201);
+    ruleIds.push(v2.body.data.id);
+    expect(v2.body.data).toMatchObject({ storageType: 'AMBIENTE', version: 2 });
+    ambientRuleId = v2.body.data.id;
+
+    // Regra de categoria em ambiente também é aceita.
+    const categoryRule = await rules('post').send({ ...ruleBody, category, storageType: 'AMBIENTE', shelfLifeDays: 20 });
+    expect(categoryRule.status).toBe(201);
+    ruleIds.push(categoryRule.body.data.id);
+
+    const list = await request(app).get('/api/shelf-life-rules').query({ productId: ruleProductId, storageType: 'AMBIENTE' })
+      .set('Authorization', asAdmin());
+    expect(list.status).toBe(200);
+    expect(list.body.data.map((rule: { id: string }) => rule.id)).toEqual([ambientRuleId]);
+  });
+
+  it('previews and creates AMBIENTE labels without temperature ("Ambiente", null temperature and source)', async () => {
+    // Validade do fabricante distante, para o prazo de 90 dias não ser limitado por ela.
+    const farExpiry = { originalExpiryDate: daysFromToday(200) };
+    const res = await preview(ambientOnlyId, farExpiry);
+    expect(res.status).toBe(200);
+    expect(res.body.data).toMatchObject({
+      storageType: 'AMBIENTE', storageTemperature: null, storageTemp: 'Ambiente',
+      discardAt: `${daysFromToday(89)}T00:00:00.000Z`, cappedByOriginalExpiry: false,
+      rule: { id: null, shelfLifeDays: 90, validated: false },
+    });
+
+    const created = await create(ambientOnlyId, { ...farExpiry, temperatureSource: 'SUGERIDO', flowMs: 5_000 });
+    expect(created.status).toBe(201);
+    expect(created.body.data).toMatchObject({
+      storageType: 'AMBIENTE', storageTemperature: null, storageTemp: 'Ambiente', temperatureSource: null,
+      flowMs: 5_000, shelfLifeDays: 90, ruleId: null, ruleSource: 'Prazo cadastrado no produto (sem regra validada)',
+    });
+    const stored = await prisma.label.findUniqueOrThrow({ where: { id: created.body.data.id } });
+    expect(stored).toMatchObject({ storageTemperature: null, storageTemp: 'Ambiente', temperatureSource: null });
+  });
+
+  it('refuses a temperature on AMBIENTE and still requires it for REFRIGERADO', async () => {
+    for (const temperature of [25, 0]) {
+      const p = await preview(ambientOnlyId, { storageTemperature: temperature });
+      expect(p.status).toBe(422);
+      expect(p.body.error.message).toBe(AMBIENT_ERROR);
+      const c = await create(ambientOnlyId, { storageTemperature: temperature });
+      expect(c.status).toBe(422);
+      expect(c.body.error.message).toBe(AMBIENT_ERROR);
+    }
+    const refrigerated = await create(mixedId, { storageType: 'REFRIGERADO' });
+    expect(refrigerated.status).toBe(422);
+    expect(refrigerated.body.error.message).toBe('Informe a temperatura medida em °C.');
+    expect((await create(mixedId, { storageType: 'CONGELADO' })).status).toBe(422);
+    // A prévia refrigerada sem temperatura continua aceita (sem conferir faixa).
+    expect((await preview(mixedId, { storageType: 'REFRIGERADO' })).status).toBe(200);
+    expect((await create(mixedId, { storageType: 'REFRIGERADO', storageTemperature: 4 })).status).toBe(201);
+
+    // Produto sem prazo em ambiente e sem regra: recusado como nos outros armazenamentos.
+    const none = await preview(noAmbientId);
+    expect(none.status).toBe(422);
+    expect(none.body.error.message).toBe('Produto não possui validade configurada para temperatura ambiente.');
+  });
+
+  it('resolves the shelf life by product rule, category rule and product days, capped by the manufacturer', async () => {
+    const byRule = await preview(ruleProductId);
+    expect(byRule.status).toBe(200);
+    expect(byRule.body.data.rule).toMatchObject({ id: ambientRuleId, shelfLifeDays: 10, validated: true, version: 2 });
+    expect(byRule.body.data.discardAt).toBe(`${daysFromToday(9)}T00:00:00.000Z`);
+    const label = await newLabel(ruleProductId);
+    expect(label).toMatchObject({ ruleId: ambientRuleId, ruleVersion: 2, shelfLifeDays: 10, storageTemp: 'Ambiente' });
+
+    // Produto da mesma categoria, sem regra própria: vale a regra da categoria (20 dias).
+    const sameCategory = await prisma.product.create({
+      data: { name: `Açúcar ${tag}`, brand: 'Teste', category, daysValidAmbient: 90 },
+    });
+    productIds.push(sameCategory.id);
+    const byCategory = await preview(sameCategory.id);
+    expect(byCategory.body.data.rule).toMatchObject({ shelfLifeDays: 20, validated: true });
+
+    const capped = await preview(ambientOnlyId, { originalExpiryDate: daysFromToday(5) });
+    expect(capped.status).toBe(200);
+    expect(capped.body.data).toMatchObject({
+      discardAt: `${daysFromToday(5)}T00:00:00.000Z`, cappedByOriginalExpiry: true, rule: { shelfLifeDays: 90 },
+    });
+  });
+
+  it('applies RULE_REQUIRED to AMBIENTE like the other storage types', async () => {
+    try {
+      expect((await request(app).put('/api/settings').set('Authorization', asAdmin()).send({ requireValidatedRule: true })).status)
+        .toBe(200);
+      const blocked = await preview(ambientOnlyId);
+      expect(blocked.status).toBe(422);
+      expect(blocked.body.error.code).toBe('RULE_REQUIRED');
+      expect((await create(ambientOnlyId)).body.error.code).toBe('RULE_REQUIRED');
+      expect((await preview(ruleProductId)).status).toBe(200);
+      expect((await create(ruleProductId)).status).toBe(201);
+    } finally {
+      await prisma.kitchenSettings.updateMany({ data: { requireValidatedRule: false } });
+    }
+  });
+
+  it('splits AMBIENTE labels and keeps the storage chosen on the split', async () => {
+    const parent = await newLabel(mixedId);
+    const splitPreview = (body: object) => request(app).post(`/api/labels/${parent.id}/split/preview`)
+      .set('Authorization', asAdmin()).send(body);
+    const split = (body: object) => request(app).post(`/api/labels/${parent.id}/split`).set('Authorization', asAdmin())
+      .send({ count: 1, responsibleName: 'Fracionador', ...body });
+
+    const ambientPreview = await splitPreview({ storageType: 'AMBIENTE' });
+    expect(ambientPreview.status).toBe(200);
+    expect(ambientPreview.body.data).toMatchObject({ storageTemperature: null, storageTemp: 'Ambiente', rule: { shelfLifeDays: 30 } });
+    expect((await splitPreview({ storageType: 'AMBIENTE', storageTemperature: 22 })).body.error.message).toBe(AMBIENT_ERROR);
+    expect((await split({ storageType: 'AMBIENTE', storageTemperature: 22 })).status).toBe(422);
+
+    const ambientChild = await split({ storageType: 'AMBIENTE', temperatureSource: 'DIGITADO' });
+    expect(ambientChild.status).toBe(201);
+    expect(ambientChild.body.data.children[0]).toMatchObject({
+      storageType: 'AMBIENTE', storageTemperature: null, storageTemp: 'Ambiente', temperatureSource: null,
+      parentLabelId: parent.id, discardAt: `${daysFromToday(29)}T00:00:00.000Z`,
+    });
+
+    // De ambiente para refrigerado: segue as regras atuais (temperatura obrigatória, prazo do refrigerado, teto da origem).
+    expect((await split({ storageType: 'REFRIGERADO' })).status).toBe(422);
+    const cold = await split({ storageType: 'REFRIGERADO', storageTemperature: 4, temperatureSource: 'SUGERIDO' });
+    expect(cold.status).toBe(201);
+    expect(cold.body.data.children[0]).toMatchObject({
+      storageType: 'REFRIGERADO', storageTemperature: 4, storageTemp: '4,0 °C', temperatureSource: 'SUGERIDO',
+      discardAt: `${daysFromToday(2)}T00:00:00.000Z`,
+    });
+
+    // De refrigerado para ambiente: a filha nunca passa do descarte da origem.
+    const coldParent = await newLabel(mixedId, { storageType: 'REFRIGERADO', storageTemperature: 4 });
+    const warmChild = await request(app).post(`/api/labels/${coldParent.id}/split`).set('Authorization', asAdmin())
+      .send({ count: 1, responsibleName: 'Fracionador', storageType: 'AMBIENTE' });
+    expect(warmChild.status).toBe(201);
+    expect(warmChild.body.data.children[0]).toMatchObject({
+      storageType: 'AMBIENTE', storageTemp: 'Ambiente', cappedByParent: true, discardAt: `${daysFromToday(2)}T00:00:00.000Z`,
+    });
+  });
+
+  it('lists AMBIENTE in the products without a validated rule', async () => {
+    const res = await request(app).get('/api/products/without-rule').set('Authorization', asAdmin());
+    expect(res.status).toBe(200);
+    const entry = (id: string) => res.body.data.find((product: { id: string }) => product.id === id);
+    expect(entry(ambientOnlyId)?.missing).toEqual([{ storageType: 'AMBIENTE', productDays: 90 }]);
+    expect(entry(mixedId)?.missing).toEqual([
+      { storageType: 'REFRIGERADO', productDays: 3 }, { storageType: 'AMBIENTE', productDays: 30 },
+    ]);
+    // Com regra ativa em ambiente, não aparece; sem prazo em ambiente (0 dias), também não.
+    expect(entry(ruleProductId)).toBeUndefined();
+    expect(entry(noAmbientId)?.missing).toEqual([
+      { storageType: 'REFRIGERADO', productDays: 3 }, { storageType: 'CONGELADO', productDays: 30 },
+    ]);
+  });
+
+  it('refuses AMBIENTE equipment', async () => {
+    const res = await request(app).post('/api/equipment').set('Authorization', asAdmin())
+      .send({ name: `Despensa ${tag}`, storageType: 'AMBIENTE', minTemperature: 15, maxTemperature: 25 });
+    expect(res.status).toBe(422);
+  });
+
+  it('shows "Ambiente" in the CSV, the list filter, the report, the metrics, the dashboard and plano B', async () => {
+    const csv = await request(app).get('/api/labels/export.csv').query({ productId: ambientOnlyId })
+      .set('Authorization', asAdmin()).buffer(true).parse((res, done) => {
+        let data = ''; res.on('data', (chunk) => { data += chunk; }); res.on('end', () => done(null, data));
+      });
+    expect(csv.status).toBe(200);
+    const lines = (csv.body as string).replace(/^﻿/, '').trim().split('\r\n');
+    const header = lines[0].split(';');
+    const row = lines[1].split(';');
+    expect(row[header.indexOf('"Armazenamento"')]).toBe('"Ambiente"');
+    expect(row[header.indexOf('"Temperatura"')]).toBe('"Ambiente"');
+    expect(row[header.indexOf('"Origem da temperatura"')]).toBe('""');
+
+    const filtered = await request(app).get('/api/labels').query({ productId: mixedId, storageType: 'AMBIENTE', limit: 100 })
+      .set('Authorization', asAdmin());
+    expect(filtered.status).toBe(200);
+    expect(filtered.body.data.length).toBeGreaterThan(0);
+    expect(filtered.body.data.every((label: { storageType: string }) => label.storageType === 'AMBIENTE')).toBe(true);
+
+    const report = await request(app).get('/api/labels/report').set('Authorization', asAdmin());
+    expect(report.status).toBe(200);
+    const ambientRows = report.body.data.rows.filter((r: { storageType: string }) => r.storageType === 'AMBIENTE');
+    expect(ambientRows.length).toBeGreaterThan(0);
+    expect(ambientRows.every((r: { storageTemp: string }) => r.storageTemp === 'Ambiente')).toBe(true);
+    expect(report.body.data.summary.temperatureAmbient).toBeGreaterThanOrEqual(ambientRows.length);
+
+    const metrics = await request(app).get('/api/labels/metrics').query({ productId: ambientOnlyId })
+      .set('Authorization', asAdmin());
+    expect(metrics.status).toBe(200);
+    expect(metrics.body.data).toMatchObject({ total: 1, withTemperatureSource: 0, ambientCount: 1 });
+
+    const dashboard = await request(app).get('/api/dashboard/stats').set('Authorization', asAdmin());
+    expect(dashboard.status).toBe(200);
+    expect(dashboard.body.data.labels.byStorage.AMBIENTE).toBeGreaterThan(0);
+    expect(typeof dashboard.body.data.labels.byStorage.CONGELADO).toBe('number');
+
+    const contingency = await request(app).post('/api/contingency/records/preview').set('Authorization', asAdmin()).send({
+      productId: ambientOnlyId, storageType: 'AMBIENTE', originalExpiryDate: daysFromToday(60),
+      openedAt: new Date(Date.now() - 60_000).toISOString(),
+    });
+    expect(contingency.status).toBe(200);
+    expect(contingency.body.data).toMatchObject({ storageType: 'AMBIENTE', shelfLifeDays: 90, rule: { id: null, validated: false } });
   });
 });

@@ -31,8 +31,11 @@ export interface LabelInput {
   handlerId?: string | null;
   /** Sem valor, vale a data atual da cozinha, não o relógio do aparelho. */
   openedAt?: string;
-  storageType: 'REFRIGERADO' | 'CONGELADO';
-  /** Medição em °C. Opcional na prévia (sem ela a faixa da regra não é conferida); obrigatória na etiqueta. */
+  storageType: StorageType;
+  /**
+   * Medição em °C. Opcional na prévia (sem ela a faixa da regra não é conferida); obrigatória na etiqueta,
+   * exceto em temperatura ambiente, que não leva temperatura (vinda, é 422).
+   */
   storageTemperature?: number;
   /** Gerado pelo aparelho a cada pedido: o reenvio do mesmo pedido devolve a etiqueta já criada. */
   requestId?: string;
@@ -51,14 +54,13 @@ export interface CloseInput {
 }
 
 export interface SplitPreviewInput {
-  storageType: 'REFRIGERADO' | 'CONGELADO';
-  /** Medição em °C. Opcional na prévia; obrigatória ao dividir. */
+  storageType: StorageType;
+  /** Medição em °C. Opcional na prévia; obrigatória ao dividir, exceto em temperatura ambiente (não leva). */
   storageTemperature?: number;
 }
 
 export interface SplitInput extends SplitPreviewInput {
   count: number;
-  storageTemperature: number;
   responsibleName: string;
   /** Operador confirmado com PIN (o nome dele já vem em `responsibleName`); nulo: nome digitado. */
   handlerId?: string | null;
@@ -160,25 +162,41 @@ export function hasActiveRuleFor(
   ));
 }
 
+/** Prazos cadastrados no produto, um por armazenamento (0: sem prazo para esse armazenamento). */
+export interface ProductDays { daysValidRefrigerated: number; daysValidFrozen: number; daysValidAmbient: number }
+
 /** Prazo cadastrado no produto para o armazenamento (usado quando não há regra). */
 export function productShelfLifeDays(
-  product: { daysValidRefrigerated: number; daysValidFrozen: number },
+  product: ProductDays,
   storageType: StorageType,
 ) {
-  return storageType === 'REFRIGERADO' ? product.daysValidRefrigerated : product.daysValidFrozen;
+  switch (storageType) {
+    case 'REFRIGERADO': return product.daysValidRefrigerated;
+    case 'CONGELADO': return product.daysValidFrozen;
+    case 'AMBIENTE': return product.daysValidAmbient;
+  }
 }
+
+/** Nome do armazenamento nas mensagens ("Produto não possui validade configurada para ..."). */
+const STORAGE_MESSAGE_NAMES: Record<StorageType, string> = {
+  REFRIGERADO: 'refrigerado', CONGELADO: 'congelado', AMBIENTE: 'temperatura ambiente',
+};
+
+/** Texto impresso no lugar da temperatura: produto em temperatura ambiente não tem medição. */
+export const AMBIENT_STORAGE_TEMP = 'Ambiente';
+const AMBIENT_TEMPERATURE_ERROR = 'Produto em temperatura ambiente não leva temperatura.';
 
 /** Prazo da regra; sem regra, o cadastrado no produto para o armazenamento. */
 function resolveShelfLifeDays(
   rule: ShelfLifeRule | null,
-  product: { daysValidRefrigerated: number; daysValidFrozen: number },
+  product: ProductDays,
   storageType: StorageType,
   requireValidatedRule: boolean,
 ) {
   const fallbackDays = productShelfLifeDays(product, storageType);
   const shelfLifeDays = rule?.shelfLifeDays ?? fallbackDays;
   if (shelfLifeDays <= 0) {
-    throw Errors.validation(`Produto não possui validade configurada para ${storageType.toLowerCase()}.`);
+    throw Errors.validation(`Produto não possui validade configurada para ${STORAGE_MESSAGE_NAMES[storageType]}.`);
   }
   // Mesma condição de `rule.validated === false` e de `listWithoutRule` (que não conta 0 dias, recusado acima).
   if (!rule && requireValidatedRule) throw Errors.ruleRequired();
@@ -192,7 +210,7 @@ function resolveShelfLifeDays(
  */
 async function resolveShelfLife(
   db: Db,
-  product: { id: string; category: string | null; daysValidRefrigerated: number; daysValidFrozen: number },
+  product: { id: string; category: string | null } & ProductDays,
   storageType: StorageType,
 ) {
   const rule = await findActiveRule(db, product, storageType);
@@ -207,7 +225,7 @@ async function resolveShelfLife(
  */
 export async function resolveShelfLifeUnblocked(
   db: Db,
-  product: { id: string; category: string | null; daysValidRefrigerated: number; daysValidFrozen: number },
+  product: { id: string; category: string | null } & ProductDays,
   storageType: StorageType,
 ) {
   const rule = await findActiveRule(db, product, storageType);
@@ -227,6 +245,31 @@ function checkTemperature(rule: ShelfLifeRule | null, value: number | undefined)
   }
   return storageTemperature;
 }
+
+/**
+ * Temperatura gravada e texto impresso. Em temperatura ambiente não há medição: a temperatura vinda
+ * no pedido é recusada (422), a numérica fica nula e o texto é "Ambiente". Nos outros, confere a faixa.
+ */
+function storageTemperatureFor(rule: ShelfLifeRule | null, storageType: StorageType, value: number | undefined) {
+  if (storageType === 'AMBIENTE') {
+    if (value !== undefined) throw Errors.validation(AMBIENT_TEMPERATURE_ERROR);
+    return { storageTemperature: null, storageTemp: AMBIENT_STORAGE_TEMP };
+  }
+  const storageTemperature = checkTemperature(rule, value);
+  return {
+    storageTemperature,
+    storageTemp: storageTemperature === null ? null : formatTemperature(storageTemperature),
+  };
+}
+
+/** Na etiqueta e no Dividir a medição é obrigatória, exceto em temperatura ambiente (que não leva). */
+function requireMeasurement(storageType: StorageType, value: number | undefined) {
+  if (storageType !== 'AMBIENTE' && value === undefined) throw Errors.validation('Informe a temperatura medida em °C.');
+}
+
+/** Origem da temperatura: em temperatura ambiente não existe sugerida nem digitada, fica nula. */
+const temperatureSourceFor = (storageType: StorageType, source: TemperatureSource | undefined) =>
+  (storageType === 'AMBIENTE' ? null : source ?? null);
 
 /** Regra no formato das prévias; sem regra, o prazo do produto marcado como não validado. */
 function previewRule(rule: ShelfLifeRule | null, shelfLifeDays: number) {
@@ -256,9 +299,9 @@ async function computeSplit(
   // Produto removido do catálogo não impede dividir a embalagem que já está aberta.
   const product = await db.product.findUnique({ where: { id: parent.productId } });
   if (!product) throw Errors.notFound('Produto');
-  const storageType = data.storageType as StorageType;
+  const storageType = data.storageType;
   const { rule, shelfLifeDays } = await resolveShelfLife(db, product, storageType);
-  const storageTemperature = checkTemperature(rule, data.storageTemperature);
+  const { storageTemperature, storageTemp } = storageTemperatureFor(rule, storageType, data.storageTemperature);
   const calculation = calculateSplitDiscard({
     parentDiscardAt: parent.discardAt,
     shelfLifeDays,
@@ -273,7 +316,7 @@ async function computeSplit(
     fractionedAt: dateOnly(calculation.fractionedAt)!,
     rule: previewRule(rule, shelfLifeDays),
     storageTemperature,
-    storageTemp: storageTemperature === null ? null : formatTemperature(storageTemperature),
+    storageTemp,
   };
 }
 
@@ -321,7 +364,7 @@ async function splitResult(db: Db, parentId: string, childWhere: Prisma.LabelWhe
 
 export interface LabelFilters {
   productId?: string; userId?: string; q?: string; from?: string; to?: string;
-  storageType?: 'REFRIGERADO' | 'CONGELADO';
+  storageType?: StorageType;
   status?: 'ATIVA' | 'ENCERRADA'; due?: 'expired' | 'today' | 'upcoming'; parentLabelId?: string;
   /**
    * cadastrado: `lotId` preenchido; informado: `lotId` nulo (validade digitada na hora);
@@ -462,7 +505,9 @@ const CSV_HEADER = [
   // No fim, para não deslocar as colunas anteriores.
   'Tempo (s)', 'Origem da temperatura',
 ];
-const STORAGE_LABELS: Record<StorageType, string> = { REFRIGERADO: 'Refrigerado', CONGELADO: 'Congelado' };
+const STORAGE_LABELS: Record<StorageType, string> = {
+  REFRIGERADO: 'Refrigerado', CONGELADO: 'Congelado', AMBIENTE: 'Ambiente',
+};
 const STATUS_LABELS: Record<LabelStatus, string> = { ATIVA: 'Ativa', ENCERRADA: 'Encerrada' };
 const OUTCOME_LABELS: Record<LabelOutcome, string> = { USADO: 'Usado', DESCARTADO: 'Descartado', CANCELADO: 'Cancelado' };
 const TEMPERATURE_SOURCE_LABELS: Record<TemperatureSource, string> = { SUGERIDO: 'Sugerida', DIGITADO: 'Digitada' };
@@ -513,7 +558,7 @@ const roundMs = (value: number | null) => (value === null ? null : Math.round(va
 function metricsBase(start: Date, end: Date, productId: string | undefined, timeZone: string) {
   return Prisma.sql`
     base AS (
-      SELECT l.id, l.flow_ms, l.temperature_source,
+      SELECT l.id, l.flow_ms, l.temperature_source, l.storage_type,
         (l.created_at AT TIME ZONE 'UTC' AT TIME ZONE ${timeZone})::date AS day,
         CASE WHEN l.parent_label_id IS NOT NULL AND l.split_request_id IS NOT NULL
           THEN l.parent_label_id || ':' || l.split_request_id ELSE l.id END AS action_key
@@ -612,9 +657,9 @@ async function computePreview(data: Omit<LabelInput, 'userId' | 'lot' | 'respons
   if (!expiry) throw Errors.validation('Escolha um lote ou informe a validade da embalagem.');
   const originalExpiryDate = parseDateOnly(expiry, 'Validade original');
 
-  const storageType = data.storageType as StorageType;
+  const storageType = data.storageType;
   const { rule, shelfLifeDays } = await resolveShelfLife(prisma, product, storageType);
-  const storageTemperature = checkTemperature(rule, data.storageTemperature);
+  const { storageTemperature, storageTemp } = storageTemperatureFor(rule, storageType, data.storageTemperature);
 
   const today = kitchenToday();
   const openedAt = data.openedAt ?? today;
@@ -635,7 +680,7 @@ async function computePreview(data: Omit<LabelInput, 'userId' | 'lot' | 'respons
     discardAt: calculation.discardAt,
     rule: previewRule(rule, shelfLifeDays),
     storageTemperature,
-    storageTemp: storageTemperature === null ? null : formatTemperature(storageTemperature),
+    storageTemp,
     originalExpiryDate,
     cappedByOriginalExpiry: calculation.cappedByOriginalExpiry,
   };
@@ -656,7 +701,7 @@ export const LabelService = {
     if (replay) return { label: serializeLabel(replay), replayed: true };
     const responsible = await resolveResponsible();
 
-    if (data.storageTemperature === undefined) throw Errors.validation('Informe a temperatura medida em °C.');
+    requireMeasurement(data.storageType, data.storageTemperature);
     const preview = await computePreview(data);
     const lot = preview.lot?.code ?? data.lot;
     if (!lot) throw Errors.validation('Informe o lote da embalagem.');
@@ -666,7 +711,7 @@ export const LabelService = {
           data: {
             shortCode: generateShortCode(), productId: data.productId, userId: data.userId, lot, lotId: preview.lot?.id,
             openedAt: preview.openedAt, discardAt: preview.discardAt,
-            storageType: data.storageType as StorageType,
+            storageType: data.storageType,
             storageTemperature: preview.storageTemperature, storageTemp: preview.storageTemp!,
             ruleId: preview.rule.id, shelfLifeDays: preview.rule.shelfLifeDays,
             ruleVersion: preview.rule.version, ruleSource: preview.rule.source,
@@ -675,7 +720,7 @@ export const LabelService = {
             productName: preview.product.name, productBrand: preview.product.brand,
             responsibleName: responsible.responsibleName.trim(), handlerId: responsible.handlerId,
             requestId: data.requestId,
-            flowMs: data.flowMs ?? null, temperatureSource: data.temperatureSource ?? null,
+            flowMs: data.flowMs ?? null, temperatureSource: temperatureSourceFor(data.storageType, data.temperatureSource),
           },
           include: labelInclude,
         });
@@ -803,7 +848,7 @@ export const LabelService = {
     const [[summary], days] = await Promise.all([
       prisma.$queryRaw<{
         total: number; with_flow: number; discarded_flows: number; flow_median: number | null; flow_p90: number | null;
-        with_source: number; suggested: number; typed: number;
+        with_source: number; suggested: number; typed: number; ambient: number;
       }[]>`
         WITH ${base}
         SELECT
@@ -814,7 +859,8 @@ export const LabelService = {
           (SELECT percentile_cont(0.9) WITHIN GROUP (ORDER BY flow_ms) FROM flows)::float8 AS flow_p90,
           (SELECT COUNT(*) FROM base WHERE temperature_source IS NOT NULL)::int AS with_source,
           (SELECT COUNT(*) FROM base WHERE temperature_source = 'SUGERIDO')::int AS suggested,
-          (SELECT COUNT(*) FROM base WHERE temperature_source = 'DIGITADO')::int AS typed`,
+          (SELECT COUNT(*) FROM base WHERE temperature_source = 'DIGITADO')::int AS typed,
+          (SELECT COUNT(*) FROM base WHERE storage_type = 'AMBIENTE')::int AS ambient`,
       // Todos os dias do período, inclusive os sem etiqueta (zeros), em ordem.
       prisma.$queryRaw<{ date: string; total: number; flow_median: number | null; suggested: number; typed: number }[]>`
         WITH ${base},
@@ -841,6 +887,8 @@ export const LabelService = {
       total: summary.total, withFlow: summary.with_flow, discardedFlows: summary.discarded_flows,
       flowMedianMs: roundMs(summary.flow_median), flowP90Ms: roundMs(summary.flow_p90),
       withTemperatureSource: summary.with_source, suggestedCount: summary.suggested, typedCount: summary.typed,
+      // Em temperatura ambiente não há temperatura (nem origem): conta à parte, fora de `withTemperatureSource`.
+      ambientCount: summary.ambient,
       byDay: days.map((day) => ({
         date: day.date, total: day.total, flowMedianMs: roundMs(day.flow_median),
         suggestedCount: day.suggested, typedCount: day.typed,
@@ -911,7 +959,10 @@ export const LabelService = {
         // Origem da temperatura sem as canceladas, como em /labels/metrics; nulo = sem registro (antigas).
         temperatureSuggested: countWhere((label) => notCancelled(label) && label.temperatureSource === 'SUGERIDO'),
         temperatureTyped: countWhere((label) => notCancelled(label) && label.temperatureSource === 'DIGITADO'),
-        temperatureUnknown: countWhere((label) => notCancelled(label) && label.temperatureSource === null),
+        // Temperatura ambiente não tem temperatura: conta em `temperatureAmbient`, não como "sem registro".
+        temperatureUnknown: countWhere((label) => notCancelled(label) && label.temperatureSource === null
+          && label.storageType !== 'AMBIENTE'),
+        temperatureAmbient: countWhere((label) => notCancelled(label) && label.storageType === 'AMBIENTE'),
       },
       rows: labels.map((label) => ({
         id: label.id, shortCode: label.shortCode, createdAt: label.createdAt.toISOString(),
@@ -1009,6 +1060,7 @@ export const LabelService = {
     if (await hasReplay(prisma)) return { ...await splitResult(prisma, id, replayWhere!), replayed: true };
     // Fora da transação: confere o token do operador sem segurar a trava da etiqueta.
     const responsible = await resolveResponsible();
+    requireMeasurement(data.storageType, data.storageTemperature);
 
     // Código curto repetido aborta a transação inteira no Postgres: refaz a transação do começo
     // (trava, reenvio e cálculo de novo) com outros códigos.
@@ -1031,7 +1083,7 @@ export const LabelService = {
                 shortCode, productId: parent.productId, userId: actor.id,
                 lot: parent.lot, lotId: parent.lotId,
                 openedAt: parent.openedAt, discardAt: calculation.discardAt,
-                storageType: data.storageType as StorageType,
+                storageType: data.storageType,
                 storageTemperature: calculation.storageTemperature, storageTemp: calculation.storageTemp!,
                 ruleId: calculation.rule.id, shelfLifeDays: calculation.rule.shelfLifeDays,
                 ruleVersion: calculation.rule.version, ruleSource: calculation.rule.source,
@@ -1041,7 +1093,7 @@ export const LabelService = {
                 responsibleName: responsible.responsibleName.trim(), handlerId: responsible.handlerId,
                 parentLabelId: parent.id, fractionedAt, splitRequestId: data.requestId,
                 cappedByParent: calculation.cappedByParent,
-                flowMs: data.flowMs ?? null, temperatureSource: data.temperatureSource ?? null,
+                flowMs: data.flowMs ?? null, temperatureSource: temperatureSourceFor(data.storageType, data.temperatureSource),
               },
               select: { id: true },
             });

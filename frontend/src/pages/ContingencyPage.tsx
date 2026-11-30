@@ -18,7 +18,7 @@ import {
 } from '@/utils/contingency';
 import { cn } from '@/utils/cn';
 
-const STORAGE_LABEL = { REFRIGERADO: 'Refrigerado', CONGELADO: 'Congelado' } as const;
+const STORAGE_LABEL = { REFRIGERADO: 'Refrigerado', CONGELADO: 'Congelado', AMBIENTE: 'Ambiente' } as const;
 const PRODUCT_PAGE_LIMIT = 100;
 const PRODUCT_MAX_PAGES = 10;
 
@@ -338,7 +338,18 @@ function PaperRecordForm({ products, productsError, onRetryProducts, linkedOutag
           />
           <select
             id="pb-product" aria-label="Produto" className="input min-h-[44px]" required
-            value={form.productId} onChange={(e) => setField('productId', e.target.value)}
+            value={form.productId}
+            onChange={(e) => {
+              setField('productId', e.target.value);
+              // Primeiro armazenamento com prazo no produto (a farinha já começa em Ambiente).
+              const chosen = filtered.find((p) => p.id === e.target.value);
+              if (chosen) {
+                const first = chosen.daysValidRefrigerated > 0 ? 'REFRIGERADO'
+                  : chosen.daysValidFrozen > 0 ? 'CONGELADO'
+                  : (chosen.daysValidAmbient ?? 0) > 0 ? 'AMBIENTE' : null;
+                if (first) setField('storageType', first);
+              }
+            }}
           >
             <option value="">Selecione o produto…</option>
             {filtered.map((p) => <option key={p.id} value={p.id}>{p.name} · {p.brand}</option>)}
@@ -351,6 +362,7 @@ function PaperRecordForm({ products, productsError, onRetryProducts, linkedOutag
           <select id="pb-storage" className="input min-h-[44px]" value={form.storageType} onChange={(e) => setField('storageType', e.target.value as ContingencyForm['storageType'])}>
             <option value="REFRIGERADO">Refrigerado</option>
             <option value="CONGELADO">Congelado</option>
+            <option value="AMBIENTE">Ambiente</option>
           </select>
         </div>
         <div>

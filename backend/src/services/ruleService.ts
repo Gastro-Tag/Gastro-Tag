@@ -71,7 +71,11 @@ export function serializeRule(rule: RuleWithRelations) {
   };
 }
 
-function versionData(data: RuleVersionInput) {
+/** Conteúdo da versão. Em temperatura ambiente não há faixa: min/max têm de vir nulos ou ausentes (422). */
+function versionData(data: RuleVersionInput, storageType: StorageType) {
+  if (storageType === 'AMBIENTE' && (data.minTemperature != null || data.maxTemperature != null)) {
+    throw Errors.validation('Regra de temperatura ambiente não tem faixa de temperatura.');
+  }
   const validatedAt = parseDateOnly(data.validatedAt, 'Data da validação');
   if (validatedAt.getTime() > kitchenToday().getTime()) {
     throw Errors.validation('A data da validação não pode ser futura.');
@@ -174,7 +178,7 @@ export const RuleService = {
       const product = await prisma.product.findUnique({ where: { id: productId, active: true } });
       if (!product) throw Errors.notFound('Produto');
     }
-    const content = versionData(data);
+    const content = versionData(data, data.storageType);
 
     const rule = await prisma.$transaction(async (tx) => {
       await lockTarget(tx, { productId, category, storageType: data.storageType });
@@ -195,7 +199,7 @@ export const RuleService = {
   async createVersion(id: string, data: RuleVersionInput, adminId: string) {
     const current = await findRule(id);
     if (!current.active) throw Errors.conflict('Esta versão da regra está desativada. Só a versão ativa pode ser editada.');
-    const content = versionData(data);
+    const content = versionData(data, current.storageType);
 
     const rule = await prisma.$transaction(async (tx) => {
       await lockTarget(tx, current);

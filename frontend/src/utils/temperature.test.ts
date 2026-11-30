@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import {
-  SUGGESTED_TEMPERATURE, formatTemperature, formatTemperatureRange, formatTemperatureShort,
+  SUGGESTED_TEMPERATURE, hasTemperature, suggestedTemperature, temperaturePayload, formatTemperature, formatTemperatureRange, formatTemperatureShort,
   parseTemperature, resolveTemperatureSource, temperatureDraft,
 } from './temperature';
 
@@ -66,5 +66,31 @@ describe('resolveTemperatureSource', () => {
   });
   it('reabrir sem editar mantém a origem anterior', () => {
     expect(resolveTemperatureSource({ value: 4, suggested: 4, edited: false, previous: 'DIGITADO' })).toBe('DIGITADO');
+  });
+});
+
+describe('Ambiente (sem temperatura)', () => {
+  it('não tem temperatura sugerida', () => {
+    expect(suggestedTemperature('AMBIENTE')).toBeNull();
+    expect(suggestedTemperature('REFRIGERADO')).toBe(4);
+    expect(suggestedTemperature('CONGELADO')).toBe(-18);
+    expect(SUGGESTED_TEMPERATURE).not.toHaveProperty('AMBIENTE');
+  });
+  it('hasTemperature só vale para Refrigerado e Congelado', () => {
+    expect(hasTemperature('REFRIGERADO')).toBe(true);
+    expect(hasTemperature('CONGELADO')).toBe(true);
+    expect(hasTemperature('AMBIENTE')).toBe(false);
+    expect(hasTemperature('')).toBe(false);
+    expect(hasTemperature(null)).toBe(false);
+  });
+  it('temperaturePayload não envia temperatura nem origem em Ambiente, mesmo com valor sobrando', () => {
+    expect(temperaturePayload('AMBIENTE', 4, 'DIGITADO')).toEqual({});
+    expect(temperaturePayload('AMBIENTE', undefined, undefined)).toEqual({});
+  });
+  it('temperaturePayload mantém temperatura e origem nos demais', () => {
+    expect(temperaturePayload('REFRIGERADO', 4, 'SUGERIDO')).toEqual({ storageTemperature: 4, temperatureSource: 'SUGERIDO' });
+    expect(temperaturePayload('CONGELADO', 0, 'DIGITADO')).toEqual({ storageTemperature: 0, temperatureSource: 'DIGITADO' });
+    expect(temperaturePayload('CONGELADO', 0, undefined)).toEqual({ storageTemperature: 0 });
+    expect(temperaturePayload('REFRIGERADO', undefined, undefined)).toEqual({});
   });
 });

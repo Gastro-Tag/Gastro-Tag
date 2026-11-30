@@ -15,7 +15,9 @@ Rota: `http://<servidor>/totem` (mesmo frontend e mesma API do painel). A tela s
 
 O caso simples (4 toques, 5 contando o diálogo de impressão) vale para produto com um único lote em uso e responsável do turno já escolhido. Se houver mais de um lote, nada vem marcado: o operador toca no lote da embalagem em mãos. Cada lote mostra quanto falta para vencer ("vence em N dias", contado pela data da cozinha), e o de menor validade ganha o selo **Usar primeiro** (empate marca todos; com um lote só, ou todos com a mesma validade, não há selo; o lote provisório "Confira na embalagem" fica fora do selo e da contagem). O selo só orienta: não escolhe o lote. Sem lote, ou com outra embalagem, toca em **Outra embalagem** e digita a validade impressa. Sem responsável do turno, há mais um passo para escolhê-lo.
 
-Se precisar trocar o armazenamento (refrigerado/congelado), é 1 toque a mais. Cada cartão já mostra a data de descarte daquele armazenamento.
+Se precisar trocar o armazenamento (refrigerado/congelado/ambiente), é 1 toque a mais. Cada cartão já mostra a data de descarte daquele armazenamento.
+
+**Ambiente (sem temperatura).** Produto guardado em temperatura ambiente depois de aberto (farinha, açúcar, café, óleo, temperos secos) não tem teclado de temperatura nem botão CONFIRMAR TEMPERATURA: o botão grande já é IMPRIMIR ETIQUETA e a etiqueta sai com "Ambiente" no lugar da temperatura. Sem a etapa da temperatura, o produto com um só lote e só o armazenamento Ambiente imprime em 2 toques (produto, imprimir); com vários lotes ou com outro armazenamento também cadastrado, são 3 (produto, lote ou cartão Ambiente, imprimir). Refrigerado e Congelado seguem como na tabela acima, e a medição de tempo (`flowMs`) continua igual.
 
 ## O que vem preenchido
 

@@ -89,6 +89,7 @@ model Product {
   category              String?
   daysValidRefrigerated Int      @default(0) @map("days_valid_refrigerated")
   daysValidFrozen       Int      @default(0) @map("days_valid_frozen")
+  daysValidAmbient      Int      @default(0) @map("days_valid_ambient") // depois de aberto, em temperatura ambiente
   unit                  String? // kg, L, un, etc.
   notes                 String?
   active                Boolean  @default(true)
@@ -259,6 +260,7 @@ enum RuleSourceType {
 enum StorageType {
   REFRIGERADO
   CONGELADO
+  AMBIENTE // sem temperatura medida: a etiqueta grava "Ambiente" (equipamentos não aceitam)
 }
 
 // ── Plano B: registro de contingência ────────────────────

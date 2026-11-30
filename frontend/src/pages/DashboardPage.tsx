@@ -228,7 +228,7 @@ export function DashboardPage() {
               <span className="text-[10px] font-bold uppercase tracking-wider text-slate-400 block mb-3">
                 Distribuição por Armazenamento
               </span>
-              <div className="grid grid-cols-2 gap-3">
+              <div className="grid grid-cols-2 gap-3 sm:grid-cols-3">
                 <div className="flex items-center gap-2.5 p-3 rounded-xl bg-slate-50 border border-slate-100">
                   <Refrigerator className="w-4 h-4 text-sky-600 shrink-0" />
                   <div className="min-w-0">
@@ -241,6 +241,13 @@ export function DashboardPage() {
                   <div className="min-w-0">
                     <span className="text-xs text-slate-500 block truncate">Congelado</span>
                     <span className="text-sm font-bold text-charcoal-800">{labels.byStorage['CONGELADO'] ?? 0}</span>
+                  </div>
+                </div>
+                <div className="flex items-center gap-2.5 p-3 rounded-xl bg-slate-50 border border-slate-100">
+                  <Package className="w-4 h-4 text-amber-600 shrink-0" aria-hidden="true" />
+                  <div className="min-w-0">
+                    <span className="text-xs text-slate-500 block truncate">Ambiente</span>
+                    <span className="text-sm font-bold text-charcoal-800">{labels.byStorage['AMBIENTE'] ?? 0}</span>
                   </div>
                 </div>
               </div>

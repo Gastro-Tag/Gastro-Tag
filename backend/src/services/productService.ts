@@ -21,7 +21,7 @@ export type SortOrder     = 'asc' | 'desc';
 export interface ProductFilters {
   search?:   string;
   status?:   ProductStatus;
-  storage?:  'refrigerado' | 'congelado';
+  storage?:  'refrigerado' | 'congelado' | 'ambiente';
   category?: string;
   sort?:     ProductSort;
   order?:    SortOrder;
@@ -74,6 +74,7 @@ export const ProductService = {
     // Tipo de armazenamento
     if (storage === 'refrigerado') where.daysValidRefrigerated = { gt: 0 };
     if (storage === 'congelado')   where.daysValidFrozen       = { gt: 0 };
+    if (storage === 'ambiente')    where.daysValidAmbient      = { gt: 0 };
 
     // Status baseado na validade dos lotes ativos
     if (status === 'valid' || status === 'expiring' || status === 'expired') {
@@ -159,6 +160,7 @@ export const ProductService = {
     category?: string | null;
     daysValidRefrigerated: number;
     daysValidFrozen: number;
+    daysValidAmbient?: number;
     unit?: string;
     notes?: string;
   }) {
@@ -172,6 +174,7 @@ export const ProductService = {
     category: string | null;
     daysValidRefrigerated: number;
     daysValidFrozen: number;
+    daysValidAmbient: number;
     unit: string;
     notes: string;
   }>) {
@@ -179,7 +182,8 @@ export const ProductService = {
     if (!current) throw Errors.notFound('Produto');
     if (
       (data.daysValidRefrigerated ?? current.daysValidRefrigerated) <= 0 &&
-      (data.daysValidFrozen ?? current.daysValidFrozen) <= 0
+      (data.daysValidFrozen ?? current.daysValidFrozen) <= 0 &&
+      (data.daysValidAmbient ?? current.daysValidAmbient) <= 0
     ) throw Errors.validation('O produto precisa manter ao menos um tipo de validade pós-abertura.');
     // Sem `category` no corpo, a categoria fica como está. Equivalente à atual, também (não perde a regra).
     if (data.category !== undefined) {
@@ -203,7 +207,10 @@ export const ProductService = {
     const [products, activeRules] = await Promise.all([
       prisma.product.findMany({
         where: { active: true },
-        select: { id: true, name: true, brand: true, category: true, daysValidRefrigerated: true, daysValidFrozen: true },
+        select: {
+          id: true, name: true, brand: true, category: true,
+          daysValidRefrigerated: true, daysValidFrozen: true, daysValidAmbient: true,
+        },
         orderBy: [{ name: 'asc' }, { brand: 'asc' }, { id: 'asc' }],
       }),
       prisma.shelfLifeRule.findMany({
@@ -211,14 +218,14 @@ export const ProductService = {
         select: { productId: true, category: true, storageType: true },
       }),
     ]);
-    const storageTypes: StorageType[] = ['REFRIGERADO', 'CONGELADO'];
+    const storageTypes: StorageType[] = ['REFRIGERADO', 'CONGELADO', 'AMBIENTE'];
     const data = products
-      .map(({ daysValidRefrigerated, daysValidFrozen, ...product }) => ({
+      .map(({ daysValidRefrigerated, daysValidFrozen, daysValidAmbient, ...product }) => ({
         ...product,
         missing: storageTypes
           .map((storageType) => ({
             storageType,
-            productDays: productShelfLifeDays({ daysValidRefrigerated, daysValidFrozen }, storageType),
+            productDays: productShelfLifeDays({ daysValidRefrigerated, daysValidFrozen, daysValidAmbient }, storageType),
           }))
           .filter(({ storageType, productDays }) => productDays > 0 && !hasActiveRuleFor(activeRules, product, storageType)),
       }))

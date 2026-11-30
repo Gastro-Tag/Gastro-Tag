@@ -74,9 +74,11 @@ export const DashboardService = {
         total:       totalLabels,
         today:       labelsToday,
         thisWeek:    labelsThisWeek,
-        byStorage:   Object.fromEntries(
-          labelsByStorage.map((r) => [r.storageType, r._count.storageType]),
-        ),
+        // Os três armazenamentos sempre presentes (0 quando não há etiqueta).
+        byStorage:   {
+          REFRIGERADO: 0, CONGELADO: 0, AMBIENTE: 0,
+          ...Object.fromEntries(labelsByStorage.map((r) => [r.storageType, r._count.storageType])),
+        },
       },
       topProducts: topProducts.map((p) => ({
         id:         p.id,
