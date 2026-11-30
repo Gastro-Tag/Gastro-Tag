@@ -31,13 +31,14 @@ export function daysUntil(iso: string): number {
   return Math.round((d.getTime() - today.getTime()) / 86_400_000);
 }
 
+/** Validade de um LOTE fechado (estoque do fabricante), não da etiqueta do alimento aberto. */
 export function daysUntilLabel(days: number): string {
-  if (days < 0)  return `Vencido há ${Math.abs(days)} dia${Math.abs(days) !== 1 ? 's' : ''}`;
-  if (days === 0) return 'Vence hoje!';
-  return `${days} dia${days !== 1 ? 's' : ''} restante${days !== 1 ? 's' : ''}`;
+  if (days < 0)  return `Lote vencido há ${Math.abs(days)} dia${Math.abs(days) !== 1 ? 's' : ''}`;
+  if (days === 0) return 'Lote vence hoje';
+  return `Lote vence em ${days} dia${days !== 1 ? 's' : ''}`;
 }
 
-/** Resumo dos lotes ativos para os selos de status do produto. */
+/** Resumo dos lotes fechados ativos para os selos de status do produto (estoque, não etiqueta aberta). */
 export function productStatusLabel(product: {
   computedStatus: string; daysUntilExpiry: number | null; expiredLotCount: number;
 }): string {

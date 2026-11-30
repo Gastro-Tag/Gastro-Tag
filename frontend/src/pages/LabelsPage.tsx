@@ -162,10 +162,10 @@ export function LabelsPage() {
           )}
           <button
             className="btn btn-primary shadow-sm"
-            onClick={() => navigate('/products')}
+            onClick={() => navigate('/products', { state: { etiquetar: true } })}
           >
             <Tag className="w-4 h-4 text-brand-400" />
-            <span>Gerar Nova Etiqueta</span>
+            <span>Etiquetar um produto</span>
           </button>
         </div>
       </div>
@@ -299,8 +299,8 @@ export function LabelsPage() {
           title="Nenhuma etiqueta encontrada"
           desc="Nenhum registro corresponde aos filtros selecionados ou nenhuma etiqueta foi gerada ainda."
           action={
-            <button className="btn btn-primary" onClick={() => navigate('/products')}>
-              <Tag className="w-4 h-4 text-brand-400" /> Gerar Primeira Etiqueta
+            <button className="btn btn-primary" onClick={() => navigate('/products', { state: { etiquetar: true } })}>
+              <Tag className="w-4 h-4 text-brand-400" /> Etiquetar um produto
             </button>
           }
         />
