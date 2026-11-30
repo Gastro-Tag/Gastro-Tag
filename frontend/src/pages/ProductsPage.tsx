@@ -1,5 +1,5 @@
 import { useEffect, useState, useCallback } from 'react';
-import { useNavigate, useSearchParams } from 'react-router';
+import { useLocation, useNavigate, useSearchParams } from 'react-router';
 import {
   Plus, Search, Filter, RefreshCw, Trash2, Tag,
   Package, ChevronDown, Utensils, Refrigerator, Snowflake, Calendar,
@@ -21,17 +21,20 @@ import { useAuthStore } from '@/store/authStore';
 
 // ── Filter tab config ────────────────────────────────────
 const statusTabs: { value: ProductStatus; label: string }[] = [
-  { value: 'all',      label: 'Todos os Itens' },
-  { value: 'valid',    label: 'Válidos (OK)' },
-  { value: 'expiring', label: 'Próx. Vencimento' },
-  { value: 'expired',  label: 'Vencidos / Crítico' },
-  { value: 'no_lot',   label: 'Sem Lote' },
+  { value: 'all',      label: 'Todos os itens' },
+  { value: 'valid',    label: 'Lote em dia' },
+  { value: 'expiring', label: 'Lote vence em 7 dias' },
+  { value: 'expired',  label: 'Lote vencido' },
+  { value: 'no_lot',   label: 'Sem lote' },
   { value: 'recent',   label: 'Recentes' },
 ];
 
 export function ProductsPage() {
   const [params, setParams] = useSearchParams();
   const navigate = useNavigate();
+  const location = useLocation();
+  // Vindo dos botões "Etiquetar um produto": guarda só na entrada (o filtro reescreve a URL e perde o state).
+  const [showLabelHint] = useState(() => (location.state as { etiquetar?: boolean } | null)?.etiquetar === true);
   const { toast } = useToastContext();
   const isAdmin = useAuthStore((state) => state.user?.role === 'ADMIN');
 
@@ -116,6 +119,12 @@ export function ProductsPage() {
   return (
     <div className="space-y-6">
 
+      {showLabelHint && !loading && products.length > 0 && (
+        <p role="status" className="rounded-2xl border border-brand-200 bg-orange-50 px-4 py-3 text-sm font-bold text-charcoal-800">
+          Escolha o produto e toque em Etiquetar.
+        </p>
+      )}
+
       {/* ── Header ──────────────────────────────────── */}
       <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
         <div>
@@ -123,7 +132,7 @@ export function ProductsPage() {
             Controle de Produtos
           </h1>
           <p className="text-xs sm:text-sm text-slate-500 mt-1 font-medium">
-            {meta.total} {meta.total === 1 ? 'alimento cadastrado' : 'alimentos cadastrados no catálogo'}
+            {meta.total} {meta.total === 1 ? 'produto cadastrado' : 'produtos cadastrados no catálogo'}
           </p>
         </div>
         {isAdmin && (
@@ -132,7 +141,7 @@ export function ProductsPage() {
             onClick={() => navigate('/products/new')}
           >
             <Plus className="w-4 h-4 text-brand-400" />
-            <span>Novo Alimento</span>
+            <span>Novo Produto</span>
           </button>
         )}
       </div>
@@ -249,10 +258,10 @@ export function ProductsPage() {
         <EmptyState
           icon="📦"
           title="Nenhum produto encontrado"
-          desc={debouncedSearch ? `Sem resultados para "${debouncedSearch}".` : 'Cadastre seu primeiro alimento para começar a rotulagem.'}
+          desc={debouncedSearch ? `Sem resultados para "${debouncedSearch}".` : 'Cadastre seu primeiro produto para começar a rotulagem.'}
           action={isAdmin ? (
             <button className="btn btn-primary" onClick={() => navigate('/products/new')}>
-              <Plus className="w-4 h-4 text-brand-400" /> Cadastrar Alimento
+              <Plus className="w-4 h-4 text-brand-400" /> Cadastrar Produto
             </button>
           ) : undefined}
         />
@@ -335,7 +344,7 @@ function ProductCard({ product: p, onLabel, onEdit, onLots, onDelete }: {
             <span className="inline-flex items-center gap-1.5">
               <Calendar className="w-3.5 h-3.5 text-slate-400" />
               {p.nextExpiryDate
-                ? <span>Próx. validade: <strong className="text-charcoal-800">{formatBR(p.nextExpiryDate)}</strong></span>
+                ? <span>Próximo lote vence: <strong className="text-charcoal-800">{formatBR(p.nextExpiryDate)}</strong></span>
                 : <span>{p.computedStatus === 'no_lot' ? 'Nenhum lote em uso' : 'Todos os lotes vencidos'}</span>}
             </span>
 
@@ -410,7 +419,7 @@ function ProductCard({ product: p, onLabel, onEdit, onLots, onDelete }: {
             onClick={onDelete}
             className="btn btn-ghost btn-sm p-2 text-slate-400 hover:text-rose-600 hover:bg-rose-50"
             aria-label={`Excluir ${p.name}`}
-            title="Excluir alimento"
+            title="Excluir produto"
           >
             <Trash2 className="w-4 h-4" />
           </button>
