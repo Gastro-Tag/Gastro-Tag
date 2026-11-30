@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { formatTemperature, roundTemperature } from '../src/domain/temperature';
+import { formatTemperature, formatTemperatureLimit, roundTemperature } from '../src/domain/temperature';
 
 describe('roundTemperature', () => {
   it('arredonda para uma casa decimal, metade para longe do zero', () => {
@@ -29,5 +29,17 @@ describe('formatTemperature', () => {
     expect(formatTemperature(3.96)).toBe('4,0 °C');
     expect(formatTemperature(-0.01)).toBe('0,0 °C');
     expect(formatTemperature(7.5)).toBe('7,5 °C');
+  });
+});
+
+describe('formatTemperatureLimit', () => {
+  it('não arredonda o limite da regra: até 2 casas, sem zeros inúteis, mínimo de 1', () => {
+    expect(formatTemperatureLimit(4)).toBe('4,0 °C');
+    expect(formatTemperatureLimit(4.95)).toBe('4,95 °C');
+    expect(formatTemperatureLimit(4.5)).toBe('4,5 °C');
+    expect(formatTemperatureLimit(-18)).toBe('-18,0 °C');
+    expect(formatTemperatureLimit(-0.25)).toBe('-0,25 °C');
+    expect(formatTemperatureLimit(0)).toBe('0,0 °C');
+    expect(() => formatTemperatureLimit(Number.NaN)).toThrow(RangeError);
   });
 });

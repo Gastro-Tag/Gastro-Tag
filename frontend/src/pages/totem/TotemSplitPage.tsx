@@ -7,10 +7,11 @@ import { StorageIcon } from '@/components/ui/StorageIcon';
 import { labelApi, productApi } from '@/services';
 import { extractError } from '@/services/api';
 import { RULE_REQUIRED_CODE } from '@/utils/semRegra';
+import { previewBannerText, previewCardText } from '@/utils/previewError';
 import type { Label, Product, SplitResult, StorageType, TemperatureSource } from '@/types';
 import { Spinner } from '@/components/ui/Spinner';
 import { KeyboardSheet } from '@/components/totem/KeyboardSheet';
-import { Centered, FieldButton, TempButton } from '@/pages/totem/TotemLabelPage';
+import { Centered, FieldButton, PreviewErrorBanner, TempButton } from '@/pages/totem/TotemLabelPage';
 import { useSplitPreview } from '@/hooks/useSplitPreview';
 import { useTotemStore } from '@/store/totemStore';
 import { formatBR } from '@/utils/date';
@@ -292,6 +293,7 @@ export function TotemSplitPage() {
 
   // Passo 2: quantidade, armazenamento, temperatura, responsável.
   const range = preview.status === 'ok' ? formatTemperatureRange(preview.data.rule.minTemperature, preview.data.rule.maxTemperature) : null;
+  const bannerText = previewBannerText(preview.status === 'error' ? preview : null);
   const discardText = preview.status === 'ok' ? `${weekdayShort(preview.data.discardAt)}, ${formatBR(preview.data.discardAt)}` : '';
 
   return (
@@ -360,7 +362,7 @@ export function TotemSplitPage() {
                 <span className="min-w-0 break-words">{preview.message}</span>
               </div>
             )
-            : <p role="alert" className="mt-1 text-lg font-bold text-rose-700">{preview.message}</p>
+            : <p className="mt-1 text-lg font-bold text-rose-700">{previewCardText(preview)}</p>
         )}
         {preview.status === 'ok' && (
           <>
@@ -409,6 +411,7 @@ export function TotemSplitPage() {
       )}
 
       <div className="sticky bottom-0 -mx-3 mt-auto bg-gradient-to-t from-[#F3F4F6] via-[#F3F4F6] to-transparent px-3 pb-3 pt-3 sm:-mx-5 sm:px-5 sm:pb-5 sm:pt-4">
+        {bannerText && <div className="mb-2"><PreviewErrorBanner message={bannerText} /></div>}
         <LabelTemplateStatus large className="mb-2 [@media(max-height:500px)]:mb-1" />
         <button
           type="button" disabled={!canPrint} onClick={() => void handlePrint()}

@@ -6,8 +6,9 @@ import {
 } from 'lucide-react';
 import { StorageIcon } from '@/components/ui/StorageIcon';
 import { labelApi, productApi } from '@/services';
-import { extractError, extractErrorCode } from '@/services/api';
+import { extractError, extractErrorCode, isNetworkFailure } from '@/services/api';
 import { RULE_REQUIRED_CODE } from '@/utils/semRegra';
+import { previewBannerText, previewCardText } from '@/utils/previewError';
 import { expiryWarningText, needsExpiryConfirmation } from '@/utils/expiryWarning';
 import type { ExpirySource, Label, LabelPreview, Product, ProductLot, StorageType, TemperatureSource } from '@/types';
 import { Spinner } from '@/components/ui/Spinner';
@@ -28,12 +29,15 @@ import { createRequestKeeper } from '@/utils/requestId';
 import { isHandlerInvalid } from '@/utils/handler';
 
 const SUCCESS_SECONDS = 10;
+
+/** Queda de rede ao abrir o produto: o plano B é o papel; o gerente lança depois (Plano B). */
+const OFFLINE_PAPER_TEXT = 'Use a etiqueta de papel e entregue a folha ao gerente para lançar no Plano B quando a rede voltar.';
 const MAX_COPIES = 9;
 
 type PreviewState =
   | { status: 'loading' }
   | { status: 'ok'; data: LabelPreview }
-  | { status: 'error'; message: string; code?: string };
+  | { status: 'error'; message: string; code?: string; network?: boolean };
 
 type Sheet = 'lot' | 'temp' | 'expiry' | null;
 type Done = { label: Label; printed: boolean };
@@ -67,6 +71,7 @@ export function TotemLabelPage() {
 
   const [product, setProduct] = useState<Product | null>(null);
   const [loadError, setLoadError] = useState('');
+  const [loadOffline, setLoadOffline] = useState(false);
   const [storage, setStorage] = useState<StorageType | null>(null);
   // Só vale a temperatura que o operador confirmou NESTA etiqueta. O valor de DEFAULT_TEMP é apenas sugestão
   // e a tela é remontada a cada etiqueta, então a próxima sempre pede a confirmação de novo.
@@ -103,7 +108,11 @@ export function TotemLabelPage() {
         const last = getLastStorage(loaded.id);
         setStorage(last && options.includes(last) ? last : options[0]);
       })
-      .catch((err) => { if (active) setLoadError(extractError(err)); });
+      .catch((err) => {
+        if (!active) return;
+        setLoadOffline(isNetworkFailure(err));
+        setLoadError(extractError(err));
+      });
     return () => { active = false; };
   }, [productId]);
 
@@ -132,7 +141,7 @@ export function TotemLabelPage() {
           setPreviews((current) => ({ ...current, [type]: { status: 'ok', data: data.data } }));
         })
         .catch((err) => {
-          if (active) setPreviews((current) => ({ ...current, [type]: { status: 'error', message: extractError(err), code: extractErrorCode(err) } }));
+          if (active) setPreviews((current) => ({ ...current, [type]: { status: 'error', message: extractError(err), code: extractErrorCode(err), network: isNetworkFailure(err) } }));
         });
     }
     return () => { active = false; };
@@ -159,7 +168,7 @@ export function TotemLabelPage() {
   const expiryWarning = selectedPreview?.status === 'ok' ? selectedPreview.data.expiryWarning ?? null : null;
   const typedExpiry = selectedPreview?.status === 'ok' ? selectedPreview.data.originalExpiryDate : '';
   const expiryPending = needsExpiryConfirmation(expiryWarning, `${productId}|${typedExpiry}`, expiryConfirmed);
-  const canPrint = Boolean(product && storage && selectedPreview?.status === 'ok' && lotReady && !submitting && !expiryPending);
+  const canPrint = Boolean(product && storage && selectedPreview?.status === 'ok' && !submitting && !expiryPending);
 
   async function registerPrints(label: Label, count: number) {
     try {
@@ -174,7 +183,9 @@ export function TotemLabelPage() {
     // Lê de novo no toque: o turno pode ter expirado desde a última sincronização.
     const responsible = getOperator();
     if (!responsible) { syncOperator(); openOperatorSheet(); return; }
-    if (!source || selectedPreview?.status !== 'ok' || !lotReady || expiryPending) return;
+    if (!source || selectedPreview?.status !== 'ok' || expiryPending) return;
+    // Sem lote (Outra embalagem): abre a folha do lote em vez de deixar o botão mudo.
+    if (!lotReady) { setSheet('lot'); return; }
     // Imprimir só depois de o operador confirmar a temperatura no teclado numérico.
     // Ambiente não tem teclado de temperatura: imprime direto.
     const temperature = temps[storage];
@@ -241,8 +252,8 @@ export function TotemLabelPage() {
     return (
       <Centered>
         <AlertTriangle className="h-16 w-16 text-rose-500" />
-        <h1 className="text-2xl font-extrabold sm:text-3xl">Produto indisponível</h1>
-        <p className="max-w-md text-lg text-slate-500 sm:text-xl">{loadError}</p>
+        <h1 className="text-2xl font-extrabold sm:text-3xl">{loadOffline ? 'Sem conexão' : 'Produto indisponível'}</h1>
+        <p className="max-w-md text-lg text-slate-500 sm:text-xl">{loadOffline ? OFFLINE_PAPER_TEXT : loadError}</p>
         <button type="button" className="btn btn-primary h-16 px-10 text-xl" onClick={() => navigate('/totem', { replace: true })}>
           Voltar ao início
         </button>
@@ -297,6 +308,7 @@ export function TotemLabelPage() {
     );
   }
 
+  const bannerText = previewBannerText(selectedPreview?.status === 'error' ? selectedPreview : null);
   const discardText = selectedPreview?.status === 'ok'
     ? `${weekdayShort(selectedPreview.data.discardAt)}, ${formatBR(selectedPreview.data.discardAt)}`
     : '';
@@ -459,6 +471,7 @@ export function TotemLabelPage() {
       )}
 
       <div className="sticky bottom-0 -mx-3 mt-auto bg-gradient-to-t from-[#F3F4F6] via-[#F3F4F6] to-transparent px-3 pb-3 pt-3 sm:-mx-5 sm:px-5 sm:pb-5 sm:pt-4">
+        {bannerText && <div className="mb-2"><PreviewErrorBanner message={bannerText} /></div>}
         <LabelTemplateStatus large className="mb-2 [@media(max-height:500px)]:mb-1" />
         <button
           type="button"
@@ -476,7 +489,9 @@ export function TotemLabelPage() {
                   : <><Printer className="h-6 w-6 shrink-0 sm:h-8 sm:w-8" /> IMPRIMIR ETIQUETA{copies > 1 ? ` (${copies})` : ''}</>}
               </span>
               <span className="mt-1 text-sm font-semibold opacity-90 sm:text-lg">
-                {tempPending && hasTemperature(storage)
+                {!lotReady
+                  ? 'Informe o lote (ou Sem lote legível)'
+                  : tempPending && hasTemperature(storage)
                   ? `Antes de imprimir · sugerida ${formatTemperatureShort(DEFAULT_TEMP[storage])}`
                   : `${STORAGE_LABEL[storage]}${discardText ? ` · descarte ${discardText}` : ''}`}
               </span>
@@ -494,8 +509,8 @@ export function TotemLabelPage() {
           capitalize="upper"
           maxLength={60}
           confirmLabel="Salvar lote"
-          cancelLabel={lot ? 'Cancelar' : 'Sem lote legível'}
-          onCancel={() => { setLot((current) => current || UNREADABLE_LOT); setSheet(null); }}
+          onCancel={() => setSheet(null)}
+          extraAction={{ label: 'Sem lote legível', onPress: () => { setLot(UNREADABLE_LOT); setSheet(null); } }}
           onConfirm={(value) => {
             const clean = value.trim();
             if (!clean) return 'Informe o lote.';
@@ -633,7 +648,7 @@ function StorageCard({ type, temp, suggested, selected, state, waiting, onSelect
         {waiting ? (
           <p className="text-lg font-bold leading-snug text-slate-400">Escolha a embalagem para calcular o descarte.</p>
         ) : state?.status === 'error' ? (
-          <p className="text-lg font-bold leading-snug text-rose-700">{state.code === RULE_REQUIRED_CODE ? 'Sem prazo validado. Chame o gerente.' : state.message}</p>
+          <p className="text-lg font-bold leading-snug text-rose-700">{state.code === RULE_REQUIRED_CODE ? 'Sem prazo validado. Chame o gerente.' : previewCardText(state)}</p>
         ) : ok ? (
           <>
             <div className="text-sm font-bold uppercase tracking-wider text-slate-400">Descartar em</div>
@@ -651,6 +666,16 @@ function StorageCard({ type, temp, suggested, selected, state, waiting, onSelect
         )}
       </div>
     </button>
+  );
+}
+
+/** Faixa vermelha logo acima do botão fixo do rodapé: o erro da prévia (ex.: temperatura fora da regra) não pode passar despercebido. */
+export function PreviewErrorBanner({ message }: { message: string }) {
+  return (
+    <div role="alert" className="flex items-start gap-3 rounded-2xl border-4 border-rose-600 bg-rose-600 p-4 text-lg font-extrabold leading-snug text-white sm:p-5 sm:text-2xl">
+      <AlertTriangle className="mt-0.5 h-7 w-7 shrink-0 sm:h-9 sm:w-9" aria-hidden="true" />
+      <span className="min-w-0 break-words">{message}</span>
+    </div>
   );
 }
 
