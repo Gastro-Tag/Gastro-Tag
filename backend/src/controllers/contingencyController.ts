@@ -47,7 +47,7 @@ const otherNeedsNote = [
 
 const recordFields = {
   productId: z.string({ error: 'Escolha o produto.' }).uuid('Produto inválido.'),
-  storageType: z.enum(['REFRIGERADO', 'CONGELADO'], { error: 'Escolha o armazenamento.' }),
+  storageType: z.enum(['REFRIGERADO', 'CONGELADO', 'AMBIENTE'], { error: 'Escolha o armazenamento.' }),
   lot: z.string({ error: 'Informe o lote da embalagem.' }).trim()
     .min(1, 'Informe o lote da embalagem.').max(60, 'O lote deve ter no máximo 60 caracteres.')
     .refine(noNul, 'Lote inválido.'),

@@ -3,7 +3,7 @@ import axios from 'axios';
 import { useNavigate, useSearchParams } from 'react-router';
 import {
   AlertTriangle, ArrowLeft, Printer, Tag, Upload, X,
-  Refrigerator, Snowflake, CheckCircle2, User, Hash, Calendar, Thermometer
+  Refrigerator, Snowflake, Package, CheckCircle2, User, Hash, Calendar, Thermometer
 } from 'lucide-react';
 import { productApi, labelApi } from '@/services';
 import type { ExpirySource, LabelPreview, Product, ProductLot, StorageType } from '@/types';
@@ -19,7 +19,7 @@ import { printLabel } from '@/utils/printLabel';
 import { createRequestKeeper } from '@/utils/requestId';
 import { shiftDate, useKitchenInfo } from '@/hooks/useKitchenInfo';
 import {
-  SUGGESTED_TEMPERATURE, TEMP_MAX, TEMP_MIN, formatTemperature, formatTemperatureShort, formatTemperatureRange, parseTemperature, temperatureDraft,
+  TEMP_MAX, TEMP_MIN, formatTemperature, formatTemperatureShort, formatTemperatureRange, hasTemperature, parseTemperature, suggestedTemperature, temperatureDraft,
 } from '@/utils/temperature';
 import {
   LABEL_TEMPLATES, LABEL_TEMPLATE_SOURCE_TEXT, getLabelTemplate, type LabelTemplateId,
@@ -80,6 +80,8 @@ export function LabelFormPage() {
           setForm((value) => ({ ...value, storageType: 'REFRIGERADO' }));
         } else if (nextProduct.daysValidFrozen > 0) {
           setForm((value) => ({ ...value, storageType: 'CONGELADO' }));
+        } else if ((nextProduct.daysValidAmbient ?? 0) > 0) {
+          setForm((value) => ({ ...value, storageType: 'AMBIENTE' }));
         }
       })
       .catch((err) => {
@@ -102,9 +104,12 @@ export function LabelFormPage() {
   const selectedLot = lots.find((lot) => lot.id === form.source);
 
   // Só o número válido segue ao servidor; sem ele, o preview calcula a data e não valida a faixa da regra.
-  const temperature = parseTemperature(form.storageTemp);
-  const tempInvalid = form.storageTemp.trim() !== '' && temperature === null;
-  const suggested = form.storageType ? SUGGESTED_TEMPERATURE[form.storageType] : null;
+  // Ambiente não tem temperatura: nada é exigido nem enviado, mesmo que algo tenha sido digitado antes.
+  const needsTemp = hasTemperature(form.storageType);
+  const temperature = needsTemp ? parseTemperature(form.storageTemp) : null;
+  const tempInvalid = needsTemp && form.storageTemp.trim() !== '' && temperature === null;
+  const suggested = form.storageType ? suggestedTemperature(form.storageType) : null;
+  const tempMissing = needsTemp && temperature === null;
 
   const requestKey = useMemo(() => JSON.stringify([
     productId, form.source, form.originalExpiryDate, form.openedAt, form.storageType, temperature,
@@ -161,7 +166,7 @@ export function LabelFormPage() {
 
   async function handleSubmit(event: React.FormEvent) {
     event.preventDefault();
-    if (!form.storageType || !previewMatchesForm || temperature === null || expiryPending) return;
+    if (!form.storageType || !previewMatchesForm || tempMissing || expiryPending) return;
     setSubmitting(true);
     let createdLabel: import('@/types').Label | null = null;
     try {
@@ -172,10 +177,10 @@ export function LabelFormPage() {
         responsibleName: form.responsibleName.trim(),
         openedAt: form.openedAt,
         storageType: form.storageType,
-        storageTemperature: temperature,
+        ...(temperature !== null ? { storageTemperature: temperature } : {}),
       };
-      const temperatureSource = tempFromSuggestion && temperature === suggested ? 'SUGERIDO' : 'DIGITADO';
-      const { data } = await labelApi.create({ ...payload, temperatureSource, requestId: requests.idFor(payload) });
+      const temperatureSource = temperature === null ? undefined : tempFromSuggestion && temperature === suggested ? 'SUGERIDO' : 'DIGITADO';
+      const { data } = await labelApi.create({ ...payload, ...(temperatureSource ? { temperatureSource } : {}), requestId: requests.idFor(payload) });
       createdLabel = data.data;
       requests.reset();
       printLabel(createdLabel, logoUrl);
@@ -351,7 +356,7 @@ export function LabelFormPage() {
             </Field>
 
             <Field label="Condição de Armazenamento" required>
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 mt-1.5">
+              <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 mt-1.5">
                 <label className={cn(
                   'flex items-center gap-3 p-3.5 rounded-2xl border-2 cursor-pointer transition-all',
                   form.storageType === 'REFRIGERADO'
@@ -393,9 +398,35 @@ export function LabelFormPage() {
                     <span className="text-[11px] text-slate-400">Sugestão: −18 °C</span>
                   </div>
                 </label>
+
+                <label className={cn(
+                  'flex items-center gap-3 p-3.5 rounded-2xl border-2 cursor-pointer transition-all',
+                  form.storageType === 'AMBIENTE'
+                    ? 'border-brand-500 bg-orange-50/40 text-charcoal-800 shadow-xs'
+                    : 'border-slate-200 hover:border-slate-300 bg-white text-slate-600'
+                )}>
+                  <input
+                    type="radio"
+                    name="storageType"
+                    value="AMBIENTE"
+                    checked={form.storageType === 'AMBIENTE'}
+                    onChange={() => setField('storageType', 'AMBIENTE')}
+                    className="accent-brand-600"
+                  />
+                  <Package className="w-5 h-5 text-amber-600 shrink-0" />
+                  <div>
+                    <span className="text-xs font-bold block">Ambiente</span>
+                    <span className="text-[11px] text-slate-400">Sem temperatura</span>
+                  </div>
+                </label>
               </div>
             </Field>
 
+            {form.storageType === 'AMBIENTE' ? (
+              <p className="rounded-xl border border-amber-200 bg-amber-50 px-3.5 py-2.5 text-xs font-semibold text-amber-900">
+                Temperatura ambiente: a etiqueta sai sem temperatura.
+              </p>
+            ) : (
             <Field label="Temperatura Medida no Ponto (°C)" required htmlFor="storage-temperature">
               <div className="relative max-w-sm">
                 <Thermometer className="absolute left-3.5 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-400" />
@@ -439,6 +470,7 @@ export function LabelFormPage() {
                 )}
               </div>
             </Field>
+            )}
           </form>
 
           {/* Logo Customizer */}
@@ -554,7 +586,7 @@ export function LabelFormPage() {
           <button
             type="submit"
             form="label-form"
-            disabled={submitting || !previewMatchesForm || previewLoading || temperature === null || expiryPending}
+            disabled={submitting || !previewMatchesForm || previewLoading || tempMissing || expiryPending}
             aria-describedby={expiryPending ? 'aviso-validade-digitada' : undefined}
             className="btn btn-accent w-full py-3.5 text-sm font-bold shadow-md"
           >
@@ -601,7 +633,7 @@ export function LabelFormPage() {
               responsibleName={form.responsibleName}
               openedAt={form.openedAt}
               storageType={form.storageType}
-              storageTemp={temperature !== null ? formatTemperature(temperature) : ''}
+              storageTemp={form.storageType === 'AMBIENTE' ? 'Ambiente' : temperature !== null ? formatTemperature(temperature) : ''}
               preview={previewMatchesForm ? preview : null}
               previewLoading={previewLoading}
               logoUrl={logoUrl || '/logo.png'}
@@ -692,13 +724,15 @@ function LabelPreviewCard({
           <div>
             <span className="text-[9px] font-bold uppercase text-slate-400 block">Armazenamento</span>
             <span className="text-xs font-bold text-charcoal-800 block">
-              {storageType === 'REFRIGERADO' ? 'Refrigerado' : storageType === 'CONGELADO' ? 'Congelado' : '—'}
+              {storageType === 'REFRIGERADO' ? 'Refrigerado' : storageType === 'CONGELADO' ? 'Congelado' : storageType === 'AMBIENTE' ? 'Ambiente' : '—'}
             </span>
           </div>
-          <div>
-            <span className="text-[9px] font-bold uppercase text-slate-400 block">Temperatura</span>
-            <span className="text-xs font-bold text-charcoal-800 block">{storageTemp || '—'}</span>
-          </div>
+          {storageType !== 'AMBIENTE' && (
+            <div>
+              <span className="text-[9px] font-bold uppercase text-slate-400 block">Temperatura</span>
+              <span className="text-xs font-bold text-charcoal-800 block">{storageTemp || '—'}</span>
+            </div>
+          )}
         </div>
 
         {/* Big Discard Banner */}

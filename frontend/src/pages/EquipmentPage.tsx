@@ -3,7 +3,7 @@ import { AlertTriangle, Pencil, Plus, Power, Thermometer } from 'lucide-react';
 import { equipmentApi, settingsApi } from '@/services';
 import { extractError } from '@/services/api';
 import type {
-  AppSettings, Equipment, EquipmentReadingRow, EquipmentReadingsMeta, EquipmentToday, StorageType,
+  AppSettings, Equipment, EquipmentReadingRow, EquipmentReadingsMeta, EquipmentToday, TemperatureStorageType,
 } from '@/types';
 import { ConfirmDialog } from '@/components/ui/ConfirmDialog';
 import { LoadError } from '@/components/ui/LoadError';
@@ -401,7 +401,7 @@ function EquipmentFormModal({ item, onClose, onSaved }: {
 }) {
   // A faixa começa vazia no cadastro novo: não há padrão sugerido.
   const [name, setName] = useState(item?.name ?? '');
-  const [storageType, setStorageType] = useState<StorageType>(item?.storageType ?? 'REFRIGERADO');
+  const [storageType, setStorageType] = useState<TemperatureStorageType>(item?.storageType ?? 'REFRIGERADO');
   const [min, setMin] = useState(item ? String(item.minTemperature).replace('.', ',') : '');
   const [max, setMax] = useState(item ? String(item.maxTemperature).replace('.', ',') : '');
   const [error, setError] = useState('');
@@ -436,7 +436,7 @@ function EquipmentFormModal({ item, onClose, onSaved }: {
         </div>
         <div className="sm:col-span-2">
           <label htmlFor="eq-storage" className="mb-1 block text-xs font-bold text-slate-500">Armazenamento</label>
-          <select id="eq-storage" className="input min-h-[44px]" disabled={Boolean(item)} title={item ? 'O armazenamento não muda depois de cadastrado.' : undefined} value={storageType} onChange={(e) => setStorageType(e.target.value as StorageType)}>
+          <select id="eq-storage" className="input min-h-[44px]" disabled={Boolean(item)} title={item ? 'O armazenamento não muda depois de cadastrado.' : undefined} value={storageType} onChange={(e) => setStorageType(e.target.value as TemperatureStorageType)}>
             <option value="REFRIGERADO">Refrigerado</option>
             <option value="CONGELADO">Congelado</option>
           </select>

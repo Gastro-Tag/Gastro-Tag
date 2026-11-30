@@ -36,7 +36,8 @@ const temperatureOrderError = { message: 'A temperatura mínima deve ser menor o
 const createSchema = versionFields.extend({
   productId: z.string().uuid().optional(),
   category: z.string().trim().min(1).max(60).refine(noNullByte, 'Categoria inválida.').optional(),
-  storageType: z.enum(['REFRIGERADO', 'CONGELADO']),
+  // Temperatura ambiente não tem faixa (conferido no serviço, que vale também para as novas versões).
+  storageType: z.enum(['REFRIGERADO', 'CONGELADO', 'AMBIENTE']),
 }).refine(temperatureOrder, temperatureOrderError)
   .refine((data) => Boolean(data.productId) !== Boolean(data.category), {
     message: 'A regra vale para um produto ou para uma categoria, nunca para os dois.',
@@ -48,7 +49,7 @@ const versionSchema = versionFields.refine(temperatureOrder, temperatureOrderErr
 const listSchema = z.object({
   productId: z.string().uuid().optional(),
   category: z.string().trim().max(60).optional(),
-  storageType: z.enum(['REFRIGERADO', 'CONGELADO']).optional(),
+  storageType: z.enum(['REFRIGERADO', 'CONGELADO', 'AMBIENTE']).optional(),
   includeInactive: z.enum(['true', 'false']).optional().transform((value) => value === 'true'),
   page: z.coerce.number().int().positive().default(1),
   limit: z.coerce.number().int().positive().max(100).default(20),

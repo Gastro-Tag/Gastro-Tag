@@ -206,6 +206,7 @@ export function ProductsPage() {
                 <option value="">Todos</option>
                 <option value="refrigerado">Refrigerado</option>
                 <option value="congelado">Congelado</option>
+                <option value="ambiente">Ambiente</option>
               </select>
             </div>
             <div>
@@ -349,6 +350,13 @@ function ProductCard({ product: p, onLabel, onEdit, onLots, onDelete }: {
               <span className="inline-flex items-center gap-1 text-indigo-700 bg-indigo-50 px-2 py-0.5 rounded-md text-[11px] font-semibold border border-indigo-100">
                 <Snowflake className="w-3 h-3" />
                 <span>Cong.: {p.daysValidFrozen}d</span>
+              </span>
+            )}
+
+            {(p.daysValidAmbient ?? 0) > 0 && (
+              <span className="inline-flex items-center gap-1 text-amber-800 bg-amber-50 px-2 py-0.5 rounded-md text-[11px] font-semibold border border-amber-200">
+                <Package className="w-3 h-3" />
+                <span>Amb.: {p.daysValidAmbient}d</span>
               </span>
             )}
 

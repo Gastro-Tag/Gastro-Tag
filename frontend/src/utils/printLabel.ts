@@ -83,7 +83,19 @@ function fractionLine(label: Label, short: boolean): string {
 }
 
 function storageLabel(label: Label): string {
+  if (label.storageType === 'AMBIENTE') return 'Ambiente';
   return label.storageType === 'REFRIGERADO' ? 'Refrigerado' : 'Congelado';
+}
+
+/** Ambiente não tem temperatura: o texto "Ambiente" ocupa o lugar do armazenamento e a linha de temperatura some. */
+function isAmbient(label: Label): boolean {
+  return label.storageType === 'AMBIENTE';
+}
+
+/** Rótulo curto do modelo 50×30. */
+function storageShort(label: Label): string {
+  if (isAmbient(label)) return 'Ambiente';
+  return label.storageType === 'REFRIGERADO' ? 'Refrig.' : 'Congel.';
 }
 
 export function fullLabel(label: Label, logo: string): string {
@@ -104,7 +116,7 @@ export function fullLabel(label: Label, logo: string): string {
           <div><dt>Lote</dt><dd>${esc(label.lot)}</dd></div>
           <div><dt>Data de abertura</dt><dd>${esc(formatBR(label.openedAt))}</dd></div>
           <div><dt>Armazenamento</dt><dd>${storageLabel(label)}</dd></div>
-          <div><dt>Temperatura</dt><dd>${esc(label.storageTemp)}</dd></div>
+          ${isAmbient(label) ? '' : `<div><dt>Temperatura</dt><dd>${esc(label.storageTemp)}</dd></div>`}
           ${manufacturerExpiry(label) ? `<div><dt>Val. fabricante</dt><dd>${manufacturerExpiry(label)}</dd></div>` : ''}
         </dl>
         <div class="print-discard">
@@ -161,8 +173,8 @@ export function compactLabel(label: Label, template: LabelTemplate, logo: string
     const temp = esc(label.storageTemp);
     // 50×30: armazenamento e validade do fabricante dividem uma linha de duas colunas.
     const storageItem = minimal
-      ? (storage ? `<div><dd>${label.storageType === 'REFRIGERADO' ? 'Refrig.' : 'Congel.'} ${temp}</dd></div>` : '')
-      : `<div class="pt-wide"><dt>Armazenamento</dt><dd>${storageLabel(label)}, ${temp}</dd></div>`;
+      ? (storage ? `<div><dd>${isAmbient(label) ? storageShort(label) : `${storageShort(label)} ${temp}`}</dd></div>` : '')
+      : `<div class="pt-wide"><dt>Armazenamento</dt><dd>${isAmbient(label) ? storageLabel(label) : `${storageLabel(label)}, ${temp}`}</dd></div>`;
     // 60×40 com lote longo: o lote ocupa a linha toda e a validade do fabricante divide a linha da abertura.
     const longLot = !minimal && label.lot.length > LONG_LOT_CHARS;
     const expiryItem = expiry ? `<div${minimal || longLot ? '' : ' class="pt-wide"'}><dt>${minimal ? 'Val.' : 'Val. fab.'}</dt><dd>${expiry}</dd></div>` : '';
@@ -194,7 +206,7 @@ export function compactLabel(label: Label, template: LabelTemplate, logo: string
         <div><dt>Lote</dt><dd>${esc(label.lot)}</dd></div>
         <div><dt>Abertura</dt><dd>${esc(formatBR(label.openedAt))}</dd></div>
         <div><dt>Armazenamento</dt><dd>${storageLabel(label)}</dd></div>
-        <div><dt>Temperatura</dt><dd>${esc(label.storageTemp)}</dd></div>
+        ${isAmbient(label) ? '' : `<div><dt>Temperatura</dt><dd>${esc(label.storageTemp)}</dd></div>`}
         ${expiry ? `<div><dt>Val. fab.</dt><dd>${expiry}</dd></div>` : ''}
       </dl>
       <p class="pt-rule">Prazo aplicado: ${esc(label.shelfLifeDays ?? '—')} dias. Fonte: ${esc(source)}.</p>

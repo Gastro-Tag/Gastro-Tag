@@ -86,7 +86,7 @@ export function KitchenNumbersCard() {
         <>
           <dl className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">
             <Figure label="Etiquetas" value={String(data.total)} />
-            <Figure label="Tempo mediano" value={formatFlowSeconds(data.flowMedianMs)} note={`${data.withFlow} medições`} />
+            <Figure label="Tempo mediano" value={formatFlowSeconds(data.flowMedianMs)} note={`${data.withFlow} medições${data.ambientCount ? ` · inclui ${data.ambientCount} em temperatura ambiente, sem a etapa da temperatura` : ''}`} />
             <Figure
               label="Tempo p90"
               value={data.withFlow < 10 ? 'poucas medições' : formatFlowSeconds(data.flowP90Ms)}
@@ -96,7 +96,7 @@ export function KitchenNumbersCard() {
             <Figure
               label="Temperatura sugerida"
               value={share === null ? '—' : `${share}%`}
-              note={`${data.suggestedCount} de ${data.withTemperatureSource} etiquetas com origem informada`}
+              note={`${data.suggestedCount} de ${data.withTemperatureSource} etiquetas com origem informada${data.ambientCount ? ` · ${data.ambientCount} em temperatura ambiente ficam fora` : ''}`}
             />
           </dl>
           <p className="mt-3 text-[11px] text-slate-400">

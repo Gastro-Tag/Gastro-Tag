@@ -1,4 +1,4 @@
-import type { EquipmentToday, StorageType } from '@/types';
+import type { EquipmentToday, TemperatureStorageType } from '@/types';
 import { TEMP_MAX, TEMP_MIN, formatTemperatureShort, parseTemperature } from '@/utils/temperature';
 
 export const NO_READING_TODAY = 'Sem leitura hoje';
@@ -40,20 +40,20 @@ export function parseReading(raw: string): number | null {
 
 export const READING_INVALID_MESSAGE = `Digite a temperatura medida, de ${TEMP_MIN} a ${TEMP_MAX} °C, com no máximo uma casa decimal.`;
 
-export const EQUIPMENT_STORAGE_LABEL: Record<StorageType, string> = {
+export const EQUIPMENT_STORAGE_LABEL: Record<TemperatureStorageType, string> = {
   REFRIGERADO: 'Refrigerado',
   CONGELADO: 'Congelado',
 };
 
 export interface EquipmentFormValues {
   name: string;
-  storageType: StorageType;
+  storageType: TemperatureStorageType;
   min: string;
   max: string;
 }
 
 export type EquipmentFormResult =
-  | { ok: true; value: { name: string; storageType: StorageType; minTemperature: number; maxTemperature: number } }
+  | { ok: true; value: { name: string; storageType: TemperatureStorageType; minTemperature: number; maxTemperature: number } }
   | { ok: false; error: string };
 
 /** Valida o cadastro. A faixa começa vazia: não há padrão inventado. */
