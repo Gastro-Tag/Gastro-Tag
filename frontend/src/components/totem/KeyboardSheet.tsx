@@ -12,6 +12,8 @@ interface KeyboardSheetProps {
   required?: boolean;
   confirmLabel?: string;
   cancelLabel?: string;
+  /** Ação separada de Cancelar e de Confirmar (ex.: "Sem lote legível"); some se não for passada. */
+  extraAction?: { label: string; onPress: () => void };
   /** Como mostrar o texto digitado (ex.: barras em uma data). */
   displayValue?: (value: string) => string;
   /** Texto lido por leitores de tela a cada toque (ex.: "3 dígitos digitados"), sem expor o valor. */
@@ -26,7 +28,7 @@ interface KeyboardSheetProps {
 export function KeyboardSheet({
   title, hint, placeholder, initialValue = '', layout = 'text', capitalize = 'none',
   maxLength = 60, required = true, confirmLabel = 'Confirmar', cancelLabel = 'Cancelar',
-  displayValue, announce, onLiveChange, onCancel, onConfirm,
+  displayValue, announce, onLiveChange, extraAction, onCancel, onConfirm,
 }: KeyboardSheetProps) {
   const [draft, setDraft] = useState(initialValue);
   const [error, setError] = useState('');
@@ -76,6 +78,14 @@ export function KeyboardSheet({
         <div className="[@media(max-height:500px)]:col-start-2 [@media(max-height:500px)]:row-span-4 [@media(max-height:500px)]:row-start-1">
           <TouchKeyboard value={draft} onChange={update} layout={layout} capitalize={capitalize} maxLength={maxLength} />
         </div>
+
+        {extraAction && (
+          <div className="mx-auto mt-3 w-full max-w-4xl sm:mt-4 [@media(max-height:500px)]:col-start-1 [@media(max-height:500px)]:mt-1">
+            <button type="button" onClick={extraAction.onPress} disabled={busy} className="btn btn-ghost h-12 w-full px-2 text-base font-bold leading-tight underline sm:h-14 sm:text-lg">
+              {extraAction.label}
+            </button>
+          </div>
+        )}
 
         <div className="mx-auto mt-3 flex w-full max-w-4xl gap-2 sm:mt-4 sm:gap-3 [@media(max-height:500px)]:col-start-1 [@media(max-height:500px)]:mt-1">
           <button type="button" onClick={onCancel} className="btn btn-outline h-12 flex-1 px-2 text-base leading-tight sm:h-16 sm:text-lg [@media(max-height:500px)]:h-11 [@media(max-height:500px)]:flex-[3]">

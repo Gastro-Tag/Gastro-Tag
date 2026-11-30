@@ -252,8 +252,9 @@ describe('API integration flow', () => {
     const outsideRange = await preview({ storageTemperature: 6 });
     expect(outsideRange.status).toBe(422);
     expect(outsideRange.body.error.code).toBe('VALIDATION_ERROR');
-    expect(outsideRange.body.error.message).toContain('acima da faixa');
-    expect((await preview({ storageTemperature: -0.5 })).body.error.message).toContain('abaixo da faixa');
+    expect(outsideRange.body.error.message).toContain('acima da faixa permitida pela regra (até 5,0 °C). Confira o termômetro');
+    expect(outsideRange.body.error.message).toContain('siga o procedimento da cozinha e chame o responsável');
+    expect((await preview({ storageTemperature: -0.5 })).body.error.message).toContain('abaixo da faixa permitida pela regra (a partir de 0,0 °C)');
 
     const withinRange = await preview({ storageTemperature: 4.25 });
     expect(withinRange.status).toBe(200);
