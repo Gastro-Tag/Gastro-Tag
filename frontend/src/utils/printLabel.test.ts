@@ -110,3 +110,64 @@ describe('classe do body durante a impressão de etiqueta (item 27 F1)', () => {
     expect(document.body.classList.contains(PRINTING_CLASS)).toBe(false);
   });
 });
+
+describe('armazenamento Ambiente (sem temperatura)', () => {
+  const ambiente = { ...base, storageType: 'AMBIENTE', storageTemp: 'Ambiente', storageTemperature: null } as unknown as Label;
+
+  it('A4 (9 cm) mostra Ambiente e não tem linha de temperatura', () => {
+    const html = fullLabel(ambiente, '/logo.png');
+    expect(html).toContain('<dt>Armazenamento</dt><dd>Ambiente</dd>');
+    expect(html).not.toContain('<dt>Temperatura</dt>');
+    expect(html).not.toContain('°C');
+    expect(html).not.toContain('Refrigerado');
+  });
+  it('100x60 mostra Ambiente e não tem linha de temperatura', () => {
+    const html = compactLabel(ambiente, t('t100x60'), '/logo.png');
+    expect(html).toContain('<dt>Armazenamento</dt><dd>Ambiente</dd>');
+    expect(html).not.toContain('<dt>Temperatura</dt>');
+    expect(html).not.toContain('°C');
+  });
+  it('60x40 mostra só "Ambiente", sem vírgula nem °C', () => {
+    const html = compactLabel(ambiente, t('t60x40'), '/logo.png');
+    expect(html).toContain('<dt>Armazenamento</dt><dd>Ambiente</dd>');
+    expect(html).not.toContain('Ambiente,');
+    expect(html).not.toContain('°C');
+  });
+  it('50x30 mostra só "Ambiente", sem °C nem célula vazia', () => {
+    const html = compactLabel(ambiente, t('t50x30'), '/logo.png');
+    expect(html).toContain('<div><dd>Ambiente</dd></div>');
+    expect(html).not.toContain('°C');
+    expect(html).not.toContain('<dd></dd>');
+  });
+  it('50x30 sem espaço (storage: false) segue omitindo o armazenamento', () => {
+    expect(compactLabel(ambiente, t('t50x30'), '/logo.png', { storage: false })).not.toContain('Ambiente');
+  });
+  it('a data de descarte e o responsável continuam em todos os modelos', () => {
+    const all = [fullLabel(ambiente, '/logo.png'), ...['t100x60', 't60x40', 't50x30'].map((id) => compactLabel(ambiente, t(id), '/logo.png'))];
+    for (const html of all) {
+      expect(html).toContain('20/11/2026');
+      expect(html).toContain('Maria');
+    }
+  });
+});
+
+describe('Refrigerado e Congelado seguem iguais nos 4 modelos', () => {
+  const congelado = { ...base, storageType: 'CONGELADO', storageTemp: '-18,0 °C' } as unknown as Label;
+
+  it('A4 e 100x60: armazenamento e temperatura em linhas separadas', () => {
+    for (const html of [fullLabel(base, '/logo.png'), compactLabel(base, t('t100x60'), '/logo.png')]) {
+      expect(html).toContain('<dt>Armazenamento</dt><dd>Refrigerado</dd>');
+      expect(html).toContain('<dt>Temperatura</dt><dd>4,0 °C</dd>');
+    }
+    expect(fullLabel(congelado, '/logo.png')).toContain('<dt>Armazenamento</dt><dd>Congelado</dd>');
+    expect(compactLabel(congelado, t('t100x60'), '/logo.png')).toContain('<dt>Temperatura</dt><dd>-18,0 °C</dd>');
+  });
+  it('60x40: "Refrigerado, 4,0 °C" e "Congelado, -18,0 °C"', () => {
+    expect(compactLabel(base, t('t60x40'), '/logo.png')).toContain('<dt>Armazenamento</dt><dd>Refrigerado, 4,0 °C</dd>');
+    expect(compactLabel(congelado, t('t60x40'), '/logo.png')).toContain('<dt>Armazenamento</dt><dd>Congelado, -18,0 °C</dd>');
+  });
+  it('50x30: "Refrig. 4,0 °C" e "Congel. -18,0 °C"', () => {
+    expect(compactLabel(base, t('t50x30'), '/logo.png')).toContain('<div><dd>Refrig. 4,0 °C</dd></div>');
+    expect(compactLabel(congelado, t('t50x30'), '/logo.png')).toContain('<div><dd>Congel. -18,0 °C</dd></div>');
+  });
+});

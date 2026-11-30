@@ -13,7 +13,7 @@ import {
   REPORT_HEADER_MAX, reportClosedDetail, reportKitchenTitle, reportLotText, reportPeriodText, reportSituation,
 } from '@/utils/report';
 
-const STORAGE_LABEL = { REFRIGERADO: 'Refrigerado', CONGELADO: 'Congelado' } as const;
+const STORAGE_LABEL = { REFRIGERADO: 'Refrigerado', CONGELADO: 'Congelado', AMBIENTE: 'Ambiente' } as const;
 const COLUMNS = ['Código', 'Criada em', 'Produto', 'Lote', 'Abertura', 'Descarte', 'Armaz. / Temp.', 'Responsável', 'Situação'];
 
 /** Relatório do período para imprimir ou "Salvar como PDF" no navegador. Só ADMIN (rota sob AdminRoute). */
@@ -169,6 +169,7 @@ export function ReportPage() {
             <li>
               Temperatura (sem canceladas) sugerida: <strong>{summary.temperatureSuggested}</strong>; digitada: <strong>{summary.temperatureTyped}</strong>
               {(summary.temperatureUnknown ?? 0) > 0 && <>; sem registro: <strong>{summary.temperatureUnknown}</strong></>}
+              {(summary.temperatureAmbient ?? 0) > 0 && <>; em temperatura ambiente (sem temperatura): <strong>{summary.temperatureAmbient}</strong></>}
             </li>
           </ul>
         </section>
@@ -238,7 +239,7 @@ const ReportRows = memo(function ReportRows({ rows, today }: { rows: ReportRow[]
                       <td className="border border-slate-300 px-1.5 py-1">{reportLotText(row)}</td>
                       <td className="border border-slate-300 px-1.5 py-1">{formatBR(row.openedAt)}</td>
                       <td className="border border-slate-300 px-1.5 py-1">{formatBR(row.discardAt)}</td>
-                      <td className="border border-slate-300 px-1.5 py-1">{STORAGE_LABEL[row.storageType]} · {row.storageTemp}</td>
+                      <td className="border border-slate-300 px-1.5 py-1">{row.storageType === 'AMBIENTE' ? STORAGE_LABEL.AMBIENTE : `${STORAGE_LABEL[row.storageType]} · ${row.storageTemp}`}</td>
                       <td className="border border-slate-300 px-1.5 py-1">
                         {row.responsibleName ?? '—'}
                         {row.handlerVerified && (

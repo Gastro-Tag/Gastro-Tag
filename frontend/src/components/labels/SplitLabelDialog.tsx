@@ -1,5 +1,5 @@
 import { useMemo, useState } from 'react';
-import { AlertTriangle, Refrigerator, Snowflake, Thermometer } from 'lucide-react';
+import { AlertTriangle, Package, Refrigerator, Snowflake, Thermometer } from 'lucide-react';
 import { Modal } from '@/components/ui/Modal';
 import { Spinner } from '@/components/ui/Spinner';
 import { useAuthStore } from '@/store/authStore';
@@ -12,8 +12,8 @@ import { formatBR } from '@/utils/date';
 import { createRequestKeeper } from '@/utils/requestId';
 import { printSplitChildren } from '@/utils/split';
 import {
-  SUGGESTED_TEMPERATURE, TEMP_MAX, TEMP_MIN, formatTemperatureRange, formatTemperatureShort,
-  parseTemperature, temperatureDraft,
+  TEMP_MAX, TEMP_MIN, formatTemperatureRange, formatTemperatureShort,
+  hasTemperature, parseTemperature, suggestedTemperature, temperatureDraft,
 } from '@/utils/temperature';
 import { cn } from '@/utils/cn';
 
@@ -27,6 +27,7 @@ interface Props {
 const STORAGES: { type: StorageType; name: string; Icon: typeof Refrigerator; color: string }[] = [
   { type: 'REFRIGERADO', name: 'Refrigerado', Icon: Refrigerator, color: 'text-sky-600' },
   { type: 'CONGELADO', name: 'Congelado', Icon: Snowflake, color: 'text-indigo-600' },
+  { type: 'AMBIENTE', name: 'Ambiente', Icon: Package, color: 'text-amber-600' },
 ];
 
 export function SplitLabelDialog({ parent, onClose, onDone }: Props) {
@@ -43,34 +44,36 @@ export function SplitLabelDialog({ parent, onClose, onDone }: Props) {
   const [error, setError] = useState('');
   const [requests] = useState(() => createRequestKeeper('gastrotag:requestId:split-dialog'));
 
-  const temperature = parseTemperature(tempText);
-  const tempInvalid = tempText.trim() !== '' && temperature === null;
+  // Ambiente não tem temperatura: o campo some e nada de temperatura é enviado.
+  const needsTemp = hasTemperature(storage);
+  const temperature = needsTemp ? parseTemperature(tempText) : null;
+  const tempInvalid = needsTemp && tempText.trim() !== '' && temperature === null;
   const quantity = /^\d+$/.test(count) ? Number(count) : NaN;
   const quantityOk = Number.isInteger(quantity) && quantity >= 1 && quantity <= 20;
   const preview = useSplitPreview(parent.id, storage, temperature);
-  const suggested = SUGGESTED_TEMPERATURE[storage];
+  const suggested = suggestedTemperature(storage);
 
   const canSubmit = useMemo(
-    () => !submitting && quantityOk && temperature !== null && responsible.trim().length > 0 && preview.status === 'ok',
-    [submitting, quantityOk, temperature, responsible, preview.status],
+    () => !submitting && quantityOk && (!needsTemp || temperature !== null) && responsible.trim().length > 0 && preview.status === 'ok',
+    [submitting, quantityOk, needsTemp, temperature, responsible, preview.status],
   );
 
   async function submit() {
-    if (!canSubmit || temperature === null || preview.status !== 'ok') return;
+    if (!canSubmit || (needsTemp && temperature === null) || preview.status !== 'ok') return;
     setSubmitting(true);
     setError('');
     const payload = {
       count: quantity,
       storageType: storage,
-      storageTemperature: temperature,
+      ...(needsTemp && temperature !== null ? { storageTemperature: temperature } : {}),
       responsibleName: responsible.trim(),
       closeParent,
     };
     let result: SplitResult;
     try {
       // Mesmo requestId se o pedido for reenviado (rede caiu, toque repetido): o servidor devolve as filhas já criadas.
-      const temperatureSource = tempFromSuggestion && temperature === suggested ? 'SUGERIDO' : 'DIGITADO';
-      const { data } = await labelApi.split(parent.id, { ...payload, temperatureSource, requestId: requests.idFor({ ...payload, parentId: parent.id }) });
+      const temperatureSource = !needsTemp ? undefined : tempFromSuggestion && temperature === suggested ? 'SUGERIDO' : 'DIGITADO';
+      const { data } = await labelApi.split(parent.id, { ...payload, ...(temperatureSource ? { temperatureSource } : {}), requestId: requests.idFor({ ...payload, parentId: parent.id }) });
       result = data.data;
       requests.reset();
     } catch (err) {
@@ -127,7 +130,7 @@ export function SplitLabelDialog({ parent, onClose, onDone }: Props) {
 
         <fieldset>
           <legend className="mb-1.5 text-xs font-bold uppercase tracking-wider text-slate-400">Armazenamento das filhas</legend>
-          <div className="grid grid-cols-2 gap-2">
+          <div className="grid grid-cols-1 gap-2 sm:grid-cols-3">
             {STORAGES.map(({ type, name, Icon, color }) => (
               <label
                 key={type}
@@ -144,6 +147,7 @@ export function SplitLabelDialog({ parent, onClose, onDone }: Props) {
           </div>
         </fieldset>
 
+        {needsTemp ? (
         <div>
           <label htmlFor="split-temperature" className="mb-1.5 block text-xs font-bold uppercase tracking-wider text-slate-400">
             Temperatura medida no ponto (°C)
@@ -163,7 +167,7 @@ export function SplitLabelDialog({ parent, onClose, onDone }: Props) {
                 Digite um número entre {formatTemperatureShort(TEMP_MIN)} e {formatTemperatureShort(TEMP_MAX)} (aceita vírgula).
               </p>
             )}
-            {temperature !== suggested && (
+            {suggested !== null && temperature !== suggested && (
               <p className="flex flex-wrap items-center gap-2 text-slate-500">
                 <span>Sugestão: {formatTemperatureShort(suggested)} (não é medição).</span>
                 <button type="button" className="btn btn-outline btn-sm" onClick={() => { setTempText(temperatureDraft(suggested)); setTempFromSuggestion(true); }}>
@@ -175,6 +179,11 @@ export function SplitLabelDialog({ parent, onClose, onDone }: Props) {
             {temperature === null && !tempInvalid && <p className="text-slate-400">Informe a temperatura conferida agora.</p>}
           </div>
         </div>
+        ) : (
+          <p className="rounded-xl border border-amber-200 bg-amber-50 px-3 py-2 text-sm font-semibold text-amber-900">
+            Temperatura ambiente: as etiquetas saem sem temperatura.
+          </p>
+        )}
 
         <div className="rounded-xl border border-slate-200 bg-slate-50 p-3" aria-live="polite">
           <p className="text-xs font-bold uppercase tracking-wider text-slate-400">Descarte previsto das filhas</p>

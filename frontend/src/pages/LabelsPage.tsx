@@ -211,6 +211,7 @@ export function LabelsPage() {
           <option value="">Todo Armazenamento</option>
           <option value="REFRIGERADO">Refrigerado</option>
           <option value="CONGELADO">Congelado</option>
+          <option value="AMBIENTE">Ambiente</option>
         </select>
         <select
           className="input text-xs"
@@ -359,7 +360,7 @@ function ExportDialog({ filters, shortcutActive, openedFrom, openedTo, onClose }
 
   const summary = [
     filters.q && `busca “${filters.q}”`,
-    filters.storageType && (filters.storageType === 'REFRIGERADO' ? 'refrigerado' : 'congelado'),
+    filters.storageType && ({ REFRIGERADO: 'refrigerado', CONGELADO: 'congelado', AMBIENTE: 'ambiente' }[filters.storageType]),
     filters.status && (filters.status === 'ATIVA' ? 'ativas' : 'encerradas'),
     lotSourceText(filters.lotSource ?? '') && `embalagem: ${lotSourceText(filters.lotSource ?? '')}`,
     filters.due && { expired: 'vencidas', today: 'vencem hoje', upcoming: 'próximas' }[filters.due],

@@ -31,6 +31,7 @@ export function ProductFormPage() {
     category:              '',
     daysValidRefrigerated: '',
     daysValidFrozen:       '',
+    daysValidAmbient:      '',
     unit:                  '',
     notes:                 '',
   });
@@ -53,6 +54,7 @@ export function ProductFormPage() {
         category:              p.category ?? '',
         daysValidRefrigerated: String(p.daysValidRefrigerated),
         daysValidFrozen:       String(p.daysValidFrozen),
+        daysValidAmbient:      String(p.daysValidAmbient ?? 0),
         unit:                  p.unit ?? '',
         notes:                 p.notes ?? '',
       });
@@ -92,8 +94,9 @@ export function ProductFormPage() {
 
     const ref  = Number(form.daysValidRefrigerated) || 0;
     const cong = Number(form.daysValidFrozen) || 0;
-    if (!ref && !cong) {
-      toast('Informe ao menos um tipo de validade pós-abertura (Refrigerado ou Congelado).', 'error');
+    const amb  = Number(form.daysValidAmbient) || 0;
+    if (!ref && !cong && !amb) {
+      toast('Informe ao menos um tipo de validade pós-abertura (Refrigerado, Congelado ou Ambiente).', 'error');
       return;
     }
 
@@ -113,16 +116,17 @@ export function ProductFormPage() {
         return;
       }
     }
-    await save(category, ref, cong);
+    await save(category, ref, cong, amb);
   }
 
-  async function save(category: string, ref: number, cong: number) {
+  async function save(category: string, ref: number, cong: number, amb: number) {
     const payload = {
       name:                  form.name,
       brand:                 form.brand,
       category:              category || null,
       daysValidRefrigerated: ref,
       daysValidFrozen:       cong,
+      daysValidAmbient:      amb,
       unit:                  form.unit || undefined,
       notes:                 form.notes || undefined,
     };
@@ -268,7 +272,7 @@ export function ProductFormPage() {
           <div className="bg-amber-50/80 border border-amber-200/80 rounded-xl p-3.5 text-xs text-amber-900 flex items-start gap-2.5">
             <AlertCircle className="w-4 h-4 text-amber-600 shrink-0 mt-0.5" />
             <span>
-              Preencha ao menos uma condição. Esses prazos alimentam o cálculo automático da data de descarte no momento da rotulagem.
+              Preencha ao menos uma condição (Refrigerado, Congelado ou Ambiente). Esses prazos alimentam o cálculo automático da data de descarte no momento da rotulagem.
             </span>
           </div>
 
@@ -306,6 +310,23 @@ export function ProductFormPage() {
               </div>
               <p className="text-xs text-slate-400 mt-1 font-medium">
                 Prazo máximo em freezer (-18 °C).
+              </p>
+            </Field>
+
+            <Field label="Dias em temperatura ambiente (após aberto)">
+              <div className="relative">
+                <Package className="absolute left-3.5 top-1/2 -translate-y-1/2 w-4 h-4 text-amber-600" />
+                <input
+                  type="number"
+                  min="0"
+                  max="1095"
+                  value={form.daysValidAmbient}
+                  onChange={(e) => set('daysValidAmbient', e.target.value)}
+                  className="input pl-10"
+                />
+              </div>
+              <p className="text-xs text-slate-400 mt-1 font-medium">
+                Para produto guardado fora de refrigeração depois de aberto (secos, óleos). Deixe vazio se não se aplica.
               </p>
             </Field>
           </div>
@@ -358,7 +379,7 @@ export function ProductFormPage() {
         onConfirm={() => {
           const typed = newCategory ?? '';
           setNewCategory(null);
-          void save(typed, Number(form.daysValidRefrigerated) || 0, Number(form.daysValidFrozen) || 0);
+          void save(typed, Number(form.daysValidRefrigerated) || 0, Number(form.daysValidFrozen) || 0, Number(form.daysValidAmbient) || 0);
         }}
         onCancel={() => setNewCategory(null)}
       />

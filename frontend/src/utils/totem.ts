@@ -1,4 +1,5 @@
-import type { StorageType } from '@/types';
+import type { Product, StorageType } from '@/types';
+import { hasTemperature } from './temperature';
 import { parseDate } from './date';
 
 /**
@@ -32,7 +33,31 @@ export { SUGGESTED_TEMPERATURE as DEFAULT_TEMP } from './temperature';
 export const STORAGE_LABEL: Record<StorageType, string> = {
   REFRIGERADO: 'Refrigerado',
   CONGELADO: 'Congelado',
+  AMBIENTE: 'Ambiente',
 };
+
+const ALL_STORAGES: StorageType[] = ['REFRIGERADO', 'CONGELADO', 'AMBIENTE'];
+
+/** Armazenamentos que o produto aceita (prazo > 0), na ordem Refrigerado, Congelado, Ambiente. */
+export function storagesOf(product: Pick<Product, 'daysValidRefrigerated' | 'daysValidFrozen' | 'daysValidAmbient'>): StorageType[] {
+  const days: Record<StorageType, number> = {
+    REFRIGERADO: product.daysValidRefrigerated,
+    CONGELADO: product.daysValidFrozen,
+    AMBIENTE: product.daysValidAmbient ?? 0,
+  };
+  const available = ALL_STORAGES.filter((type) => days[type] > 0);
+  // Sem prazo no produto, o servidor ainda pode ter regra: deixa o cálculo decidir
+  // (só com temperatura; Ambiente nunca entra por esse caminho).
+  return available.length > 0 ? available : ALL_STORAGES.filter(hasTemperature);
+}
+
+/**
+ * Próximo passo antes de imprimir: 'temperatura' (teclado numérico) ou 'imprimir'.
+ * Ambiente nunca pede temperatura; os outros pedem até o operador confirmar.
+ */
+export function printStep(storage: StorageType, confirmedTemp: number | undefined): 'temperatura' | 'imprimir' {
+  return hasTemperature(storage) && confirmedTemp === undefined ? 'temperatura' : 'imprimir';
+}
 
 // ── Responsável ──────────────────────────────────────────
 export function cleanName(value: string): string {

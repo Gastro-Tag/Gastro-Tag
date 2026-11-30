@@ -3,6 +3,7 @@ import {
   Printer, Refrigerator, Snowflake, Tag, Scissors, CheckCircle2, GitBranch, ShieldCheck, PackageOpen,
 } from 'lucide-react';
 import { labelApi } from '@/services';
+import { StorageIcon } from '@/components/ui/StorageIcon';
 import { extractError } from '@/services/api';
 import type { Label, LabelChild } from '@/types';
 import { daysUntil, formatBR, formatDateTimeBR } from '@/utils/date';
@@ -131,8 +132,8 @@ export function LabelCard({ label, onReprint, onSplit, onCloseLabel, onSearchCod
             </span>
 
             <span className="inline-flex items-center gap-1">
-              {label.storageType === 'REFRIGERADO' ? <Refrigerator className="w-3.5 h-3.5 text-sky-600" /> : <Snowflake className="w-3.5 h-3.5 text-indigo-600" />}
-              <span>{label.storageType === 'REFRIGERADO' ? 'Refrigerado' : 'Congelado'} ({label.storageTemp})</span>
+              <StorageIcon type={label.storageType} className="w-3.5 h-3.5" />
+              <span>{label.storageType === 'AMBIENTE' ? 'Ambiente' : `${label.storageType === 'REFRIGERADO' ? 'Refrigerado' : 'Congelado'} (${label.storageTemp})`}</span>
             </span>
 
             <span className="text-slate-400">

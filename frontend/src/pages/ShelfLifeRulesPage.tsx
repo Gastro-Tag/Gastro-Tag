@@ -1,7 +1,8 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
-  AlertTriangle, BookOpenCheck, ChevronDown, ChevronUp, History, Info, Plus, Power, RefreshCw, Refrigerator, Snowflake, Thermometer,
+  AlertTriangle, BookOpenCheck, ChevronDown, ChevronUp, History, Info, Plus, Power, RefreshCw, Thermometer,
 } from 'lucide-react';
+import { StorageIcon } from '@/components/ui/StorageIcon';
 import { productApi, ruleApi, settingsApi } from '@/services';
 import { extractError } from '@/services/api';
 import type {
@@ -28,7 +29,7 @@ const SOURCE_TYPE_LABEL: Record<RuleSourceType, string> = {
   PROCEDIMENTO_INTERNO: 'Procedimento interno',
 };
 const SOURCE_TYPES = Object.keys(SOURCE_TYPE_LABEL) as RuleSourceType[];
-const STORAGE_LABEL: Record<StorageType, string> = { REFRIGERADO: 'Refrigerado', CONGELADO: 'Congelado' };
+const STORAGE_LABEL: Record<StorageType, string> = { REFRIGERADO: 'Refrigerado', CONGELADO: 'Congelado', AMBIENTE: 'Ambiente' };
 
 type Dialog =
   | { kind: 'create'; prefill?: RulePrefill }
@@ -297,6 +298,7 @@ export function ShelfLifeRulesPage() {
           <option value="">Todo armazenamento</option>
           <option value="REFRIGERADO">Refrigerado</option>
           <option value="CONGELADO">Congelado</option>
+          <option value="AMBIENTE">Ambiente</option>
         </select>
         <label className="flex min-h-[2.5rem] items-center gap-2 text-xs font-semibold text-slate-600">
           <input
@@ -607,11 +609,10 @@ function MissingRulesSection({ blocking, items, meta, loading, error, onRetry, o
                 <p className="text-[11px] text-slate-400">{item.category ?? 'Sem categoria'}</p>
                 <ul className="mt-2 space-y-2">
                   {item.missing.map((entry) => {
-                    const Icon = entry.storageType === 'REFRIGERADO' ? Refrigerator : Snowflake;
                     return (
                       <li key={entry.storageType} className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
                         <span className="flex flex-wrap items-center gap-x-2 gap-y-0.5 text-xs text-slate-600">
-                          <Icon className={cn('h-3.5 w-3.5', entry.storageType === 'REFRIGERADO' ? 'text-sky-600' : 'text-indigo-600')} aria-hidden="true" />
+                          <StorageIcon type={entry.storageType} className="h-3.5 w-3.5" />
                           <strong>{STORAGE_LABEL[entry.storageType]}</strong>
                           {blocking
                             ? <span className="inline-flex items-center gap-1 rounded-md bg-red-50 px-1.5 py-0.5 font-bold text-red-700"><AlertTriangle className="h-3 w-3" aria-hidden="true" />{BLOQUEADO_NAO_IMPRIME}</span>
@@ -648,7 +649,6 @@ function RuleCard({ rule, onVersion, onHistory, onDeactivate }: {
   rule: ShelfLifeRule; onVersion: () => void; onHistory: () => void; onDeactivate: () => void;
 }) {
   const range = formatTemperatureRange(rule.minTemperature, rule.maxTemperature);
-  const Icon = rule.storageType === 'REFRIGERADO' ? Refrigerator : Snowflake;
   return (
     <div className={cn('card flex flex-col gap-4 p-4 sm:p-5 lg:flex-row lg:items-start lg:justify-between', !rule.active && 'bg-slate-50 opacity-80')}>
       <div className="min-w-0 flex-1 space-y-2">
@@ -659,7 +659,7 @@ function RuleCard({ rule, onVersion, onHistory, onDeactivate }: {
         </div>
         <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-slate-600">
           <span className="inline-flex items-center gap-1.5 font-semibold">
-            <Icon className={cn('h-3.5 w-3.5', rule.storageType === 'REFRIGERADO' ? 'text-sky-600' : 'text-indigo-600')} />
+            <StorageIcon type={rule.storageType} className="h-3.5 w-3.5" />
             {STORAGE_LABEL[rule.storageType]}
           </span>
           <span>Prazo: <strong className="text-charcoal-800">{rule.shelfLifeDays} {rule.shelfLifeDays === 1 ? 'dia' : 'dias'}</strong></span>
@@ -766,8 +766,10 @@ function RuleFormDialog({ rule, prefill, products, categories, onClose, onSaved 
     }
     const days = Number(form.shelfLifeDays);
     if (!Number.isInteger(days) || days < 1 || days > 3650) return 'O prazo deve ser um número inteiro de 1 a 3650 dias.';
-    const min = parseOptionalTemp(form.minTemperature);
-    const max = parseOptionalTemp(form.maxTemperature);
+    // Ambiente não tem faixa de temperatura: nada é validado nem enviado (o servidor recusa se vier).
+    const ambient = form.storageType === 'AMBIENTE';
+    const min = ambient ? null : parseOptionalTemp(form.minTemperature);
+    const max = ambient ? null : parseOptionalTemp(form.maxTemperature);
     if (min === undefined || max === undefined) return 'Temperatura mínima e máxima devem ser números entre −50 e 100 °C.';
     if (min !== null && max !== null && min > max) return 'A temperatura mínima não pode ser maior que a máxima.';
     const source = form.source.trim();
@@ -779,8 +781,7 @@ function RuleFormDialog({ rule, prefill, products, categories, onClose, onSaved 
     if (form.validatedAt > today) return 'A data da validação não pode ser futura.';
     return {
       shelfLifeDays: days,
-      minTemperature: min,
-      maxTemperature: max,
+      ...(ambient ? {} : { minTemperature: min, maxTemperature: max }),
       sourceType: form.sourceType,
       source,
       observation: form.observation.trim() || null,
@@ -862,17 +863,26 @@ function RuleFormDialog({ rule, prefill, products, categories, onClose, onSaved 
             <select id="rule-storage" className="input" value={form.storageType} disabled={isVersion} onChange={(e) => set('storageType', e.target.value as StorageType)}>
               <option value="REFRIGERADO">Refrigerado</option>
               <option value="CONGELADO">Congelado</option>
+              <option value="AMBIENTE">Ambiente</option>
             </select>
           </Field>
           <Field label="Prazo após a abertura (dias)" htmlFor="rule-days">
             <input id="rule-days" className="input" inputMode="numeric" value={form.shelfLifeDays} onChange={(e) => set('shelfLifeDays', e.target.value.replace(/\D/g, '').slice(0, 4))} placeholder="Ex.: 3" />
           </Field>
-          <Field label="Temperatura mínima (°C, opcional)" htmlFor="rule-min">
-            <input id="rule-min" className="input" inputMode="decimal" value={form.minTemperature} onChange={(e) => set('minTemperature', e.target.value)} placeholder="Ex.: 0" maxLength={6} />
-          </Field>
-          <Field label="Temperatura máxima (°C, opcional)" htmlFor="rule-max">
-            <input id="rule-max" className="input" inputMode="decimal" value={form.maxTemperature} onChange={(e) => set('maxTemperature', e.target.value)} placeholder="Ex.: 5" maxLength={6} />
-          </Field>
+          {form.storageType === 'AMBIENTE' ? (
+            <p className="rounded-xl border border-amber-200 bg-amber-50 px-3 py-2 text-xs font-semibold text-amber-900 sm:col-span-2">
+              Ambiente não tem faixa de temperatura: a regra vale só pelo prazo.
+            </p>
+          ) : (
+            <>
+              <Field label="Temperatura mínima (°C, opcional)" htmlFor="rule-min">
+                <input id="rule-min" className="input" inputMode="decimal" value={form.minTemperature} onChange={(e) => set('minTemperature', e.target.value)} placeholder="Ex.: 0" maxLength={6} />
+              </Field>
+              <Field label="Temperatura máxima (°C, opcional)" htmlFor="rule-max">
+                <input id="rule-max" className="input" inputMode="decimal" value={form.maxTemperature} onChange={(e) => set('maxTemperature', e.target.value)} placeholder="Ex.: 5" maxLength={6} />
+              </Field>
+            </>
+          )}
         </div>
 
         <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">

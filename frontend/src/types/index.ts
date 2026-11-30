@@ -53,7 +53,9 @@ export interface AuthTokens {
 
 // ── Product ─────────────────────────────────────────────
 export type ProductStatus = 'all' | 'valid' | 'expiring' | 'expired' | 'recent' | 'no_lot';
-export type StorageType   = 'REFRIGERADO' | 'CONGELADO';
+export type StorageType   = 'REFRIGERADO' | 'CONGELADO' | 'AMBIENTE';
+/** Armazenamentos que têm temperatura (etiqueta com temperatura e equipamentos). */
+export type TemperatureStorageType = Exclude<StorageType, 'AMBIENTE'>;
 
 export interface ProductLot {
   id:              string;
@@ -73,6 +75,8 @@ export interface Product {
   category?:              string;
   daysValidRefrigerated:  number;
   daysValidFrozen:        number;
+  /** Dias após aberto em temperatura ambiente (0 = não se aplica). */
+  daysValidAmbient:       number;
   unit?:                  string;
   notes?:                 string;
   active:                 boolean;
@@ -96,6 +100,8 @@ export interface CreateProductDTO {
   category?:              string | null;
   daysValidRefrigerated:  number;
   daysValidFrozen:        number;
+  /** Dias após aberto em temperatura ambiente (0 = não se aplica). */
+  daysValidAmbient:       number;
   unit?:                  string;
   notes?:                 string;
 }
@@ -103,7 +109,7 @@ export interface CreateProductDTO {
 export interface ProductFilters {
   search?:   string;
   status?:   ProductStatus;
-  storage?:  'refrigerado' | 'congelado' | '';
+  storage?:  'refrigerado' | 'congelado' | 'ambiente' | '';
   category?: string;
   sort?:     'name' | 'brand' | 'date' | 'created';
   order?:    'asc' | 'desc';
@@ -218,7 +224,8 @@ export interface SplitPreview {
 export interface SplitLabelDTO {
   count:              number;
   storageType:        StorageType;
-  storageTemperature: number;
+  /** Só em REFRIGERADO e CONGELADO; em AMBIENTE não se envia. */
+  storageTemperature?: number;
   responsibleName:    string;
   closeParent?:       boolean;
   flowMs?:            number;
@@ -353,8 +360,8 @@ export type LabelPreviewDTO = ExpirySource & LabelBaseDTO & {
 };
 
 export type CreateLabelDTO = ExpirySource & LabelBaseDTO & {
-  /** Obrigatório: temperatura confirmada pelo operador, em °C. */
-  storageTemperature: number;
+  /** Obrigatório em REFRIGERADO e CONGELADO (°C). Em AMBIENTE não se envia: o servidor responde 422 se vier. */
+  storageTemperature?: number;
   /** Só para embalagem avulsa: lote cadastrado já traz o código. */
   lot?:        string;
   responsibleName: string;
@@ -495,6 +502,8 @@ export interface LabelMetrics {
   flowMedianMs: number | null;
   flowP90Ms: number | null;
   withTemperatureSource: number;
+  /** Etiquetas em temperatura ambiente no período (não têm origem de temperatura). */
+  ambientCount?: number;
   suggestedCount: number;
   typedCount: number;
   byDay: LabelMetricsDay[];
@@ -545,6 +554,8 @@ export interface ReportSummary {
   temperatureSuggested: number;
   temperatureTyped: number;
   temperatureUnknown?: number;
+  /** Etiquetas em temperatura ambiente (sem temperatura; fora da conta sugerida/digitada). */
+  temperatureAmbient?: number;
 }
 
 export interface LabelReport {
@@ -639,7 +650,7 @@ export interface ContingencyCloseDTO {
 export interface Equipment {
   id:             string;
   name:           string;
-  storageType:    StorageType;
+  storageType:    TemperatureStorageType;
   minTemperature: number;
   maxTemperature: number;
   active:         boolean;
@@ -649,7 +660,7 @@ export interface Equipment {
 
 export interface EquipmentInput {
   name:           string;
-  storageType:    StorageType;
+  storageType:    TemperatureStorageType;
   minTemperature: number;
   maxTemperature: number;
 }
@@ -692,7 +703,7 @@ export interface EquipmentReadingsMeta {
 export interface EquipmentToday {
   id:             string;
   name:           string;
-  storageType:    StorageType;
+  storageType:    TemperatureStorageType;
   minTemperature: number;
   maxTemperature: number;
   lastReading: {
