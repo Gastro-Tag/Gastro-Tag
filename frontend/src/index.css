@@ -36,20 +36,19 @@
            focus-visible:ring-brand-500 focus-visible:ring-offset-2;
   }
   .btn-primary {
-    @apply btn bg-charcoal-800 text-white hover:bg-charcoal-900 active:scale-[0.99] shadow-sm;
+    @apply btn bg-charcoal-800 text-white hover:bg-charcoal-900;
   }
   .btn-accent {
-    @apply btn bg-brand-600 text-white hover:bg-brand-700 active:scale-[0.99] shadow-sm;
+    @apply btn bg-brand-600 text-white hover:bg-brand-700;
   }
   .btn-outline {
-    @apply btn border border-slate-200 bg-white text-slate-700
-           hover:border-slate-300 hover:bg-slate-50 hover:text-slate-900;
+    @apply btn border border-slate-300 bg-white text-slate-800 hover:bg-slate-50;
   }
   .btn-ghost {
     @apply btn text-slate-600 hover:bg-slate-100 hover:text-slate-900;
   }
   .btn-danger {
-    @apply btn bg-rose-600 text-white hover:bg-rose-700 shadow-sm active:scale-[0.99];
+    @apply btn bg-rose-600 text-white hover:bg-rose-700;
   }
   .btn-sm {
     @apply px-3 py-1.5 text-xs rounded-lg;
@@ -58,16 +57,43 @@
     @apply px-6 py-3 text-base rounded-xl;
   }
 
-  /* ── Badge (Pill style matching references) ── */
+  /* ── Status com bolinha (sem borda e sem fundo) ── */
   .badge {
-    @apply inline-flex items-center gap-1.5 px-3 py-1 rounded-full
-           text-xs font-semibold tracking-wide border;
+    @apply inline-flex items-center gap-1.5 text-xs font-medium;
   }
-  .badge-valid    { @apply bg-emerald-50 text-emerald-700 border-emerald-200/80; }
-  .badge-expiring { @apply bg-amber-50 text-amber-700 border-amber-200/80; }
-  .badge-expired  { @apply bg-rose-50 text-rose-700 border-rose-200/80; }
-  .badge-recent   { @apply bg-sky-50 text-sky-700 border-sky-200/80; }
-  .badge-neutral  { @apply bg-slate-100 text-slate-600 border-slate-200/80; }
+  .badge::before {
+    content: '';
+    @apply h-2 w-2 shrink-0 rounded-full bg-slate-400;
+  }
+  .badge-valid    { @apply text-emerald-700; }
+  .badge-valid::before    { @apply bg-emerald-500; }
+  .badge-expiring { @apply text-amber-700; }
+  .badge-expiring::before { @apply bg-amber-500; }
+  .badge-expired  { @apply text-rose-700; }
+  .badge-expired::before  { @apply bg-rose-500; }
+  .badge-recent   { @apply text-sky-700; }
+  .badge-recent::before   { @apply bg-sky-500; }
+  .badge-neutral  { @apply text-slate-600; }
+  .badge-neutral::before  { @apply bg-slate-400; }
+
+  /* Chip informativo neutro (contadores, versões, códigos, prazos): sem bolinha, sem borda. */
+  .tag {
+    @apply inline-flex items-center gap-1 rounded-md bg-slate-100 px-2 py-0.5 text-xs font-medium text-slate-600;
+  }
+
+  /* ── Faixa de aviso: fundo branco, contorno 1px, ícone/bolinha colorido ── */
+  .notice {
+    @apply rounded-xl border border-slate-200 bg-white text-slate-800;
+  }
+  .notice-dot::before {
+    content: '';
+    @apply mr-2 inline-block h-2 w-2 rounded-full bg-amber-500 align-middle;
+  }
+  .notice-dot-sky::before { @apply bg-sky-500; }
+  /* Aviso de erro que bloqueia a ação: continua vermelho, sem borda grossa. */
+  .notice-error {
+    @apply rounded-xl border border-rose-200 bg-rose-50 text-rose-800;
+  }
 
   /* ── Page title ── */
   .page-title {
@@ -79,7 +105,7 @@
 
   /* ── Section label ── */
   .section-label {
-    @apply text-xs font-bold uppercase tracking-wider text-slate-400
+    @apply text-xs font-bold uppercase tracking-wider text-slate-600
            pb-2.5 border-b border-slate-100 mb-4;
   }
 }
@@ -213,3 +239,5 @@ body.totem-mode {
 }
 body.totem-mode input { -webkit-user-select: text; user-select: text; }
 .totem-root button { touch-action: manipulation; }
+/* No totem o botão secundário usa contorno 1px mais escuro (affordance em tela touch). */
+.totem-root .btn-outline { @apply border-slate-400; }

@@ -50,7 +50,7 @@ export function LoginPage() {
         <div className="bg-white rounded-3xl p-8 border border-slate-200/80 shadow-card-lg">
           <div className="mb-6">
             <h2 className="text-xl font-bold text-charcoal-800">Acesse sua conta</h2>
-            <p className="text-xs text-slate-400 mt-0.5">Informe suas credenciais para continuar</p>
+            <p className="text-xs text-slate-600 mt-0.5">Informe suas credenciais para continuar</p>
           </div>
 
           {error && (
@@ -114,7 +114,7 @@ export function LoginPage() {
           </form>
         </div>
 
-        <p className="text-center text-slate-400 text-xs mt-8">
+        <p className="text-center text-slate-600 text-xs mt-8">
           GastroTag © {new Date().getFullYear()} • Todos os direitos reservados
         </p>
       </div>

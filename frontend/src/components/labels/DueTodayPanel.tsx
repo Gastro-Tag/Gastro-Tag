@@ -15,9 +15,9 @@ const SHOWN = 5;
 type Group = 'expired' | 'today' | 'tomorrow';
 
 const GROUPS: { key: Group; title: string; tone: string; badge: string; link: string; linkText: string }[] = [
-  { key: 'expired', title: 'Vencidas', tone: 'border-rose-200 bg-rose-50/50', badge: 'bg-rose-600 text-white', link: '/labels?status=ATIVA&due=expired', linkText: 'Ver no histórico' },
-  { key: 'today', title: 'Vencem hoje', tone: 'border-amber-200 bg-amber-50/50', badge: 'bg-amber-500 text-white', link: '/labels?status=ATIVA&due=today', linkText: 'Ver no histórico' },
-  { key: 'tomorrow', title: 'Vencem amanhã', tone: 'border-slate-200 bg-slate-50', badge: 'bg-slate-500 text-white', link: '/labels?status=ATIVA&due=upcoming', linkText: 'Ver próximas' },
+  { key: 'expired', title: 'Vencidas', tone: 'border-slate-200 bg-white', badge: 'text-rose-700 bg-rose-50', link: '/labels?status=ATIVA&due=expired', linkText: 'Ver no histórico' },
+  { key: 'today', title: 'Vencem hoje', tone: 'border-slate-200 bg-white', badge: 'text-amber-700 bg-amber-50', link: '/labels?status=ATIVA&due=today', linkText: 'Ver no histórico' },
+  { key: 'tomorrow', title: 'Vencem amanhã', tone: 'border-slate-200 bg-slate-50', badge: 'text-slate-600 bg-slate-100', link: '/labels?status=ATIVA&due=upcoming', linkText: 'Ver próximas' },
 ];
 
 type Closing = { label: Label; outcome: LabelOutcome; reason?: DiscardReason };
@@ -44,12 +44,12 @@ export function DueTodayPanel() {
     <section className="card p-5 sm:p-6" aria-labelledby="due-today-title">
       <div className="mb-4 flex items-center justify-between gap-3 border-b border-slate-100 pb-4">
         <div className="flex items-center gap-2.5">
-          <div className="flex h-8 w-8 items-center justify-center rounded-xl border border-rose-100 bg-rose-50 text-rose-600">
+          <div className="flex h-8 w-8 items-center justify-center rounded-xl bg-rose-50 text-rose-600">
             <AlarmClock className="h-4 w-4" />
           </div>
           <div>
             <h3 id="due-today-title" className="text-base font-bold text-charcoal-800">Descarte do dia</h3>
-            <p className="text-xs text-slate-400">
+            <p className="text-xs text-slate-600">
               Etiquetas ativas pela data da cozinha{meta ? ` (${formatBR(meta.kitchenToday)})` : ''}.
             </p>
           </div>
@@ -63,8 +63,8 @@ export function DueTodayPanel() {
       {loading && !data ? (
         <InlineLoader text="Carregando descarte do dia…" />
       ) : error && !data ? (
-        <div role="alert" className="flex flex-wrap items-center gap-3 rounded-xl border border-rose-200 bg-rose-50 p-3 text-sm font-semibold text-rose-700">
-          <AlertTriangle className="h-4 w-4 shrink-0" />
+        <div role="alert" className="notice-error flex flex-wrap items-center gap-3 p-3 text-sm font-semibold">
+          <AlertTriangle className="h-4 w-4 shrink-0 text-rose-600" />
           <span className="min-w-0 flex-1">{error}</span>
           <button type="button" className="btn btn-outline btn-sm" onClick={() => void reload()}>Tentar de novo</button>
         </div>
@@ -77,7 +77,7 @@ export function DueTodayPanel() {
               <div key={group.key} className={cn('flex flex-col rounded-2xl border p-3.5', group.tone)}>
                 <div className="mb-2.5 flex items-center justify-between gap-2">
                   <h4 className="text-sm font-bold text-charcoal-800">{group.title}</h4>
-                  <span className={cn('rounded-full px-2.5 py-0.5 text-xs font-extrabold', group.badge)} aria-label={`${total} etiquetas`}>{total}</span>
+                  <span className={cn('rounded-md px-2 py-0.5 text-xs font-bold', group.badge)} aria-label={`${total} etiquetas`}>{total}</span>
                 </div>
 
                 {items.length === 0 ? (

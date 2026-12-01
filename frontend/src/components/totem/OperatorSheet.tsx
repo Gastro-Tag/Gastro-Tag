@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { Plus, ShieldCheck, User } from 'lucide-react';
+import { Check, Plus, ShieldCheck, User } from 'lucide-react';
 import { totemApi } from '@/services';
 import { extractError } from '@/services/api';
 import type { TotemOperator } from '@/types';
@@ -104,16 +104,17 @@ export function OperatorSheet() {
               type="button"
               onClick={() => { touched.current = true; setPinFor(item); }}
               className={cn(
-                'flex min-h-[64px] touch-manipulation items-center gap-3 rounded-2xl border-2 bg-white px-4 py-2 text-left text-lg font-bold sm:min-h-20 sm:px-5 sm:text-xl',
+                'flex min-h-[64px] touch-manipulation items-center gap-3 rounded-2xl border px-4 py-2 text-left text-lg font-bold sm:min-h-20 sm:px-5 sm:text-xl',
                 'transition-transform active:scale-95',
-                handlerToken && item.name === operator ? 'border-brand-500 text-brand-700' : 'border-slate-200 text-charcoal-800',
+                handlerToken && item.name === operator ? 'border-brand-500 bg-brand-50 text-brand-700' : 'border-slate-300 bg-white text-charcoal-800',
               )}
             >
               <ShieldCheck className="h-6 w-6 shrink-0 text-emerald-600" />
               <span className="min-w-0 flex-1">
                 <span className="line-clamp-2 block break-words">{item.name}</span>
-                <span className="block text-sm font-semibold text-slate-500">Com PIN</span>
+                <span className="block text-sm font-semibold text-slate-600">Com PIN</span>
               </span>
+              {handlerToken && item.name === operator && <Check className="h-6 w-6 shrink-0 text-brand-600" aria-hidden="true" />}
             </button>
           ))}
           {recents.filter((name) => !pinOperators.some((item) => item.name.toLowerCase() === name.toLowerCase())).map((name) => (
@@ -122,25 +123,26 @@ export function OperatorSheet() {
               type="button"
               onClick={() => setOperator(name)}
               className={cn(
-                'flex min-h-[64px] touch-manipulation items-center gap-3 rounded-2xl border-2 bg-white px-4 py-2 text-left text-lg font-bold sm:min-h-20 sm:px-5 sm:text-xl',
+                'flex min-h-[64px] touch-manipulation items-center gap-3 rounded-2xl border px-4 py-2 text-left text-lg font-bold sm:min-h-20 sm:px-5 sm:text-xl',
                 'transition-transform active:scale-95',
-                name === operator && !handlerToken ? 'border-brand-500 text-brand-700' : 'border-slate-200 text-charcoal-800',
+                name === operator && !handlerToken ? 'border-brand-500 bg-brand-50 text-brand-700' : 'border-slate-300 bg-white text-charcoal-800',
               )}
             >
               <User className="h-6 w-6 shrink-0 text-slate-400" />
-              <span className="line-clamp-2 min-w-0 break-words">{name}</span>
+              <span className="line-clamp-2 min-w-0 flex-1 break-words">{name}</span>
+              {name === operator && !handlerToken && <Check className="h-6 w-6 shrink-0 text-brand-600" aria-hidden="true" />}
             </button>
           ))}
           <button
             type="button"
             onClick={() => { touched.current = true; setTyping(true); }}
-            className="flex min-h-[64px] touch-manipulation items-center justify-center gap-2 rounded-2xl border-2 border-dashed border-slate-300 bg-white/60 text-lg font-bold text-slate-600 active:scale-95 sm:min-h-20 sm:text-xl"
+            className="flex min-h-[64px] touch-manipulation items-center justify-center gap-2 rounded-2xl border border-dashed border-slate-400 bg-white text-lg font-bold text-slate-600 active:scale-95 sm:min-h-20 sm:text-xl"
           >
             <Plus className="h-6 w-6" /> Outro nome
           </button>
         </div>
 
-        {loadingPin && <p className="mt-2 shrink-0 text-sm font-semibold text-slate-400">Buscando operadores com PIN…</p>}
+        {loadingPin && <p className="mt-2 shrink-0 text-sm font-semibold text-slate-600">Buscando operadores com PIN…</p>}
 
         <button type="button" onClick={closeOperatorSheet} className="btn btn-outline mt-3 h-14 w-full shrink-0 text-lg sm:mt-5 sm:h-16">
           Fechar

@@ -55,7 +55,7 @@ export function KitchenNumbersCard() {
     <section className="card p-5 sm:p-6" aria-labelledby="kitchen-numbers-title">
       <div className="mb-4 flex flex-col gap-3 border-b border-slate-100 pb-4 sm:flex-row sm:items-center sm:justify-between">
         <div className="flex items-center gap-2.5">
-          <div className="flex h-8 w-8 items-center justify-center rounded-xl border border-brand-100 bg-brand-50 text-brand-700">
+          <div className="flex h-8 w-8 items-center justify-center rounded-xl bg-brand-50 text-brand-700">
             <Timer className="h-4 w-4" aria-hidden="true" />
           </div>
           <div>
@@ -99,18 +99,18 @@ export function KitchenNumbersCard() {
               note={`${data.suggestedCount} de ${data.withTemperatureSource} etiquetas com origem informada${data.ambientCount ? ` · ${data.ambientCount} em temperatura ambiente ficam fora` : ''}`}
             />
           </dl>
-          <p className="mt-3 text-[11px] text-slate-400">
+          <p className="mt-3 text-[11px] text-slate-600">
             Medido no totem, do toque no produto até criar a etiqueta (sem o diálogo de impressão). Etiquetas antigas não têm o dado de tempo nem de origem da temperatura.
           </p>
           {(data.discardedFlows ?? 0) > 0 && (
-            <p className="mt-1 text-[11px] text-slate-400">{data.discardedFlows} medições acima de 10 min ignoradas.</p>
+            <p className="mt-1 text-[11px] text-slate-600">{data.discardedFlows} medições acima de 10 min ignoradas.</p>
           )}
 
           <div className="mt-4 overflow-x-auto">
             <table className="w-full min-w-[420px] text-left text-sm">
               <caption className="sr-only">Etiquetas, tempo mediano e origem da temperatura por dia</caption>
               <thead>
-                <tr className="border-b border-slate-100 text-xs font-bold uppercase tracking-wider text-slate-400">
+                <tr className="border-b border-slate-100 text-xs font-bold uppercase tracking-wider text-slate-600">
                   <th scope="col" className="py-2 pr-3">Dia</th>
                   <th scope="col" className="py-2 pr-3 text-right">Etiquetas</th>
                   <th scope="col" className="py-2 pr-3 text-right">Tempo mediano</th>
@@ -142,7 +142,7 @@ function Figure({ label, value, note, small }: { label: string; value: string; n
     <div className="rounded-2xl border border-slate-100 bg-slate-50/60 p-3">
       <dt className="text-xs font-bold text-slate-500">{label}</dt>
       <dd className={cn('mt-1 font-extrabold tabular-nums text-charcoal-800', small ? 'text-base leading-8 text-slate-500' : 'text-2xl')}>{value}</dd>
-      {note && <p className="mt-0.5 text-[11px] text-slate-400">{note}</p>}
+      {note && <p className="mt-0.5 text-[11px] text-slate-600">{note}</p>}
     </div>
   );
 }

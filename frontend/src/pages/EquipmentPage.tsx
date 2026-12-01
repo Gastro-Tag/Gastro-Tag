@@ -126,7 +126,7 @@ export function EquipmentPage() {
                   ? 'Ligado: o totem mostra o botão "Temperaturas" e o operador digita a temperatura medida de cada geladeira ou freezer. É um registro à parte, que não interfere na etiqueta.'
                   : 'Desligado: o totem não mostra o botão. Ligue para registrar a temperatura medida dos equipamentos; a etiqueta não muda.'}
               </p>
-              <p className="mt-1 text-[11px] text-slate-400">A temperatura é a que o operador digita, não uma leitura de sensor. As faixas são as que a cozinha cadastra abaixo.</p>
+              <p className="mt-1 text-[11px] text-slate-600">A temperatura é a que o operador digita, não uma leitura de sensor. As faixas são as que a cozinha cadastra abaixo.</p>
             </div>
             <button
               type="button" role="switch" aria-checked={enabled} aria-labelledby="temp-registro-titulo"
@@ -170,7 +170,7 @@ export function EquipmentPage() {
               <li key={item.id} className="flex flex-wrap items-center gap-3 py-3">
                 <Thermometer className="h-5 w-5 shrink-0 text-slate-400" aria-hidden="true" />
                 <div className="min-w-0 flex-1">
-                  <div className={cn('break-words text-sm font-bold', item.active ? 'text-charcoal-800' : 'text-slate-400')}>{item.name}</div>
+                  <div className={cn('break-words text-sm font-bold', item.active ? 'text-charcoal-800' : 'text-slate-500')}>{item.name}</div>
                   <div className="text-xs text-slate-500">
                     {EQUIPMENT_STORAGE_LABEL[item.storageType]} · faixa {equipmentRangeText(item.minTemperature, item.maxTemperature)}
                   </div>
@@ -247,7 +247,7 @@ function TodayBoard({ items, error, onRetry }: { items: EquipmentToday[] | null;
                   </td>
                   <td className="py-2 pr-3">
                     {missingToday(item) && (
-                      <span className="mb-1 inline-flex items-center gap-1 rounded-full border border-amber-300 bg-amber-100 px-2 py-0.5 text-xs font-bold text-amber-900">
+                      <span className="mb-1 inline-flex items-center gap-1 text-xs font-bold text-amber-700">
                         <AlertTriangle className="h-3.5 w-3.5" aria-hidden="true" /> {NO_READING_TODAY}
                       </span>
                     )}
@@ -258,14 +258,14 @@ function TodayBoard({ items, error, onRetry }: { items: EquipmentToday[] | null;
                         {item.lastReading.responsibleName ? ` · ${item.lastReading.responsibleName}` : ''}
                       </div>
                     ) : (
-                      !missingToday(item) && <span className="text-slate-400">—</span>
+                      !missingToday(item) && <span className="text-slate-600">—</span>
                     )}
                   </td>
                   <td className="py-2 pr-3 text-right font-bold">{item.readingsToday}</td>
                   <td className="py-2 text-right">
                     {item.outOfRangeToday > 0
                       ? <span className="rounded-full bg-rose-600 px-2 py-0.5 text-xs font-bold text-white">{item.outOfRangeToday}</span>
-                      : <span className="text-slate-400">0</span>}
+                      : <span className="text-slate-600">0</span>}
                   </td>
                 </tr>
               ))}

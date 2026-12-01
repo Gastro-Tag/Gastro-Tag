@@ -336,7 +336,7 @@ export function ShelfLifeRulesPage() {
                     <span className="sr-only">{count === 1 ? ' produto bloqueado: não imprime' : ' produtos bloqueados: não imprimem'}</span>
                   </span>
                 ) : (
-                  <span className="text-slate-400">({count})</span>
+                  <span className="text-slate-600">({count})</span>
                 )
               )}
             </button>
@@ -552,7 +552,7 @@ function RequireRuleCard({ settings, error, busy, onRetry, onToggle }: {
               : 'Desligado: a etiqueta de produto sem regra validada sai com aviso, usando os dias do cadastro do produto.'}
           </p>
           {settings.updatedAt && settings.updatedByName && (
-            <p className="mt-1 text-[11px] text-slate-400">
+            <p className="mt-1 text-[11px] text-slate-600">
               Configurações alteradas por {settings.updatedByName} em {formatDateBRManaus(settings.updatedAt)}
             </p>
           )}
@@ -604,7 +604,7 @@ function KitchenTemplateCard({ settings, busy, onSave }: {
               onClick={() => { if (!selected) onSave(option.id); }}
               className={cn(
                 'min-h-11 rounded-xl border p-3 text-left text-xs font-bold transition-all focus:outline-none focus-visible:ring-2 focus-visible:ring-brand-500 disabled:opacity-60',
-                selected ? 'border-brand-500 bg-orange-50/50 text-charcoal-800' : 'border-slate-200 text-slate-700 hover:border-slate-300',
+                selected ? 'border-brand-500 bg-brand-50 text-charcoal-800' : 'border-slate-200 text-slate-700 hover:border-slate-300',
               )}
             >
               {option.name}
@@ -700,7 +700,7 @@ function MissingRulesSection({ blocking, items, meta, loading, error, onRetry, o
             {items.length === 0
               ? 'Todos os produtos ativos têm regra validada para os armazenamentos em uso.'
               : semRegraResumo(meta.total, meta.missingCount)}
-            {loading && <span className="ml-2 text-slate-400">Atualizando…</span>}
+            {loading && <span className="ml-2 text-slate-600">Atualizando…</span>}
           </p>
         </div>
         {items.length > 0 && (
@@ -730,7 +730,7 @@ function MissingRulesSection({ blocking, items, meta, loading, error, onRetry, o
                 <p className="break-words text-sm font-bold text-charcoal-800">
                   {item.name} <span className="font-medium text-slate-500">· {item.brand}</span>
                 </p>
-                <p className="text-[11px] text-slate-400">{item.category ?? 'Sem categoria'}</p>
+                <p className="text-[11px] text-slate-600">{item.category ?? 'Sem categoria'}</p>
                 <ul className="mt-2 space-y-2">
                   {item.missing.map((entry) => {
                     return (
@@ -778,7 +778,7 @@ function RuleCard({ rule, highlight, onVersion, onHistory, onDeactivate }: {
       <div className="min-w-0 flex-1 space-y-2">
         <div className="flex flex-wrap items-center gap-2">
           <h3 className="min-w-0 break-words text-base font-bold text-charcoal-800">{targetName(rule)}</h3>
-          <span className="badge badge-neutral">v{rule.version}</span>
+          <span className="tag">v{rule.version}</span>
           {!rule.active && <span className="badge badge-expired">Inativa</span>}
         </div>
         <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-slate-600">
@@ -792,11 +792,11 @@ function RuleCard({ rule, highlight, onVersion, onHistory, onDeactivate }: {
           )}
         </div>
         <div className="text-xs text-slate-500">
-          <span className="badge badge-recent mr-2">{SOURCE_TYPE_LABEL[rule.sourceType]}</span>
+          <span className="tag mr-2">{SOURCE_TYPE_LABEL[rule.sourceType]}</span>
           <span className="break-words">{rule.source}</span>
         </div>
         {rule.observation && <p className="break-words text-xs text-slate-500">Obs.: {rule.observation}</p>}
-        <p className="text-[11px] text-slate-400">
+        <p className="text-[11px] text-slate-600">
           {rule.validatedByName ? `Validada por ${rule.validatedByName}` : 'Responsável pela validação não registrado'}{rule.validatedAt ? ` em ${formatBR(rule.validatedAt)}` : ''}
           {rule.createdBy ? ` · cadastrada por ${rule.createdBy.name}` : ''}
           {!rule.active && rule.deactivatedAt ? ` · desativada em ${formatDateTimeBR(rule.deactivatedAt)}` : ''}
@@ -944,8 +944,8 @@ function RuleFormDialog({ rule, prefill, products, categories, onClose, onSaved 
     <Modal title={rule ? `Nova versão — ${targetName(rule)}` : 'Nova regra de validade'} onClose={() => { if (!saving) onClose(); }}>
       <form onSubmit={handleSubmit} className="space-y-4" noValidate>
         {rule ? (
-          <div className="flex items-start gap-2.5 rounded-xl border border-sky-200 bg-sky-50 p-3 text-xs leading-relaxed text-sky-900">
-            <Info className="mt-0.5 h-4 w-4 shrink-0" />
+          <div className="flex items-start gap-2.5 notice p-3 text-xs leading-relaxed">
+            <Info className="mt-0.5 h-4 w-4 shrink-0 text-sky-600" />
             <span>
               Os campos vêm preenchidos com a versão atual (v{rule.version}). Ao salvar, ela é desativada e fica
               guardada: as etiquetas já geradas continuam apontando para o prazo e a fonte que valiam na hora. Registre
@@ -994,7 +994,7 @@ function RuleFormDialog({ rule, prefill, products, categories, onClose, onSaved 
             <input id="rule-days" className="input" inputMode="numeric" value={form.shelfLifeDays} onChange={(e) => set('shelfLifeDays', e.target.value.replace(/\D/g, '').slice(0, 4))} placeholder="Ex.: 3" />
           </Field>
           {form.storageType === 'AMBIENTE' ? (
-            <p className="rounded-xl border border-amber-200 bg-amber-50 px-3 py-2 text-xs font-semibold text-amber-900 sm:col-span-2">
+            <p className="notice notice-dot px-3 py-2 text-xs font-semibold text-slate-800 sm:col-span-2">
               Ambiente não tem faixa de temperatura: a regra vale só pelo prazo.
             </p>
           ) : (
@@ -1084,16 +1084,16 @@ function HistoryDialog({ rule, onClose }: { rule: ShelfLifeRule; onClose: () => 
           {versions.map((item) => {
             const range = formatTemperatureRange(item.minTemperature, item.maxTemperature);
             return (
-              <li key={item.id} className={cn('rounded-2xl border p-3.5 text-xs', item.active ? 'border-brand-500/60 bg-orange-50/40' : 'border-slate-200 bg-slate-50')}>
+              <li key={item.id} className={cn('rounded-2xl border p-3.5 text-xs', item.active ? 'border-brand-500 bg-brand-50' : 'border-slate-200 bg-slate-50')}>
                 <div className="mb-1.5 flex flex-wrap items-center gap-2">
-                  <span className="badge badge-neutral">v{item.version}</span>
+                  <span className="tag">v{item.version}</span>
                   <span className={cn('badge', item.active ? 'badge-valid' : 'badge-expired')}>{item.active ? 'Em vigor' : 'Substituída ou desativada'}</span>
                   <strong className="text-charcoal-800">{item.shelfLifeDays} {item.shelfLifeDays === 1 ? 'dia' : 'dias'}</strong>
                   <span className="text-slate-500">{STORAGE_LABEL[item.storageType]}{range ? ` · ${range}` : ''}</span>
                 </div>
                 <p className="break-words text-slate-600">{SOURCE_TYPE_LABEL[item.sourceType]}: {item.source}</p>
                 {item.observation && <p className="break-words text-slate-500">Obs.: {item.observation}</p>}
-                <p className="mt-1 text-[11px] text-slate-400">
+                <p className="mt-1 text-[11px] text-slate-600">
                   {item.validatedByName ? `Validada por ${item.validatedByName}` : 'Responsável pela validação não registrado'}{item.validatedAt ? ` em ${formatBR(item.validatedAt)}` : ''}
                   {item.createdBy ? ` · cadastrada por ${item.createdBy.name}` : ''} · criada em {formatDateTimeBR(item.createdAt)}
                   {item.deactivatedAt ? ` · encerrada em ${formatDateTimeBR(item.deactivatedAt)}` : ''}

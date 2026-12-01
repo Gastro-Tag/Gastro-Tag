@@ -111,13 +111,13 @@ function TotemShell() {
             <div className="text-xl font-extrabold tracking-tight sm:text-2xl">
               Gastro<span className="text-brand-500">Tag</span>
             </div>
-            <div className="mt-1 hidden text-[11px] font-bold uppercase tracking-widest text-slate-400 min-[400px]:block">Totem de etiquetas</div>
+            <div className="mt-1 hidden text-[11px] font-bold uppercase tracking-widest text-slate-600 min-[400px]:block">Totem de etiquetas</div>
           </div>
         </div>
 
         <div className="hidden text-center md:block">
           <div className="text-3xl font-extrabold tabular-nums leading-none">{clock}</div>
-          <div className="mt-1 text-sm font-medium capitalize text-slate-400">{date}</div>
+          <div className="mt-1 text-sm font-medium capitalize text-slate-600">{date}</div>
         </div>
 
         <button
@@ -125,35 +125,36 @@ function TotemShell() {
           onClick={openOperatorSheet}
           aria-label={operator && needsConfirm ? `Responsável: ${operator}. Toque para confirmar ou trocar.` : undefined}
           className={cn(
-            'flex h-12 min-w-0 max-w-[55%] touch-manipulation items-center gap-2 rounded-2xl border-2 px-3 text-base font-bold active:scale-95 sm:h-14 sm:max-w-[45%] sm:gap-3 sm:px-5 sm:text-lg',
+            'flex h-12 min-w-0 max-w-[55%] touch-manipulation items-center gap-2 rounded-2xl border px-3 text-base font-bold active:scale-95 sm:h-14 sm:max-w-[45%] sm:gap-3 sm:px-5 sm:text-lg',
             operator
-              ? (needsConfirm ? 'border-amber-400 bg-amber-50 text-charcoal-800' : 'border-slate-200 bg-slate-50 text-charcoal-800')
-              : 'animate-pulse border-brand-500 bg-brand-50 text-brand-700',
+              ? 'border-slate-300 bg-white text-charcoal-800'
+              : 'border-brand-500 bg-white text-brand-700',
           )}
         >
           {operator && handlerToken
             ? <ShieldCheck className="h-5 w-5 shrink-0 text-emerald-600 sm:h-6 sm:w-6" aria-label="Operador confirmado por PIN" />
             : <User className="h-5 w-5 shrink-0 sm:h-6 sm:w-6" />}
-          <span className="truncate">{operator ? (needsConfirm ? `${operator}?` : operator) : 'Informar responsável'}</span>
+          <span className="truncate">{operator || 'Informar responsável'}</span>
+          {operator && needsConfirm && <span className="shrink-0 font-bold text-amber-700" aria-hidden="true">?</span>}
         </button>
       </header>
 
       {offline && (
-        <div role="status" className="flex shrink-0 items-center gap-2 border-b border-amber-300 bg-amber-100 px-4 py-2 text-base font-bold text-amber-950 sm:text-lg">
-          <WifiOff className="h-5 w-5 shrink-0 text-amber-700" aria-hidden="true" />
+        <div role="status" className="flex shrink-0 items-center gap-2 border-b border-slate-200 bg-white px-4 py-2 text-base font-bold text-slate-800 sm:text-lg">
+          <WifiOff className="h-5 w-5 shrink-0 text-amber-600" aria-hidden="true" />
           <span className="min-w-0 flex-1">Sem rede: use a etiqueta de papel</span>
         </div>
       )}
 
       {noticeMs !== null && (
-        <div role="status" className="flex shrink-0 items-start gap-3 border-b-2 border-amber-300 bg-amber-100 px-4 py-3 text-amber-950">
-          <WifiOff className="mt-1 h-7 w-7 shrink-0 text-amber-700" aria-hidden="true" />
+        <div role="status" className="flex shrink-0 items-start gap-3 border-b border-slate-200 bg-white px-4 py-3 text-slate-800">
+          <WifiOff className="mt-1 h-7 w-7 shrink-0 text-amber-600" aria-hidden="true" />
           <p className="min-w-0 flex-1 text-lg font-bold leading-snug sm:text-xl">{outageNoticeText(noticeMs)}</p>
           <button
             type="button"
             onClick={dismissOutage}
             aria-label="Dispensar aviso"
-            className="flex h-12 w-12 shrink-0 touch-manipulation items-center justify-center rounded-xl bg-white/70 active:scale-95"
+            className="flex h-12 w-12 shrink-0 touch-manipulation items-center justify-center rounded-xl border border-slate-400 bg-white active:scale-95"
           >
             <X className="h-6 w-6" aria-hidden="true" />
           </button>
@@ -206,9 +207,9 @@ function TotemShell() {
 function LabelTemplateChooser() {
   const { templateId, explicit, source, choose, useKitchenDefault } = useLabelTemplate();
   return (
-    <div role="radiogroup" aria-label="Modelo da etiqueta" className="space-y-2 rounded-2xl border-2 border-slate-200 p-3">
+    <div role="radiogroup" aria-label="Modelo da etiqueta" className="space-y-2 rounded-2xl border border-slate-200 p-3">
       <p className="text-base font-extrabold">Modelo da etiqueta</p>
-      {!explicit && <p role="status" className="text-sm font-bold text-amber-800">{LABEL_TEMPLATE_NOT_CHOSEN_TEXT}</p>}
+      {!explicit && <p role="status" className="text-sm font-bold text-amber-700">{LABEL_TEMPLATE_NOT_CHOSEN_TEXT}</p>}
       {source === 'kitchen' && <p role="status" className="text-sm font-bold text-slate-600">Valendo: {getLabelTemplate(templateId).name} (padrão da cozinha).</p>}
       <button
         type="button"
@@ -216,8 +217,8 @@ function LabelTemplateChooser() {
         aria-checked={source !== 'device'}
         onClick={useKitchenDefault}
         className={cn(
-          'flex min-h-[3.5rem] w-full touch-manipulation items-center gap-3 rounded-xl border-2 px-3 py-2 text-left text-base font-bold active:scale-[0.99]',
-          source !== 'device' ? 'border-brand-500 bg-orange-50' : 'border-slate-200 bg-white',
+          'flex min-h-[3.5rem] w-full touch-manipulation items-center gap-3 rounded-xl border px-3 py-2 text-left text-base font-bold active:scale-[0.99]',
+          source !== 'device' ? 'border-brand-500 bg-brand-50' : 'border-slate-300 bg-white',
         )}
       >
         <span className="min-w-0 flex-1">Padrão da cozinha</span>
@@ -233,8 +234,8 @@ function LabelTemplateChooser() {
             aria-checked={selected}
             onClick={() => choose(template.id)}
             className={cn(
-              'flex min-h-[3.5rem] w-full touch-manipulation items-center gap-3 rounded-xl border-2 px-3 py-2 text-left text-base font-bold active:scale-[0.99]',
-              selected ? 'border-brand-500 bg-orange-50' : 'border-slate-200 bg-white',
+              'flex min-h-[3.5rem] w-full touch-manipulation items-center gap-3 rounded-xl border px-3 py-2 text-left text-base font-bold active:scale-[0.99]',
+              selected ? 'border-brand-500 bg-brand-50' : 'border-slate-300 bg-white',
             )}
           >
             <span className="min-w-0 flex-1">{template.name}</span>
@@ -242,7 +243,7 @@ function LabelTemplateChooser() {
           </button>
         );
       })}
-      <p className="text-sm text-slate-500">Escolher um modelo é uma exceção que vale só para este aparelho. Na impressora, use o mesmo tamanho de papel.</p>
+      <p className="text-sm text-slate-600">Escolher um modelo é uma exceção que vale só para este aparelho. Na impressora, use o mesmo tamanho de papel.</p>
     </div>
   );
 }

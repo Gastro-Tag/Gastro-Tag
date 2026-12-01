@@ -8,8 +8,8 @@ export function LabelTemplateStatus({ large = false, className }: { large?: bool
   const { templateId, explicit, source } = useLabelTemplate();
   if (!explicit) {
     return (
-      <p role="status" className={cn('flex items-start gap-2 rounded-xl border border-amber-300 bg-amber-50 font-bold text-amber-800', large ? 'p-3 text-base [@media(max-height:500px)]:p-1.5 [@media(max-height:500px)]:text-xs' : 'p-2.5 text-xs', className)}>
-        <AlertTriangle className={cn('shrink-0', large ? 'mt-0.5 h-5 w-5 [@media(max-height:500px)]:h-4 [@media(max-height:500px)]:w-4' : 'h-4 w-4')} aria-hidden="true" />
+      <p role="status" className={cn('flex items-start gap-2 notice font-bold text-slate-800', large ? 'p-3 text-base [@media(max-height:500px)]:p-1.5 [@media(max-height:500px)]:text-xs' : 'p-2.5 text-xs', className)}>
+        <AlertTriangle className={cn('shrink-0 text-amber-600', large ? 'mt-0.5 h-5 w-5 [@media(max-height:500px)]:h-4 [@media(max-height:500px)]:w-4' : 'h-4 w-4')} aria-hidden="true" />
         <span className="min-w-0">{LABEL_TEMPLATE_NOT_CHOSEN_TEXT}</span>
       </p>
     );

@@ -78,14 +78,14 @@ export function CloseLabelDialog({ label, isAdmin, onClose, onClosed, initialOut
         </p>
 
         <fieldset>
-          <legend className="mb-2 text-xs font-bold uppercase tracking-wider text-slate-400">Destino</legend>
+          <legend className="mb-2 text-xs font-bold uppercase tracking-wider text-slate-600">Destino</legend>
           <div className="space-y-2">
             {outcomes.map((item) => (
               <label
                 key={item}
                 className={cn(
-                  'flex min-h-[48px] cursor-pointer items-start gap-3 rounded-xl border-2 p-3',
-                  outcome === item ? 'border-brand-500 bg-orange-50/50' : 'border-slate-200 bg-white',
+                  'flex min-h-[48px] cursor-pointer items-start gap-3 rounded-xl border p-3',
+                  outcome === item ? 'border-brand-500 bg-brand-50' : 'border-slate-300 bg-white',
                 )}
               >
                 <input
@@ -104,7 +104,7 @@ export function CloseLabelDialog({ label, isAdmin, onClose, onClosed, initialOut
 
         {needsReason && (
           <div>
-            <label htmlFor="close-reason" className="mb-1.5 block text-xs font-bold uppercase tracking-wider text-slate-400">
+            <label htmlFor="close-reason" className="mb-1.5 block text-xs font-bold uppercase tracking-wider text-slate-600">
               Motivo do descarte
             </label>
             <select
@@ -119,7 +119,7 @@ export function CloseLabelDialog({ label, isAdmin, onClose, onClosed, initialOut
 
         {(needsReason || outcome === 'CANCELADO' || outcome === 'USADO') && (
           <div>
-            <label htmlFor="close-note" className="mb-1.5 block text-xs font-bold uppercase tracking-wider text-slate-400">
+            <label htmlFor="close-note" className="mb-1.5 block text-xs font-bold uppercase tracking-wider text-slate-600">
               Observação {needsNote ? '(obrigatória)' : '(opcional)'}
             </label>
             <textarea
@@ -132,7 +132,7 @@ export function CloseLabelDialog({ label, isAdmin, onClose, onClosed, initialOut
         )}
 
         {children.length > 0 && (
-          <div role="alert" className="flex items-start gap-2 rounded-xl border border-amber-200 bg-amber-50 p-3 text-xs font-semibold text-amber-900">
+          <div role="alert" className="flex items-start gap-2 notice p-3 text-xs font-semibold text-slate-800">
             <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0 text-amber-600" />
             <span>
               Esta etiqueta tem filhas ainda ativas: {children.map((child) => `${child.shortCode} (descarte ${formatBR(child.discardAt)})`).join(', ')}.

@@ -62,7 +62,7 @@ export function KeyboardSheet({
           {hint && <p className="mt-0.5 text-sm font-medium text-slate-500 sm:text-base">{hint}</p>}
         </div>
 
-        <div className="mb-2 min-h-[56px] break-all rounded-2xl border-2 border-brand-500 bg-white px-4 py-2 text-2xl font-extrabold text-charcoal-800 sm:mb-3 sm:min-h-[72px] sm:px-5 sm:py-3 sm:text-3xl [@media(max-height:500px)]:col-start-1 [@media(max-height:500px)]:mb-1 [@media(max-height:500px)]:min-h-[48px]">
+        <div className="mb-2 min-h-[56px] break-all rounded-2xl border border-brand-500 bg-white px-4 py-2 text-2xl font-extrabold text-charcoal-800 sm:mb-3 sm:min-h-[72px] sm:px-5 sm:py-3 sm:text-3xl [@media(max-height:500px)]:col-start-1 [@media(max-height:500px)]:mb-1 [@media(max-height:500px)]:min-h-[48px]">
           {draft ? (displayValue?.(draft) ?? draft) : <span className="font-semibold text-slate-300">{placeholder}</span>}
           <span className="ml-0.5 inline-block h-6 w-0.5 sm:h-8 animate-pulse bg-brand-500 align-middle" />
         </div>

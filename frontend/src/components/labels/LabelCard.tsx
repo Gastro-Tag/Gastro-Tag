@@ -30,26 +30,26 @@ export function LabelCard({ label, onReprint, onSplit, onCloseLabel, onSearchCod
 
   // Etiqueta encerrada não "vence": o selo mostra o destino.
   const statusCls = !active
-    ? 'bg-slate-100 text-slate-600 border-slate-200'
+    ? 'badge-neutral'
     : expired
-    ? 'bg-rose-50 text-rose-700 border-rose-200'
+    ? 'badge-expired'
     : expiring
-    ? 'bg-amber-50 text-amber-700 border-amber-200'
-    : 'bg-emerald-50 text-emerald-700 border-emerald-200';
+    ? 'badge-expiring'
+    : 'badge-valid';
 
   const squircleCls = !active
-    ? 'bg-slate-100 text-slate-400 border border-slate-200'
+    ? 'bg-slate-100 text-slate-500'
     : expired
-    ? 'bg-rose-50 text-rose-600 border border-rose-100'
+    ? 'bg-rose-50 text-rose-600'
     : expiring
-    ? 'bg-amber-50 text-amber-600 border border-amber-100'
-    : 'bg-orange-50 text-brand-600 border border-orange-100';
+    ? 'bg-amber-50 text-amber-600'
+    : 'bg-orange-50 text-brand-600';
 
   const outcomeCls = label.outcome === 'DESCARTADO'
-    ? 'bg-rose-50 text-rose-700 border-rose-200'
+    ? 'badge-expired'
     : label.outcome === 'CANCELADO'
-    ? 'bg-slate-100 text-slate-600 border-slate-300'
-    : 'bg-sky-50 text-sky-700 border-sky-200';
+    ? 'badge-neutral'
+    : 'badge-recent';
 
   return (
     <div className={cn(
@@ -68,7 +68,6 @@ export function LabelCard({ label, onReprint, onSplit, onCloseLabel, onSearchCod
             </h3>
             {active ? (
               <span className={cn('badge', statusCls)}>
-                <span className="w-1.5 h-1.5 rounded-full shrink-0 bg-current" />
                 <span>
                   {expired
                     ? `Vencida há ${Math.abs(daysLeft)}d`
@@ -78,13 +77,13 @@ export function LabelCard({ label, onReprint, onSplit, onCloseLabel, onSearchCod
                 </span>
               </span>
             ) : (
-              <span className={cn('badge', outcomeCls)}>
+              <span className={cn('badge before:hidden', outcomeCls)}>
                 <CheckCircle2 className="h-3 w-3 shrink-0" />
                 <span>{outcomeText(label) || 'Encerrada'}</span>
               </span>
             )}
-            {active && <span className="badge badge-recent">Ativa</span>}
-            <span className="font-mono text-[10px] font-bold bg-slate-100 text-slate-600 px-2 py-0.5 rounded-md border border-slate-200">
+            {active && <span className="tag">Ativa</span>}
+            <span className="tag font-mono font-bold">
               {label.shortCode}
             </span>
           </div>
@@ -94,12 +93,12 @@ export function LabelCard({ label, onReprint, onSplit, onCloseLabel, onSearchCod
             <span>• Lote: <strong className="text-charcoal-800">{label.lot}</strong></span>
             <span>• Manipulador: <strong className="text-charcoal-800">{label.responsibleName ?? 'Não informado'}</strong></span>
             {isOtherPackage(label) && (
-              <span className="badge badge-neutral gap-1" title="Validade digitada na hora, sem lote cadastrado">
+              <span className="tag" title="Validade digitada na hora, sem lote cadastrado">
                 <PackageOpen className="h-3 w-3 shrink-0" aria-hidden="true" /> Outra embalagem
               </span>
             )}
             {label.handlerVerified && (
-              <span className="badge badge-valid gap-1" title="O responsável confirmou o PIN no totem">
+              <span className="badge badge-valid before:hidden" title="O responsável confirmou o PIN no totem">
                 <ShieldCheck className="h-3 w-3 shrink-0" /> Operador confirmado
               </span>
             )}
@@ -107,7 +106,7 @@ export function LabelCard({ label, onReprint, onSplit, onCloseLabel, onSearchCod
 
           {label.parent && (
             <p className="mt-1.5 flex flex-wrap items-center gap-1 text-xs text-slate-500">
-              <GitBranch className="h-3.5 w-3.5 text-slate-400" />
+              <GitBranch className="h-3.5 w-3.5 text-slate-500" />
               Fracionado de{' '}
               <button
                 type="button"
@@ -136,7 +135,7 @@ export function LabelCard({ label, onReprint, onSplit, onCloseLabel, onSearchCod
               <span>{label.storageType === 'AMBIENTE' ? 'Ambiente' : `${label.storageType === 'REFRIGERADO' ? 'Refrigerado' : 'Congelado'} (${label.storageTemp})`}</span>
             </span>
 
-            <span className="text-slate-400">
+            <span className="text-slate-600">
               Impresso {label.printCount}x {label.printedAt && `• ${formatDateTimeBR(label.printedAt)}`}
             </span>
           </div>
@@ -150,7 +149,7 @@ export function LabelCard({ label, onReprint, onSplit, onCloseLabel, onSearchCod
           )}
 
           {label.shelfLifeDays != null && (
-            <div className="mt-1.5 text-[11px] text-slate-400">
+            <div className="mt-1.5 text-[11px] text-slate-600">
               Regra: {label.shelfLifeDays} dias •{' '}
               {label.ruleId
                 ? <>{label.ruleSource ?? label.rule?.source ?? 'Regra cadastrada'}{label.ruleVersion != null && ` (v${label.ruleVersion})`}</>
@@ -161,7 +160,7 @@ export function LabelCard({ label, onReprint, onSplit, onCloseLabel, onSearchCod
           )}
 
           {(label.flowMs != null || label.temperatureSource) && (
-            <div className="mt-1 text-[11px] text-slate-400">
+            <div className="mt-1 text-[11px] text-slate-600">
               {label.flowMs != null && <>Tempo no aparelho: {(label.flowMs / 1000).toFixed(1).replace('.', ',')} s</>}
               {label.flowMs != null && label.temperatureSource && ' • '}
               {label.temperatureSource && <>Temperatura: {label.temperatureSource === 'SUGERIDO' ? 'sugerida confirmada' : 'digitada'}</>}
@@ -230,12 +229,12 @@ function Children({ label }: { label: Label }) {
       </button>
       {open && (
         <div className="mt-1 text-xs text-slate-600">
-          {loading && <span className="text-slate-400">Carregando…</span>}
+          {loading && <span className="text-slate-600">Carregando…</span>}
           {error && <span role="alert" className="font-semibold text-rose-600">{error}</span>}
           {!loading && items && total > items.length && (
             <p className="mb-1 font-semibold text-amber-700">Mostrando {items.length} de {total} filhas.</p>
           )}
-          {!loading && !error && items?.length === 0 && <span className="text-slate-400">Nenhuma etiqueta filha.</span>}
+          {!loading && !error && items?.length === 0 && <span className="text-slate-600">Nenhuma etiqueta filha.</span>}
           {!loading && items && items.length > 0 && (
             <ul className="flex flex-wrap gap-1.5">
               {items.map((child) => (

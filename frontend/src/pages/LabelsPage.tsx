@@ -395,12 +395,12 @@ function ExportDialog({ filters, shortcutActive, openedFrom, openedTo, onClose }
           O arquivo usa os filtros atuais da lista{summary ? ` (${summary})` : ' (nenhum filtro ativo)'}. O período abaixo vale para a data de criação da etiqueta.
         </p>
         {(openedFrom || openedTo) && (
-          <p role="status" className="rounded-xl border border-amber-200 bg-amber-50 p-3 text-xs font-semibold text-amber-900">
+          <p role="status" className="notice notice-dot p-3 text-xs font-semibold text-slate-800">
             O período de abertura da lista ({openedFrom ? formatBR(openedFrom) : 'início'} a {openedTo ? formatBR(openedTo) : 'hoje'}) não entra na exportação: só vale o período de criação abaixo.
           </p>
         )}
         {shortcutActive && (
-          <p role="status" className="rounded-xl border border-amber-200 bg-amber-50 p-3 text-xs font-semibold text-amber-900">
+          <p role="status" className="notice notice-dot p-3 text-xs font-semibold text-slate-800">
             O atalho “Para descartar hoje” não entra na exportação. Para exportar só vencidas ou de hoje, escolha Ativas e o vencimento.
           </p>
         )}
