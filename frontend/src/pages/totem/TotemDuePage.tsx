@@ -12,6 +12,7 @@ import { useDueLabels } from '@/hooks/useDueLabels';
 import { useTotemStore } from '@/store/totemStore';
 import { daysBetween, formatBR } from '@/utils/date';
 import { isHandlerInvalid } from '@/utils/handler';
+import { useConfirmOperator } from '@/hooks/useConfirmOperator';
 import { REASON_LABEL } from '@/utils/labelStatus';
 import { STORAGE_LABEL, getHandlerToken, getOperator } from '@/utils/totem';
 import { cn } from '@/utils/cn';
@@ -25,6 +26,7 @@ const REASON: DiscardReason = 'PRAZO_VENCIDO';
 export function TotemDuePage() {
   const navigate = useNavigate();
   const { operator, handlerToken, openOperatorSheet, syncOperator, invalidateOperator } = useTotemStore();
+  const { guard, sheet: confirmSheet } = useConfirmOperator('O nome fica no registro do descarte.');
   const { data, meta, loading, error, reload } = useDueLabels();
   const [pending, setPending] = useState<Pending | null>(null);
   const [submitting, setSubmitting] = useState(false);
@@ -47,6 +49,8 @@ export function TotemDuePage() {
     const previous = document.activeElement as HTMLElement | null;
     confirmRef.current?.focus();
     function onKey(event: KeyboardEvent) {
+      // A pergunta "Você é X?" e a folha do responsável ficam por cima e cuidam do próprio foco e do Esc.
+      if (document.querySelector('[data-confirm-operator]') || useTotemStore.getState().operatorSheetOpen) return;
       if (event.key === 'Escape') {
         if (!lock.current) setPending(null);
         return;
@@ -72,10 +76,12 @@ export function TotemDuePage() {
     setPending({ label, outcome });
   }
 
-  async function confirm() {
+  async function confirm(confirmed = false) {
     if (lock.current || !pending) return;
     const responsible = getOperator();
     if (!responsible) { syncOperator(); openOperatorSheet(); setPending(null); return; }
+    // Responsável salvo de antes de uma parada: pergunta "Você é X?" e, no "Sim", segue sem novo toque.
+    if (!confirmed) { void guard(() => void confirm(true)); return; }
     lock.current = true;
     setSubmitting(true);
     setConfirmError('');
@@ -219,6 +225,8 @@ export function TotemDuePage() {
           )}
         </section>
       )}
+
+      {confirmSheet}
 
       {pending && (
         <div className="fixed inset-0 z-50 flex items-end justify-center bg-black/55" role="dialog" aria-modal="true" aria-label="Confirmar destino da etiqueta">
