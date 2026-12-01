@@ -526,7 +526,7 @@ export function LabelFormPage() {
               >
                 <span className="min-w-0">
                   <span className="block text-xs font-bold text-slate-700">Padrão da cozinha</span>
-                  <span className="block text-[11px] text-slate-400">Usa o modelo definido pelo administrador em Regras e remove a exceção deste aparelho.</span>
+                  <span className="block text-[11px] text-slate-400">Usa o modelo definido em Regras de validade › Ajustes da cozinha e remove a exceção deste aparelho.</span>
                 </span>
               </button>
               {LABEL_TEMPLATES.map((template) => {
