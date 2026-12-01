@@ -132,8 +132,8 @@ export function CloseLabelDialog({ label, isAdmin, onClose, onClosed, initialOut
         )}
 
         {children.length > 0 && (
-          <div role="alert" className="flex items-start gap-2 notice p-3 text-xs font-semibold text-slate-800">
-            <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0 text-amber-600" />
+          <div role="alert" className="flex items-start gap-2 notice p-3 text-xs font-semibold">
+            <AlertTriangle className="notice-ico" />
             <span>
               Esta etiqueta tem filhas ainda ativas: {children.map((child) => `${child.shortCode} (descarte ${formatBR(child.discardAt)})`).join(', ')}.
               {moreChildren && ' Há mais filhas ativas além das listadas.'}
@@ -143,7 +143,7 @@ export function CloseLabelDialog({ label, isAdmin, onClose, onClosed, initialOut
         )}
 
         {error && (
-          <p role="alert" className="rounded-xl border border-rose-200 bg-rose-50 p-3 text-xs font-semibold text-rose-700">{error}</p>
+          <p role="alert" className="rounded-xl bg-rose-50 p-3 text-xs font-semibold text-rose-700">{error}</p>
         )}
 
         <div className="flex flex-col-reverse gap-2 pt-1 sm:flex-row sm:justify-end">

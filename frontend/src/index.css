@@ -57,42 +57,38 @@
     @apply px-6 py-3 text-base rounded-xl;
   }
 
-  /* ── Status com bolinha (sem borda e sem fundo) ── */
+  /* ── Selos de status: fundo leve, sem borda, cantos 6px, sem bolinha ── */
   .badge {
-    @apply inline-flex items-center gap-1.5 text-xs font-medium;
+    @apply inline-flex items-center gap-1 rounded-md px-2 py-0.5 text-xs font-medium;
   }
-  .badge::before {
-    content: '';
-    @apply h-2 w-2 shrink-0 rounded-full bg-slate-400;
-  }
-  .badge-valid    { @apply text-emerald-700; }
-  .badge-valid::before    { @apply bg-emerald-500; }
-  .badge-expiring { @apply text-amber-700; }
-  .badge-expiring::before { @apply bg-amber-500; }
-  .badge-expired  { @apply text-rose-700; }
-  .badge-expired::before  { @apply bg-rose-500; }
-  .badge-recent   { @apply text-sky-700; }
-  .badge-recent::before   { @apply bg-sky-500; }
-  .badge-neutral  { @apply text-slate-600; }
-  .badge-neutral::before  { @apply bg-slate-400; }
+  .badge-valid    { @apply bg-emerald-50 text-emerald-700; }
+  .badge-expiring { @apply bg-amber-50 text-amber-800; }
+  .badge-expired  { @apply bg-rose-50 text-rose-700; }
+  .badge-recent   { @apply bg-sky-50 text-sky-700; }
+  .badge-neutral  { @apply bg-slate-100 text-slate-600; }
 
-  /* Chip informativo neutro (contadores, versões, códigos, prazos): sem bolinha, sem borda. */
+  /* Chip informativo neutro (versões, códigos, prazos): sem borda. */
   .tag {
     @apply inline-flex items-center gap-1 rounded-md bg-slate-100 px-2 py-0.5 text-xs font-medium text-slate-600;
   }
 
-  /* ── Faixa de aviso: fundo branco, contorno 1px, ícone/bolinha colorido ── */
+  /* ── Faixa de aviso: fundo leve colorido, sem borda; ícone em quadradinho sólido ── */
   .notice {
-    @apply rounded-xl border border-slate-200 bg-white text-slate-800;
+    @apply rounded-xl bg-amber-50 font-medium text-amber-900;
   }
-  .notice-dot::before {
-    content: '';
-    @apply mr-2 inline-block h-2 w-2 rounded-full bg-amber-500 align-middle;
-  }
-  .notice-dot-sky::before { @apply bg-sky-500; }
-  /* Aviso de erro que bloqueia a ação: continua vermelho, sem borda grossa. */
+  .notice-info { @apply bg-sky-50 text-sky-900; }
+  /* Aviso de erro que bloqueia a ação. */
   .notice-error {
-    @apply rounded-xl border border-rose-200 bg-rose-50 text-rose-800;
+    @apply rounded-xl bg-rose-50 font-medium text-rose-800;
+  }
+  .notice-ico {
+    @apply h-[30px] w-[30px] shrink-0 rounded-md bg-amber-600 p-1.5 text-white;
+  }
+  .notice-ico-sky { @apply bg-sky-600; }
+  .notice-ico-rose { @apply bg-rose-600; }
+  /* Botão dentro da faixa: branco, sem contorno. */
+  .notice .btn-outline, .notice-error .btn-outline {
+    @apply border-transparent bg-white hover:bg-slate-50;
   }
 
   /* ── Page title ── */
@@ -239,5 +235,5 @@ body.totem-mode {
 }
 body.totem-mode input { -webkit-user-select: text; user-select: text; }
 .totem-root button { touch-action: manipulation; }
-/* No totem o botão secundário usa contorno 1px mais escuro (affordance em tela touch). */
-.totem-root .btn-outline { @apply border-slate-400; }
+/* No totem o botão secundário grande é cinza claro, sem contorno. */
+.totem-root .btn-outline { @apply border-transparent bg-slate-100 text-slate-800 hover:bg-slate-200 active:bg-slate-200; }

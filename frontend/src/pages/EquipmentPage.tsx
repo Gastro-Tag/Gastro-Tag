@@ -247,7 +247,7 @@ function TodayBoard({ items, error, onRetry }: { items: EquipmentToday[] | null;
                   </td>
                   <td className="py-2 pr-3">
                     {missingToday(item) && (
-                      <span className="mb-1 inline-flex items-center gap-1 text-xs font-bold text-amber-700">
+                      <span className="mb-1 badge badge-expiring font-bold">
                         <AlertTriangle className="h-3.5 w-3.5" aria-hidden="true" /> {NO_READING_TODAY}
                       </span>
                     )}
@@ -455,7 +455,7 @@ function EquipmentFormModal({ item, onClose, onSaved }: {
           <input id="eq-max" className="input min-h-[44px]" inputMode="decimal" value={max} onChange={(e) => setMax(e.target.value)} />
         </div>
         <p className="text-xs text-slate-500 sm:col-span-2">A faixa é a que a cozinha define para o equipamento; o sistema não sugere valores. Mudar a faixa vale para as próximas leituras; as antigas guardam a faixa de quando foram feitas.</p>
-        {error && <p role="alert" className="rounded-xl border border-rose-200 bg-rose-50 px-3 py-2 text-sm font-semibold text-rose-700 sm:col-span-2">{error}</p>}
+        {error && <p role="alert" className="rounded-xl bg-rose-50 px-3 py-2 text-sm font-semibold text-rose-700 sm:col-span-2">{error}</p>}
         <div className="flex justify-end gap-2 sm:col-span-2">
           <button type="button" className="btn btn-outline" disabled={busy} onClick={onClose}>Cancelar</button>
           <button type="submit" className="btn btn-primary" disabled={busy}>

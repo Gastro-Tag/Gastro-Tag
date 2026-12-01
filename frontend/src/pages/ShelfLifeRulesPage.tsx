@@ -390,7 +390,7 @@ export function ShelfLifeRulesPage() {
           {loading ? (
             <InlineLoader text="Carregando regras…" />
           ) : loadError ? (
-            <div role="alert" className="flex items-start gap-2.5 rounded-xl border border-rose-200 bg-rose-50 p-4 text-xs font-semibold text-rose-700">
+            <div role="alert" className="flex items-start gap-2.5 rounded-xl bg-rose-50 p-4 text-xs font-semibold text-rose-700">
               <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0" />
               <span className="min-w-0 flex-1 break-words">{loadError}</span>
               <button type="button" className="btn btn-outline btn-sm" onClick={() => void fetchRules()}>Tentar de novo</button>
@@ -944,8 +944,8 @@ function RuleFormDialog({ rule, prefill, products, categories, onClose, onSaved 
     <Modal title={rule ? `Nova versão — ${targetName(rule)}` : 'Nova regra de validade'} onClose={() => { if (!saving) onClose(); }}>
       <form onSubmit={handleSubmit} className="space-y-4" noValidate>
         {rule ? (
-          <div className="flex items-start gap-2.5 notice p-3 text-xs leading-relaxed">
-            <Info className="mt-0.5 h-4 w-4 shrink-0 text-sky-600" />
+          <div className="flex items-start gap-2.5 notice notice-info p-3 text-xs leading-relaxed">
+            <Info className="notice-ico notice-ico-sky" />
             <span>
               Os campos vêm preenchidos com a versão atual (v{rule.version}). Ao salvar, ela é desativada e fica
               guardada: as etiquetas já geradas continuam apontando para o prazo e a fonte que valiam na hora. Registre
@@ -994,7 +994,7 @@ function RuleFormDialog({ rule, prefill, products, categories, onClose, onSaved 
             <input id="rule-days" className="input" inputMode="numeric" value={form.shelfLifeDays} onChange={(e) => set('shelfLifeDays', e.target.value.replace(/\D/g, '').slice(0, 4))} placeholder="Ex.: 3" />
           </Field>
           {form.storageType === 'AMBIENTE' ? (
-            <p className="notice notice-dot px-3 py-2 text-xs font-semibold text-slate-800 sm:col-span-2">
+            <p className="notice px-3 py-2 text-xs font-semibold sm:col-span-2">
               Ambiente não tem faixa de temperatura: a regra vale só pelo prazo.
             </p>
           ) : (
@@ -1034,7 +1034,7 @@ function RuleFormDialog({ rule, prefill, products, categories, onClose, onSaved 
         </div>
 
         {error && (
-          <div role="alert" className="flex items-start gap-2 rounded-xl border border-rose-200 bg-rose-50 p-3 text-xs font-semibold text-rose-700">
+          <div role="alert" className="flex items-start gap-2 rounded-xl bg-rose-50 p-3 text-xs font-semibold text-rose-700">
             <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0" />
             <span className="min-w-0 break-words">{error}</span>
           </div>
@@ -1076,7 +1076,7 @@ function HistoryDialog({ rule, onClose }: { rule: ShelfLifeRule; onClose: () => 
   return (
     <Modal title={`Histórico — ${targetName(rule)}`} onClose={onClose}>
       {error ? (
-        <p role="alert" className="rounded-xl border border-rose-200 bg-rose-50 p-3 text-xs font-semibold text-rose-700">{error}</p>
+        <p role="alert" className="rounded-xl bg-rose-50 p-3 text-xs font-semibold text-rose-700">{error}</p>
       ) : !versions ? (
         <InlineLoader text="Carregando versões…" />
       ) : (

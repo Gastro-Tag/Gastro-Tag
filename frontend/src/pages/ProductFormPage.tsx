@@ -269,8 +269,8 @@ export function ProductFormPage() {
             </h2>
           </div>
 
-          <div className="notice p-3.5 text-xs text-slate-800 flex items-start gap-2.5">
-            <AlertCircle className="w-4 h-4 text-amber-600 shrink-0 mt-0.5" />
+          <div className="notice p-3.5 text-xs flex items-start gap-2.5">
+            <AlertCircle className="notice-ico" />
             <span>
               Preencha ao menos uma condição (Refrigerado, Congelado ou Ambiente). Esses prazos alimentam o cálculo automático da data de descarte no momento da rotulagem.
             </span>

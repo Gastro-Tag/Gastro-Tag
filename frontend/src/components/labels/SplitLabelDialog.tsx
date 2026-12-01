@@ -180,7 +180,7 @@ export function SplitLabelDialog({ parent, onClose, onDone }: Props) {
           </div>
         </div>
         ) : (
-          <p className="notice notice-dot px-3 py-2 text-sm font-semibold text-slate-800">
+          <p className="notice px-3 py-2 text-sm font-semibold">
             Temperatura ambiente: as etiquetas saem sem temperatura.
           </p>
         )}
@@ -221,7 +221,7 @@ export function SplitLabelDialog({ parent, onClose, onDone }: Props) {
           </span>
         </label>
 
-        {error && <p role="alert" className="rounded-xl border border-rose-200 bg-rose-50 p-3 text-xs font-semibold text-rose-700">{error}</p>}
+        {error && <p role="alert" className="rounded-xl bg-rose-50 p-3 text-xs font-semibold text-rose-700">{error}</p>}
 
         <div className="flex flex-col-reverse gap-2 pt-1 sm:flex-row sm:justify-end">
           <button type="button" className="btn btn-outline" onClick={onClose} disabled={submitting}>Cancelar</button>

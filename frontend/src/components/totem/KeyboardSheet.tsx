@@ -70,7 +70,7 @@ export function KeyboardSheet({
         {announce && <p className="sr-only" aria-live="polite">{announce(draft)}</p>}
 
         {error && (
-          <p role="alert" className="mb-2 rounded-xl border border-rose-200 bg-rose-50 px-3 py-2 text-sm font-bold text-rose-700 sm:mb-3 sm:px-4 sm:py-2.5 sm:text-base [@media(max-height:500px)]:col-start-1 [@media(max-height:500px)]:mb-1">
+          <p role="alert" className="mb-2 rounded-xl bg-rose-50 px-3 py-2 text-sm font-bold text-rose-700 sm:mb-3 sm:px-4 sm:py-2.5 sm:text-base [@media(max-height:500px)]:col-start-1 [@media(max-height:500px)]:mb-1">
             {error}
           </p>
         )}

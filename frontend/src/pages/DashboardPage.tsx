@@ -106,8 +106,8 @@ export function DashboardPage() {
       {isAdmin && pendingOutages > 0 && (
         <div className="notice flex items-center justify-between gap-3 rounded-2xl p-4">
           <div className="flex items-center gap-3">
-            <WifiOff className="h-5 w-5 shrink-0 text-amber-600" aria-hidden="true" />
-            <p className="text-sm font-bold text-slate-800">
+            <WifiOff className="notice-ico" aria-hidden="true" />
+            <p className="text-sm font-bold">
               Plano B: {pendingOutages} {pendingOutages === 1 ? 'queda' : 'quedas'} de rede para conferir
             </p>
           </div>
@@ -130,14 +130,14 @@ export function DashboardPage() {
       {products.expiring > 0 && (
         <div className="notice flex items-center justify-between gap-3 rounded-2xl p-4">
           <div className="flex items-center gap-3">
-            <div className="w-9 h-9 rounded-xl bg-amber-50 text-amber-600 flex items-center justify-center shrink-0">
-              <Clock className="w-5 h-5" />
+            <div className="w-[30px] h-[30px] rounded-md bg-amber-600 text-white flex items-center justify-center shrink-0">
+              <Clock className="w-4 h-4" />
             </div>
             <div>
-              <p className="text-sm font-bold text-slate-800">
+              <p className="text-sm font-bold">
                 {products.expiring} {products.expiring === 1 ? 'produto com lote fechado vencendo' : 'produtos com lote fechado vencendo'} em 7 dias
               </p>
-              <p className="text-xs text-slate-600 mt-0.5">
+              <p className="text-xs mt-0.5">
                 Use primeiro esses lotes (rotação prioritária). Não é a validade do alimento aberto.
               </p>
             </div>
