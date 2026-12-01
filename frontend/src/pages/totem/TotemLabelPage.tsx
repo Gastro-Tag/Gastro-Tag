@@ -27,6 +27,7 @@ import { cn } from '@/utils/cn';
 import { LabelTemplateStatus } from '@/components/labels/LabelTemplateStatus';
 import { createRequestKeeper } from '@/utils/requestId';
 import { isHandlerInvalid } from '@/utils/handler';
+import { useConfirmOperator } from '@/hooks/useConfirmOperator';
 
 const SUCCESS_SECONDS = 10;
 
@@ -53,6 +54,10 @@ export function TotemLabelPage() {
   // Início do fluxo: o toque no produto (passado pela lista). Sem ele (link direto, recarga) o tempo não é enviado.
   const flowStart = useRef(flowStartFromState(location.state));
   const { operator, operatorSheetOpen, openOperatorSheet, syncOperator, invalidateOperator } = useTotemStore();
+  const { guard, sheet: confirmSheet } = useConfirmOperator(undefined, {
+    // O tempo da pergunta "Você é X?" não conta no fluxo: avança o início pelo tempo da folha.
+    onPaused: (ms) => { if (flowStart.current !== undefined) flowStart.current += ms; },
+  });
 
   // Consome o state: voltar/avançar e recarregar não reaproveitam o início.
   useEffect(() => {
@@ -178,7 +183,7 @@ export function TotemLabelPage() {
     }
   }
 
-  async function handlePrint() {
+  async function handlePrint(confirmed = false) {
     if (lock.current || !product || !storage) return;
     // Lê de novo no toque: o turno pode ter expirado desde a última sincronização.
     const responsible = getOperator();
@@ -190,6 +195,8 @@ export function TotemLabelPage() {
     // Ambiente não tem teclado de temperatura: imprime direto.
     const temperature = temps[storage];
     if (printStep(storage, temperature) === 'temperatura') { setSheet('temp'); return; }
+    // Responsável salvo de antes de uma parada: pergunta "Você é X?" e, no "Sim", segue sem novo toque.
+    if (!confirmed) { void guard(() => void handlePrint(true)); return; }
 
     lock.current = true;
     setSubmitting(true);
@@ -499,6 +506,8 @@ export function TotemLabelPage() {
           )}
         </button>
       </div>
+
+      {confirmSheet}
 
       {sheet === 'lot' && (
         <KeyboardSheet

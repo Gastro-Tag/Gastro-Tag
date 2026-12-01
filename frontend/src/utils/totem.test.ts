@@ -1,6 +1,7 @@
 import { beforeEach, describe, expect, it } from 'vitest';
 import {
   cleanName, clearOperator, getHandlerToken, getOperatorSession, rememberVerifiedOperator, dateDraft, formatDateDraft, getOperator, getRecentOperators,
+  clearOperatorNeedsConfirm, firstName, getOperatorNeedsConfirm, markOperatorNeedsConfirm, runGuarded,
   normalizeText, parseDateDraft, rememberOperator, storagesOf, printStep, getLastStorage, rememberChoices, STORAGE_LABEL,
 } from './totem';
 
@@ -170,5 +171,70 @@ describe('último armazenamento por produto', () => {
   });
   it('STORAGE_LABEL tem Ambiente', () => {
     expect(STORAGE_LABEL.AMBIENTE).toBe('Ambiente');
+  });
+});
+
+describe('confirmação do responsável', () => {
+  beforeEach(() => localStorage.clear());
+
+  it('sem operador salvo, nunca pergunta (idle ou carga não marcam nada)', () => {
+    expect(markOperatorNeedsConfirm()).toBe(false);
+    expect(getOperatorNeedsConfirm()).toBe(false);
+  });
+  it('com operador, começa sem perguntar e passa a perguntar depois do idle ou da carga', () => {
+    rememberOperator('Joana Lima');
+    expect(getOperatorNeedsConfirm()).toBe(false);
+    expect(markOperatorNeedsConfirm()).toBe(true);
+    expect(getOperatorNeedsConfirm()).toBe(true);
+    expect(getOperator()).toBe('Joana Lima'); // não apaga o operador
+  });
+  it('"Sim" limpa a pergunta e mantém o operador', () => {
+    rememberOperator('Joana');
+    markOperatorNeedsConfirm();
+    clearOperatorNeedsConfirm();
+    expect(getOperatorNeedsConfirm()).toBe(false);
+    expect(getOperator()).toBe('Joana');
+  });
+  it('trocar o responsável (nome ou PIN) limpa a pergunta', () => {
+    rememberOperator('Joana');
+    markOperatorNeedsConfirm();
+    rememberOperator('Pedro');
+    expect(getOperatorNeedsConfirm()).toBe(false);
+    markOperatorNeedsConfirm();
+    rememberVerifiedOperator({ id: 'u1', name: 'Maria' }, 'tok', new Date(Date.now() + HOUR).toISOString());
+    expect(getOperatorNeedsConfirm()).toBe(false);
+  });
+  it('operador limpo ou expirado desliga a pergunta', () => {
+    rememberOperator('Joana', 1_000);
+    markOperatorNeedsConfirm(1_000);
+    expect(getOperatorNeedsConfirm(1_000 + 9 * HOUR)).toBe(true);
+    expect(getOperatorNeedsConfirm(1_000 + 11 * HOUR)).toBe(false); // turno de 10 h expirou
+    clearOperator();
+    expect(getOperatorNeedsConfirm(1_000)).toBe(false);
+  });
+  it('token do PIN vencido desliga a pergunta', () => {
+    const now = 5_000;
+    rememberVerifiedOperator({ id: 'u1', name: 'Maria' }, 'tok', new Date(now + HOUR).toISOString(), now);
+    markOperatorNeedsConfirm(now);
+    expect(getOperatorNeedsConfirm(now + 2 * HOUR)).toBe(false);
+  });
+  it('um novo turno depois de expirar não herda a pergunta antiga', () => {
+    rememberOperator('Joana', 1_000);
+    markOperatorNeedsConfirm(1_000);
+    rememberOperator('Pedro', 1_000 + 12 * HOUR);
+    expect(getOperatorNeedsConfirm(1_000 + 12 * HOUR)).toBe(false);
+  });
+  it('firstName pega o primeiro nome', () => {
+    expect(firstName('  Maria   da Silva')).toBe('Maria');
+    expect(firstName('Joana')).toBe('Joana');
+  });
+  it('runGuarded: executa direto sem pergunta, adia com pergunta', () => {
+    let asked = 0;
+    expect(runGuarded(false, () => 42, () => { asked++; })).toBe(42);
+    expect(asked).toBe(0);
+    let ran = 0;
+    expect(runGuarded(true, () => { ran++; return 1; }, () => { asked++; })).toBeUndefined();
+    expect(ran).toBe(0);
+    expect(asked).toBe(1);
   });
 });

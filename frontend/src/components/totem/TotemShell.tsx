@@ -13,6 +13,9 @@ import { createPressGesture } from '@/utils/pressGesture';
 import { AdminUnlockDialog } from './AdminUnlockDialog';
 import { OperatorSheet } from './OperatorSheet';
 
+// Abrir ou recarregar o totem com operador salvo pede a confirmação (uma vez por carga; o painel não passa por aqui).
+let loadMarked = false;
+
 const IDLE_MS = 60_000;        // volta ao início após 60 s sem toque
 const LONG_PRESS_MS = 1_500;   // segurar a logo pede a senha do administrador; toque curto volta ao início
 
@@ -29,9 +32,15 @@ function TotemShell() {
   const navigate = useNavigate();
   const location = useLocation();
   const logout = useAuthStore((state) => state.logout);
-  const { operator, handlerToken, openOperatorSheet, syncOperator } = useTotemStore();
+  const { operator, handlerToken, needsConfirm, openOperatorSheet, syncOperator, markNeedsConfirm } = useTotemStore();
   const [adminMenu, setAdminMenu] = useState<'locked' | 'unlocked' | null>(null);
   const [now, setNow] = useState(() => new Date());
+
+  useEffect(() => {
+    if (loadMarked) return;
+    loadMarked = true;
+    markNeedsConfirm();
+  }, [markNeedsConfirm]);
 
   // Tela de totem: sem zoom por gesto, sem seleção de texto, sem menu de contexto.
   useEffect(() => {
@@ -59,6 +68,7 @@ function TotemShell() {
   useIdle(IDLE_MS, () => {
     setAdminMenu(null); // o menu destravado nunca fica aberto em um totem sem ninguém
     window.dispatchEvent(new Event('totem:idle'));
+    markNeedsConfirm(); // quem chegar depois confirma "Você é X?" antes de gravar em nome dele
     if (location.pathname !== '/totem') navigate('/totem', { replace: true });
   });
 
@@ -113,17 +123,18 @@ function TotemShell() {
         <button
           type="button"
           onClick={openOperatorSheet}
+          aria-label={operator && needsConfirm ? `Responsável: ${operator}. Toque para confirmar ou trocar.` : undefined}
           className={cn(
             'flex h-12 min-w-0 max-w-[55%] touch-manipulation items-center gap-2 rounded-2xl border-2 px-3 text-base font-bold active:scale-95 sm:h-14 sm:max-w-[45%] sm:gap-3 sm:px-5 sm:text-lg',
             operator
-              ? 'border-slate-200 bg-slate-50 text-charcoal-800'
+              ? (needsConfirm ? 'border-amber-400 bg-amber-50 text-charcoal-800' : 'border-slate-200 bg-slate-50 text-charcoal-800')
               : 'animate-pulse border-brand-500 bg-brand-50 text-brand-700',
           )}
         >
           {operator && handlerToken
             ? <ShieldCheck className="h-5 w-5 shrink-0 text-emerald-600 sm:h-6 sm:w-6" aria-label="Operador confirmado por PIN" />
             : <User className="h-5 w-5 shrink-0 sm:h-6 sm:w-6" />}
-          <span className="truncate">{operator || 'Informar responsável'}</span>
+          <span className="truncate">{operator ? (needsConfirm ? `${operator}?` : operator) : 'Informar responsável'}</span>
         </button>
       </header>
 
