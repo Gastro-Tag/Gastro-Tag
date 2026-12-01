@@ -193,7 +193,7 @@ export function TotemSplitPage() {
         <h1 className="text-2xl font-extrabold sm:text-4xl">
           {printed ? 'Etiquetas enviadas para impressão' : 'Etiquetas salvas, mas a impressão falhou'}
         </h1>
-        <div className="w-full max-w-xl rounded-3xl border-2 border-slate-200 bg-white p-4 text-left shadow-card sm:p-6">
+        <div className="w-full max-w-xl rounded-3xl border border-slate-200 bg-white p-4 text-left shadow-card sm:p-6">
           <div className="break-words text-xl font-extrabold sm:text-2xl">{product.name}</div>
           <div className="mt-1 break-words text-base font-medium text-slate-500 sm:text-lg">
             Fracionado de {result.parent.shortCode} · {result.children.length} {result.children.length === 1 ? 'etiqueta' : 'etiquetas'}
@@ -227,7 +227,7 @@ export function TotemSplitPage() {
             Concluir
           </button>
         </div>
-        {printed && <p className="text-base font-medium text-slate-400">Voltando ao início em {Math.max(seconds, 0)}s</p>}
+        {printed && <p className="text-base font-medium text-slate-600">Voltando ao início em {Math.max(seconds, 0)}s</p>}
       </Centered>
     );
   }
@@ -237,7 +237,7 @@ export function TotemSplitPage() {
       <button
         type="button" aria-label="Voltar"
         onClick={() => (parent ? setParent(null) : navigate(`/totem/etiqueta/${product.id}`))}
-        className="flex h-14 w-14 shrink-0 touch-manipulation items-center justify-center rounded-2xl border-2 border-slate-200 bg-white active:scale-95 sm:h-20 sm:w-20"
+        className="flex h-14 w-14 shrink-0 touch-manipulation items-center justify-center rounded-2xl border border-slate-400 bg-white active:scale-95 sm:h-20 sm:w-20"
       >
         <ArrowLeft className="h-7 w-7 sm:h-9 sm:w-9" />
       </button>
@@ -255,14 +255,14 @@ export function TotemSplitPage() {
         {header}
         <h2 className="text-lg font-extrabold text-slate-600 sm:text-xl">Qual etiqueta será dividida?</h2>
         {truncated && (
-          <p role="alert" className="rounded-2xl border-2 border-amber-300 bg-amber-50 p-3 text-base font-semibold text-amber-900">
+          <p role="alert" className="rounded-2xl border border-slate-200 bg-white p-3 text-base font-semibold text-slate-800">
             Há mais etiquetas ativas deste produto do que as mostradas. Aparecem as que vencem primeiro; encerre as já usadas para ver as demais.
           </p>
         )}
         {labels.length === 0 ? (
-          <div className="rounded-3xl border-2 border-dashed border-slate-300 bg-white p-6 text-center">
+          <div className="rounded-3xl border border-dashed border-slate-300 bg-white p-6 text-center">
             <p className="text-xl font-extrabold">Nenhuma etiqueta ativa e dentro do prazo</p>
-            <p className="mt-1 text-lg text-slate-500">Este produto não tem etiqueta para dividir. Gere uma etiqueta nova ou descarte o que venceu.</p>
+            <p className="mt-1 text-lg text-slate-600">Este produto não tem etiqueta para dividir. Gere uma etiqueta nova ou descarte o que venceu.</p>
             <button type="button" className="btn btn-primary mt-4 h-16 px-8 text-lg font-extrabold" onClick={() => navigate(`/totem/etiqueta/${product.id}`)}>
               Gerar etiqueta
             </button>
@@ -273,12 +273,12 @@ export function TotemSplitPage() {
               return (
                 <button
                   key={label.id} type="button" onClick={() => choose(label)}
-                  className="flex min-h-[96px] min-w-0 touch-manipulation items-center gap-3 rounded-2xl border-4 border-slate-200 bg-white px-4 py-3 text-left active:scale-[0.98] sm:gap-4 sm:px-5"
+                  className="flex min-h-[96px] min-w-0 touch-manipulation items-center gap-3 rounded-2xl border border-slate-300 bg-white px-4 py-3 text-left active:scale-[0.98] sm:gap-4 sm:px-5"
                 >
                   <StorageIcon type={label.storageType} className="h-8 w-8 shrink-0" />
                   <span className="min-w-0 flex-1">
                     <span className="block font-mono text-2xl font-extrabold">{label.shortCode}</span>
-                    <span className="block break-words text-base font-semibold text-slate-500 sm:text-lg">
+                    <span className="block break-words text-base font-semibold text-slate-600 sm:text-lg">
                       Lote {label.lot} · {STORAGE_LABEL[label.storageType]}
                       {label.parent ? ` · filha de ${label.parent.shortCode}` : ''}
                     </span>
@@ -304,14 +304,14 @@ export function TotemSplitPage() {
     <div className="mx-auto flex min-h-full w-full max-w-5xl flex-col gap-3 p-3 sm:gap-5 sm:p-5">
       {header}
 
-      <div className="rounded-2xl border-2 border-slate-200 bg-white px-4 py-3">
-        <div className="text-sm font-bold uppercase tracking-wider text-slate-400">Etiqueta de origem</div>
+      <div className="rounded-2xl border border-slate-200 bg-white px-4 py-3">
+        <div className="text-sm font-bold uppercase tracking-wider text-slate-600">Etiqueta de origem</div>
         <div className="break-words text-xl font-extrabold sm:text-2xl">
           <span className="font-mono">{parent.shortCode}</span> · Lote {parent.lot} · descarte {formatBR(parent.discardAt)}
         </div>
       </div>
 
-      <div className="flex items-center justify-between gap-3 rounded-2xl border-2 border-slate-200 bg-white px-4 py-2 sm:px-5 sm:py-3">
+      <div className="flex items-center justify-between gap-3 rounded-2xl border border-slate-200 bg-white px-4 py-2 sm:px-5 sm:py-3">
         <span className="text-lg font-bold leading-tight text-slate-600 sm:text-xl">Quantas etiquetas novas?</span>
         <div className="flex shrink-0 items-center gap-2 sm:gap-3">
           <button
@@ -338,8 +338,8 @@ export function TotemSplitPage() {
               key={type} type="button" aria-pressed={selected}
               onClick={() => { setStorage(type); setSubmitError(''); }}
               className={cn(
-                'relative flex min-h-[84px] min-w-0 touch-manipulation items-center gap-3 rounded-2xl border-4 px-3 py-2 text-left active:scale-[0.98] sm:min-h-[96px] sm:px-5',
-                selected ? 'border-brand-500 bg-orange-50/50' : 'border-slate-200 bg-white',
+                'relative flex min-h-[84px] min-w-0 touch-manipulation items-center gap-3 rounded-2xl border px-3 py-2 text-left active:scale-[0.98] sm:min-h-[96px] sm:px-5',
+                selected ? 'border-brand-500 bg-brand-50' : 'border-slate-300 bg-white',
               )}
             >
               <StorageIcon type={type} className="h-8 w-8 shrink-0 sm:h-10 sm:w-10" />
@@ -355,13 +355,13 @@ export function TotemSplitPage() {
       </div>
 
       {/* Data calculada pelo servidor, nunca maior que a da origem. */}
-      <div className="rounded-3xl border-2 border-slate-200 bg-white p-4 sm:p-5" aria-live="polite">
-        <div className="text-sm font-bold uppercase tracking-wider text-slate-400">Descartar as filhas em</div>
-        {preview.status === 'loading' && <div className="mt-1 flex items-center gap-3 text-xl font-semibold text-slate-400"><Spinner size="sm" /> Calculando…</div>}
+      <div className="rounded-3xl border border-slate-200 bg-white p-4 sm:p-5" aria-live="polite">
+        <div className="text-sm font-bold uppercase tracking-wider text-slate-600">Descartar as filhas em</div>
+        {preview.status === 'loading' && <div className="mt-1 flex items-center gap-3 text-xl font-semibold text-slate-600"><Spinner size="sm" /> Calculando…</div>}
         {preview.status === 'error' && (
           preview.code === RULE_REQUIRED_CODE
             ? (
-              <div role="alert" className="mt-2 flex items-start gap-3 rounded-2xl border-4 border-rose-400 bg-rose-50 p-4 text-xl font-extrabold leading-snug text-rose-800 sm:text-2xl">
+              <div role="alert" className="mt-2 flex items-start gap-3 rounded-2xl border border-rose-300 bg-rose-50 p-4 text-xl font-extrabold leading-snug text-rose-800 sm:text-2xl">
                 <AlertTriangle className="mt-1 h-8 w-8 shrink-0" aria-hidden="true" />
                 <span className="min-w-0 break-words">{preview.message}</span>
               </div>
@@ -371,7 +371,7 @@ export function TotemSplitPage() {
         {preview.status === 'ok' && (
           <>
             <div className="text-4xl font-extrabold leading-none text-charcoal-800 sm:text-5xl">{formatBR(preview.data.discardAt)}</div>
-            <div className="mt-2 text-lg font-semibold capitalize text-slate-500">{discardText.split(',')[0]} · {preview.data.rule.shelfLifeDays} dias</div>
+            <div className="mt-2 text-lg font-semibold capitalize text-slate-600">{discardText.split(',')[0]} · {preview.data.rule.shelfLifeDays} dias</div>
           </>
         )}
       </div>
@@ -394,21 +394,21 @@ export function TotemSplitPage() {
       <button
         type="button" role="switch" aria-checked={closeParent} onClick={() => setCloseParent((value) => !value)}
         className={cn(
-          'flex min-h-[72px] touch-manipulation items-center gap-3 rounded-2xl border-2 px-4 py-2 text-left active:scale-[0.99] sm:px-5',
-          closeParent ? 'border-brand-500 bg-orange-50/50' : 'border-slate-200 bg-white',
+          'flex min-h-[72px] touch-manipulation items-center gap-3 rounded-2xl border px-4 py-2 text-left active:scale-[0.99] sm:px-5',
+          closeParent ? 'border-brand-500 bg-brand-50' : 'border-slate-300 bg-white',
         )}
       >
-        <span className={cn('flex h-9 w-9 shrink-0 items-center justify-center rounded-xl border-2', closeParent ? 'border-brand-500 bg-brand-500 text-white' : 'border-slate-300 bg-white')}>
+        <span className={cn('flex h-9 w-9 shrink-0 items-center justify-center rounded-xl border', closeParent ? 'border-brand-500 bg-brand-500 text-white' : 'border-slate-400 bg-white')}>
           {closeParent && <Check className="h-6 w-6" />}
         </span>
         <span className="min-w-0">
           <span className="block text-xl font-extrabold sm:text-2xl">A embalagem original acabou</span>
-          <span className="block text-base font-semibold text-slate-500">Encerra {parent.shortCode} como Usado</span>
+          <span className="block text-base font-semibold text-slate-600">Encerra {parent.shortCode} como Usado</span>
         </span>
       </button>
 
       {submitError && (
-        <div role="alert" className="flex items-start gap-3 rounded-2xl border-2 border-rose-300 bg-rose-50 p-3 text-base font-bold text-rose-800 sm:p-4 sm:text-lg">
+        <div role="alert" className="flex items-start gap-3 rounded-2xl border border-rose-200 bg-rose-50 p-3 text-base font-bold text-rose-800 sm:p-4 sm:text-lg">
           <AlertTriangle className="mt-0.5 h-6 w-6 shrink-0" />
           <span className="min-w-0 break-words">{submitError}</span>
         </div>
@@ -469,7 +469,7 @@ export function TotemSplitPage() {
 
 function Warn({ children }: { children: React.ReactNode }) {
   return (
-    <div className="flex items-start gap-3 rounded-2xl border-2 border-amber-300 bg-amber-50 p-3 text-base font-semibold text-amber-900 sm:p-4 sm:text-lg">
+    <div className="flex items-start gap-3 rounded-2xl border border-slate-200 bg-white p-3 text-base font-semibold text-slate-800 sm:p-4 sm:text-lg">
       <AlertTriangle className="mt-0.5 h-6 w-6 shrink-0 text-amber-600" />
       <span className="min-w-0">{children}</span>
     </div>

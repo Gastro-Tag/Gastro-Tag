@@ -100,7 +100,7 @@ export function AppLayout({ children }: { children: ReactNode }) {
               <span>Gastro</span>
               <span className="text-brand-500">Tag</span>
             </div>
-            <div className="text-[11px] font-medium text-slate-400 -mt-0.5 truncate">
+            <div className="text-[11px] font-medium text-slate-600 -mt-0.5 truncate">
               Gestão de Alimentos
             </div>
           </div>
@@ -115,7 +115,7 @@ export function AppLayout({ children }: { children: ReactNode }) {
 
         {/* Navigation */}
         <div className="flex-1 px-3.5 py-6 space-y-1.5 overflow-y-auto">
-          <div className="px-3 pb-2 text-[10px] font-extrabold uppercase tracking-widest text-slate-400">
+          <div className="px-3 pb-2 text-[10px] font-extrabold uppercase tracking-widest text-slate-600">
             Navegação Principal
           </div>
           {navItems.filter((item) => !item.adminOnly || user?.role === 'ADMIN').map(({ to, label, icon: Icon }) => (
@@ -157,7 +157,7 @@ export function AppLayout({ children }: { children: ReactNode }) {
               <div className="text-xs font-bold text-charcoal-800 truncate">
                 {chefName}
               </div>
-              <div className="text-[10px] font-semibold text-slate-400 uppercase tracking-wide">
+              <div className="text-[10px] font-semibold text-slate-600 uppercase tracking-wide">
                 {user?.role === 'ADMIN' ? 'Administrador' : 'Operador'}
               </div>
             </div>
@@ -216,7 +216,7 @@ export function AppLayout({ children }: { children: ReactNode }) {
             <h1 className="text-lg font-bold text-charcoal-800 tracking-tight leading-none truncate">
               {pageInfo.title}
             </h1>
-            <p className="text-xs text-slate-400 mt-1 capitalize font-medium">
+            <p className="text-xs text-slate-600 mt-1 capitalize font-medium">
               {todayFormatted} • {pageInfo.subtitle}
             </p>
           </div>
@@ -224,7 +224,7 @@ export function AppLayout({ children }: { children: ReactNode }) {
           {/* Right Header items (Search / Quick Profile) */}
           <div className="flex items-center gap-3 ml-auto">
             <div className="hidden md:flex items-center gap-2 px-3.5 py-1.5 rounded-full bg-slate-100 text-slate-600 text-xs font-medium">
-              <span className="w-2 h-2 rounded-full bg-emerald-500 animate-pulse" />
+              <span className="w-2 h-2 rounded-full bg-emerald-500" />
               <span>Cozinha Ativa</span>
             </div>
 
@@ -236,7 +236,7 @@ export function AppLayout({ children }: { children: ReactNode }) {
                 <div className="text-xs font-bold text-charcoal-800 leading-tight">
                   {user?.name || 'Usuário'}
                 </div>
-                <div className="text-[10px] text-slate-400 font-medium">
+                <div className="text-[10px] text-slate-600 font-medium">
                   {user?.email || 'cozinha@gastrotag.com'}
                 </div>
               </div>

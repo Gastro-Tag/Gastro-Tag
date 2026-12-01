@@ -284,9 +284,9 @@ export function TotemLabelPage() {
         <h1 className="text-2xl font-extrabold sm:text-4xl">
           {printed ? 'Etiqueta enviada para impressão' : 'Etiqueta salva, mas a impressão falhou'}
         </h1>
-        <div className="w-full max-w-xl rounded-3xl border-2 border-slate-200 bg-white p-4 text-left shadow-card sm:p-6">
+        <div className="w-full max-w-xl rounded-3xl border border-slate-200 bg-white p-4 text-left shadow-card sm:p-6">
           <div className="break-words text-xl font-extrabold sm:text-2xl">{label.productName ?? product.name}</div>
-          <div className="mt-1 break-words text-base font-medium text-slate-500 sm:text-lg">
+          <div className="mt-1 break-words text-base font-medium text-slate-600 sm:text-lg">
             {STORAGE_LABEL[label.storageType]} · Lote {label.lot} · Cód. {label.shortCode}
           </div>
           <div className="mt-3 rounded-2xl bg-brand-600 px-4 py-3 text-white sm:mt-4 sm:px-5 sm:py-4">
@@ -310,7 +310,7 @@ export function TotemLabelPage() {
             Concluir
           </button>
         </div>
-        {printed && <p className="text-base font-medium text-slate-400">Voltando ao início em {Math.max(seconds, 0)}s</p>}
+        {printed && <p className="text-base font-medium text-slate-600">Voltando ao início em {Math.max(seconds, 0)}s</p>}
       </Centered>
     );
   }
@@ -325,7 +325,7 @@ export function TotemLabelPage() {
       <div className="flex items-start gap-3 sm:gap-4">
         <button
           type="button" aria-label="Voltar" onClick={() => navigate('/totem')}
-          className="flex h-14 w-14 shrink-0 touch-manipulation items-center justify-center rounded-2xl border-2 border-slate-200 bg-white active:scale-95 sm:h-20 sm:w-20"
+          className="flex h-14 w-14 shrink-0 touch-manipulation items-center justify-center rounded-2xl border border-slate-400 bg-white active:scale-95 sm:h-20 sm:w-20"
         >
           <ArrowLeft className="h-7 w-7 sm:h-9 sm:w-9" />
         </button>
@@ -338,7 +338,7 @@ export function TotemLabelPage() {
         <button
           type="button" aria-label="Dividir uma etiqueta"
           onClick={() => navigate(`/totem/etiqueta/${product.id}/dividir`)}
-          className="flex h-14 shrink-0 touch-manipulation items-center justify-center gap-2 rounded-2xl border-2 border-slate-200 bg-white px-3 text-base font-bold text-slate-700 active:scale-95 sm:h-20 sm:px-5 sm:text-xl"
+          className="flex h-14 shrink-0 touch-manipulation items-center justify-center gap-2 rounded-2xl border border-slate-400 bg-white px-3 text-base font-bold text-slate-700 active:scale-95 sm:h-20 sm:px-5 sm:text-xl"
         >
           <Scissors className="h-6 w-6 sm:h-8 sm:w-8" />
           <span className="hidden sm:inline">Dividir uma etiqueta</span>
@@ -347,7 +347,7 @@ export function TotemLabelPage() {
       </div>
 
       {expiredLots.length > 0 && (
-        <div role="alert" className="flex items-start gap-3 rounded-2xl border-2 border-rose-300 bg-rose-50 p-3 text-base font-bold text-rose-800 sm:p-4 sm:text-lg">
+        <div role="alert" className="flex items-start gap-3 rounded-2xl border border-rose-200 bg-rose-50 p-3 text-base font-bold text-rose-800 sm:p-4 sm:text-lg">
           <AlertTriangle className="mt-0.5 h-6 w-6 shrink-0" />
           <span className="min-w-0 break-words">
             {expiredLots.map((item) => `Lote ${item.code} venceu em ${formatBR(item.expiryDate)}`).join('; ')}. Não use: descarte.
@@ -356,7 +356,7 @@ export function TotemLabelPage() {
       )}
 
       {/* A validade é a da embalagem em mãos: com vários lotes, nada vem marcado. */}
-      <section className="rounded-3xl border-2 border-slate-200 bg-white p-3 sm:p-4">
+      <section className="rounded-3xl border border-slate-200 bg-white p-3 sm:p-4">
         <h2 className="mb-2 text-lg font-extrabold text-slate-600 sm:mb-3 sm:text-xl">Qual embalagem está em mãos?</h2>
         <div className="grid grid-cols-1 gap-2 sm:grid-cols-2 sm:gap-3">
           {lots.map((item) => (
@@ -395,14 +395,14 @@ export function TotemLabelPage() {
       </div>
 
       {selectedPreview?.status === 'error' && selectedPreview.code === RULE_REQUIRED_CODE && (
-        <div role="alert" className="flex items-start gap-3 rounded-2xl border-4 border-rose-400 bg-rose-50 p-4 text-xl font-extrabold leading-snug text-rose-800 sm:p-5 sm:text-2xl">
+        <div role="alert" className="flex items-start gap-3 rounded-2xl border border-rose-300 bg-rose-50 p-4 text-xl font-extrabold leading-snug text-rose-800 sm:p-5 sm:text-2xl">
           <AlertTriangle className="mt-1 h-8 w-8 shrink-0" aria-hidden="true" />
           <span className="min-w-0 break-words">{selectedPreview.message}</span>
         </div>
       )}
 
       {selectedPreview?.status === 'ok' && selectedPreview.data.cappedByOriginalExpiry && (
-        <div className="flex items-start gap-3 rounded-2xl border-2 border-amber-300 bg-amber-50 p-3 text-base font-semibold text-amber-900 sm:p-4 sm:text-lg">
+        <div className="flex items-start gap-3 rounded-2xl border border-slate-200 bg-white p-3 text-base font-semibold text-slate-800 sm:p-4 sm:text-lg">
           <AlertTriangle className="mt-0.5 h-6 w-6 shrink-0 text-amber-600" />
           <span className="min-w-0">
             Data limitada pela validade original do fabricante ({formatBR(selectedPreview.data.originalExpiryDate)}).
@@ -411,8 +411,8 @@ export function TotemLabelPage() {
       )}
 
       {expiryWarning && (
-        <div role="alert" className="rounded-2xl border-4 border-amber-400 bg-amber-50 p-4 sm:p-5">
-          <div className="flex items-start gap-3 text-xl font-extrabold leading-snug text-amber-900 sm:text-2xl">
+        <div role="alert" className="rounded-2xl border border-slate-200 bg-white p-4 sm:p-5">
+          <div className="flex items-start gap-3 text-xl font-extrabold leading-snug text-slate-800 sm:text-2xl">
             <AlertTriangle className="mt-1 h-8 w-8 shrink-0 text-amber-600" aria-hidden="true" />
             <span className="min-w-0 break-words">{expiryWarningText(expiryWarning, typedExpiry)}</span>
           </div>
@@ -431,7 +431,7 @@ export function TotemLabelPage() {
       )}
 
       {selectedPreview?.status === 'ok' && !selectedPreview.data.rule.validated && (
-        <div role="alert" className="flex items-start gap-3 rounded-2xl border-2 border-amber-300 bg-amber-50 p-3 text-base font-semibold text-amber-900 sm:p-4 sm:text-lg">
+        <div role="alert" className="flex items-start gap-3 rounded-2xl border border-slate-200 bg-white p-3 text-base font-semibold text-slate-800 sm:p-4 sm:text-lg">
           <AlertTriangle className="mt-0.5 h-6 w-6 shrink-0 text-amber-600" />
           <span className="min-w-0">Prazo do cadastro do produto, sem regra validada.</span>
         </div>
@@ -451,7 +451,7 @@ export function TotemLabelPage() {
         <FieldButton icon={<User className="h-6 w-6" />} label="Responsável" value={operator || 'Informar'} onClick={openOperatorSheet} warn={!operator} />
       </div>
 
-      <div className="flex items-center justify-between gap-3 rounded-2xl border-2 border-slate-200 bg-white px-4 py-2 sm:px-5 sm:py-3">
+      <div className="flex items-center justify-between gap-3 rounded-2xl border border-slate-200 bg-white px-4 py-2 sm:px-5 sm:py-3">
         <span className="text-lg font-bold leading-tight text-slate-600 sm:text-xl">Quantidade de etiquetas</span>
         <div className="flex shrink-0 items-center gap-2 sm:gap-3">
           <button
@@ -471,7 +471,7 @@ export function TotemLabelPage() {
       </div>
 
       {submitError && (
-        <div role="alert" className="flex items-start gap-3 rounded-2xl border-2 border-rose-300 bg-rose-50 p-3 text-base font-bold text-rose-800 sm:p-4 sm:text-lg">
+        <div role="alert" className="flex items-start gap-3 rounded-2xl border border-rose-200 bg-rose-50 p-3 text-base font-bold text-rose-800 sm:p-4 sm:text-lg">
           <AlertTriangle className="mt-0.5 h-6 w-6 shrink-0" />
           <span className="min-w-0 break-words">{submitError}</span>
         </div>
@@ -601,20 +601,22 @@ function SourceButton({ selected, title, subtitle, badge, onClick }: {
       onClick={onClick}
       aria-pressed={selected}
       className={cn(
-        'flex min-h-[72px] min-w-0 touch-manipulation items-center gap-3 rounded-2xl border-4 px-3 py-2 text-left active:scale-[0.98] sm:min-h-[88px] sm:gap-4 sm:px-5 sm:py-3',
-        selected ? 'border-brand-500 bg-orange-50/50' : 'border-slate-200 bg-white',
+        'flex min-h-[72px] min-w-0 touch-manipulation items-center gap-3 rounded-2xl border px-3 py-2 text-left active:scale-[0.98] sm:min-h-[88px] sm:gap-4 sm:px-5 sm:py-3',
+        selected ? 'border-brand-500 bg-brand-50' : 'border-slate-300 bg-white',
       )}
     >
-      <CalendarDays className={cn('h-7 w-7 shrink-0 sm:h-8 sm:w-8', selected ? 'text-brand-600' : 'text-slate-400')} />
-      <span className="min-w-0">
+      <CalendarDays className={cn('h-7 w-7 shrink-0 sm:h-8 sm:w-8', selected ? 'text-brand-600' : 'text-slate-500')} />
+      <span className="min-w-0 flex-1">
         {badge && (
-          <span className="mb-1 inline-block rounded-lg bg-amber-100 px-2 py-0.5 text-sm font-extrabold uppercase tracking-wide text-amber-800 sm:text-base">
+          <span className="mb-1 flex items-center gap-1.5 text-sm font-bold uppercase tracking-wide text-amber-700 sm:text-base">
+            <span aria-hidden="true" className="h-2.5 w-2.5 shrink-0 rounded-full bg-amber-500" />
             {badge}
           </span>
         )}
         <span className="block break-words text-xl font-extrabold leading-tight sm:text-2xl">{title}</span>
-        <span className="block break-words text-base font-semibold leading-tight text-slate-500 sm:text-lg">{subtitle}</span>
+        <span className="block break-words text-base font-semibold leading-tight text-slate-600 sm:text-lg">{subtitle}</span>
       </span>
+      {selected && <Check className="h-7 w-7 shrink-0 text-brand-600" aria-hidden="true" />}
     </button>
   );
 }
@@ -630,8 +632,8 @@ function StorageCard({ type, temp, suggested, selected, state, waiting, onSelect
       onClick={onSelect}
       aria-pressed={selected}
       className={cn(
-        'relative flex min-h-[150px] min-w-0 touch-manipulation flex-col justify-between rounded-3xl border-4 bg-white p-4 text-left shadow-card transition-transform active:scale-[0.98] sm:min-h-[210px] sm:p-6',
-        selected ? 'border-brand-500 bg-orange-50/50' : 'border-slate-200',
+        'relative flex min-h-[150px] min-w-0 touch-manipulation flex-col justify-between rounded-3xl border p-4 text-left shadow-card transition-transform active:scale-[0.98] sm:min-h-[210px] sm:p-6',
+        selected ? 'border-brand-500 bg-brand-50' : 'border-slate-300 bg-white',
       )}
     >
       {selected && (
@@ -644,9 +646,9 @@ function StorageCard({ type, temp, suggested, selected, state, waiting, onSelect
         <div>
           <div className="text-2xl font-extrabold sm:text-3xl">{STORAGE_LABEL[type]}</div>
           {suggested === null ? (
-            <div className="text-lg font-semibold text-slate-500">Sem temperatura</div>
+            <div className="text-lg font-semibold text-slate-600">Sem temperatura</div>
           ) : temp !== undefined ? (
-            <div className="text-lg font-semibold text-slate-500">{formatTemperature(temp)}</div>
+            <div className="text-lg font-semibold text-slate-600">{formatTemperature(temp)}</div>
           ) : (
             <div className="text-lg font-bold text-amber-700">{formatTemperatureShort(suggested)} sugerida</div>
           )}
@@ -655,21 +657,21 @@ function StorageCard({ type, temp, suggested, selected, state, waiting, onSelect
 
       <div className="mt-3 sm:mt-4">
         {waiting ? (
-          <p className="text-lg font-bold leading-snug text-slate-400">Escolha a embalagem para calcular o descarte.</p>
+          <p className="text-lg font-bold leading-snug text-slate-600">Escolha a embalagem para calcular o descarte.</p>
         ) : state?.status === 'error' ? (
           <p className="text-lg font-bold leading-snug text-rose-700">{state.code === RULE_REQUIRED_CODE ? 'Sem prazo validado. Chame o gerente.' : previewCardText(state)}</p>
         ) : ok ? (
           <>
-            <div className="text-sm font-bold uppercase tracking-wider text-slate-400">Descartar em</div>
+            <div className="text-sm font-bold uppercase tracking-wider text-slate-600">Descartar em</div>
             <div className="text-4xl font-extrabold leading-none text-charcoal-800 sm:text-5xl">{formatBR(ok.discardAt)}</div>
-            <div className="mt-2 text-lg font-semibold capitalize text-slate-500">
+            <div className="mt-2 text-lg font-semibold capitalize text-slate-600">
               {weekdayShort(ok.discardAt)} · {ok.rule.shelfLifeDays} dias
               {ok.cappedByOriginalExpiry ? ' · limitado pelo fabricante' : ''}
               {!ok.rule.validated ? ' · sem regra validada' : ''}
             </div>
           </>
         ) : (
-          <div className="flex items-center gap-3 text-xl font-semibold text-slate-400">
+          <div className="flex items-center gap-3 text-xl font-semibold text-slate-600">
             <Spinner size="sm" /> Calculando…
           </div>
         )}
@@ -681,7 +683,7 @@ function StorageCard({ type, temp, suggested, selected, state, waiting, onSelect
 /** Faixa vermelha logo acima do botão fixo do rodapé: o erro da prévia (ex.: temperatura fora da regra) não pode passar despercebido. */
 export function PreviewErrorBanner({ message }: { message: string }) {
   return (
-    <div role="alert" className="flex items-start gap-3 rounded-2xl border-4 border-rose-600 bg-rose-600 p-4 text-lg font-extrabold leading-snug text-white sm:p-5 sm:text-2xl">
+    <div role="alert" className="flex items-start gap-3 rounded-2xl border border-rose-600 bg-rose-600 p-4 text-lg font-extrabold leading-snug text-white sm:p-5 sm:text-2xl">
       <AlertTriangle className="mt-0.5 h-7 w-7 shrink-0 sm:h-9 sm:w-9" aria-hidden="true" />
       <span className="min-w-0 break-words">{message}</span>
     </div>
@@ -697,15 +699,15 @@ export function TempButton({ suggested, confirmed, range, onClick }: {
       type="button"
       onClick={onClick}
       className={cn(
-        'flex min-h-[72px] min-w-0 touch-manipulation items-center gap-3 rounded-2xl border-2 px-4 py-2 text-left active:scale-[0.98] sm:min-h-[84px] sm:gap-4 sm:px-5 sm:py-3',
-        isConfirmed ? 'border-slate-200 bg-white' : 'border-dashed border-amber-400 bg-amber-50',
+        'flex min-h-[72px] min-w-0 touch-manipulation items-center gap-3 rounded-2xl border bg-white px-4 py-2 text-left active:scale-[0.98] sm:min-h-[84px] sm:gap-4 sm:px-5 sm:py-3',
+        isConfirmed ? 'border-slate-300' : 'border-dashed border-amber-500',
       )}
     >
       <span className={cn('shrink-0', isConfirmed ? 'text-emerald-600' : 'text-amber-600')}>
         {isConfirmed ? <Check className="h-6 w-6" /> : <Thermometer className="h-6 w-6" />}
       </span>
       <span className="min-w-0 flex-1">
-        <span className="block text-sm font-bold uppercase tracking-wider text-slate-400">Temperatura</span>
+        <span className="block text-sm font-bold uppercase tracking-wider text-slate-600">Temperatura</span>
         {isConfirmed ? (
           <span className="block truncate text-xl font-extrabold sm:text-2xl">{formatTemperature(confirmed)}</span>
         ) : (
@@ -714,7 +716,7 @@ export function TempButton({ suggested, confirmed, range, onClick }: {
             <span className="block text-sm font-bold leading-tight text-amber-700 sm:text-base">Toque para confirmar</span>
           </>
         )}
-        {range && <span className="block text-sm font-semibold leading-tight text-slate-500">Faixa da regra: {range}</span>}
+        {range && <span className="block text-sm font-semibold leading-tight text-slate-600">Faixa da regra: {range}</span>}
       </span>
     </button>
   );
@@ -728,13 +730,13 @@ export function FieldButton({ icon, label, value, onClick, warn }: {
       type="button"
       onClick={onClick}
       className={cn(
-        'flex min-h-[72px] min-w-0 touch-manipulation items-center gap-3 rounded-2xl border-2 bg-white px-4 py-2 text-left active:scale-[0.98] sm:min-h-[84px] sm:gap-4 sm:px-5 sm:py-3',
-        warn ? 'border-brand-500 bg-brand-50' : 'border-slate-200',
+        'flex min-h-[72px] min-w-0 touch-manipulation items-center gap-3 rounded-2xl border bg-white px-4 py-2 text-left active:scale-[0.98] sm:min-h-[84px] sm:gap-4 sm:px-5 sm:py-3',
+        warn ? 'border-dashed border-brand-500' : 'border-slate-300',
       )}
     >
-      <span className="shrink-0 text-slate-400">{icon}</span>
+      <span className={cn('shrink-0', warn ? 'text-brand-600' : 'text-slate-500')}>{icon}</span>
       <span className="min-w-0 flex-1">
-        <span className="block text-sm font-bold uppercase tracking-wider text-slate-400">{label}</span>
+        <span className="block text-sm font-bold uppercase tracking-wider text-slate-600">{label}</span>
         <span className="block truncate text-xl font-extrabold sm:text-2xl">{value}</span>
       </span>
     </button>

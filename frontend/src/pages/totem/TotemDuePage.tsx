@@ -119,7 +119,7 @@ export function TotemDuePage() {
     <div className="flex items-start gap-3 sm:gap-4">
       <button
         type="button" aria-label="Voltar" onClick={() => navigate('/totem')}
-        className="flex h-14 w-14 shrink-0 touch-manipulation items-center justify-center rounded-2xl border-2 border-slate-200 bg-white active:scale-95 sm:h-20 sm:w-20"
+        className="flex h-14 w-14 shrink-0 touch-manipulation items-center justify-center rounded-2xl border border-slate-400 bg-white active:scale-95 sm:h-20 sm:w-20"
       >
         <ArrowLeft className="h-7 w-7 sm:h-9 sm:w-9" />
       </button>
@@ -131,7 +131,7 @@ export function TotemDuePage() {
       </div>
       <button
         type="button" aria-label="Atualizar lista" onClick={() => void reload()}
-        className="flex h-14 w-14 shrink-0 touch-manipulation items-center justify-center rounded-2xl border-2 border-slate-200 bg-white active:scale-95 sm:h-20 sm:w-20"
+        className="flex h-14 w-14 shrink-0 touch-manipulation items-center justify-center rounded-2xl border border-slate-400 bg-white active:scale-95 sm:h-20 sm:w-20"
       >
         <RefreshCw className={cn('h-6 w-6 sm:h-8 sm:w-8', loading && 'animate-spin')} />
       </button>
@@ -166,20 +166,18 @@ export function TotemDuePage() {
         <div
           role="status"
           className={cn(
-            'flex items-start gap-3 rounded-2xl border-2 p-3 text-base font-bold sm:p-4 sm:text-lg',
-            notice.tone === 'ok' && 'border-emerald-300 bg-emerald-50 text-emerald-800',
-            notice.tone === 'warn' && 'border-amber-300 bg-amber-50 text-amber-900',
-            notice.tone === 'error' && 'border-rose-300 bg-rose-50 text-rose-800',
+            'flex items-start gap-3 rounded-2xl border p-3 text-base font-bold sm:p-4 sm:text-lg',
+            notice.tone === 'error' ? 'border-rose-200 bg-rose-50 text-rose-800' : 'border-slate-200 bg-white text-slate-800',
           )}
         >
-          {notice.tone === 'ok' ? <CheckCircle2 className="mt-0.5 h-6 w-6 shrink-0" /> : <AlertTriangle className="mt-0.5 h-6 w-6 shrink-0" />}
+          {notice.tone === 'ok' ? <CheckCircle2 className="mt-0.5 h-6 w-6 shrink-0 text-emerald-600" /> : <AlertTriangle className={cn('mt-0.5 h-6 w-6 shrink-0', notice.tone === 'warn' ? 'text-amber-600' : 'text-rose-600')} />}
           <span className="min-w-0 flex-1 break-words">{notice.text}</span>
           <button type="button" aria-label="Fechar aviso" onClick={() => setNotice(null)} className="p-1"><X className="h-6 w-6" /></button>
         </div>
       )}
 
       {error && (
-        <div role="alert" className="flex items-start gap-3 rounded-2xl border-2 border-rose-300 bg-rose-50 p-3 text-base font-bold text-rose-800 sm:p-4">
+        <div role="alert" className="flex items-start gap-3 rounded-2xl border border-rose-200 bg-rose-50 p-3 text-base font-bold text-rose-800 sm:p-4">
           <AlertTriangle className="mt-0.5 h-6 w-6 shrink-0" />
           <span className="min-w-0 flex-1 break-words">Não foi possível atualizar a lista: {error}</span>
         </div>
@@ -203,25 +201,25 @@ export function TotemDuePage() {
       )}
 
       {hiddenCount > 0 && (
-        <p role="alert" className="rounded-2xl border-2 border-amber-300 bg-amber-50 p-3 text-base font-semibold text-amber-900">
+        <p role="alert" className="rounded-2xl border border-slate-200 bg-white p-3 text-base font-semibold text-slate-800">
           Há mais {hiddenCount} etiquetas além das mostradas. Resolva estas e atualize a lista.
         </p>
       )}
 
       {data.tomorrow.length > 0 && (
-        <section aria-label="Vencem amanhã" className="rounded-3xl border-2 border-slate-200 bg-white p-4 sm:p-5">
+        <section aria-label="Vencem amanhã" className="rounded-3xl border border-slate-200 bg-white p-4 sm:p-5">
           <h2 className="text-lg font-extrabold text-slate-600 sm:text-xl">Vencem amanhã ({meta.counts.tomorrow})</h2>
-          <p className="mb-2 text-base font-medium text-slate-400">Só para conferência: ainda não precisam ser descartadas.</p>
+          <p className="mb-2 text-base font-medium text-slate-600">Só para conferência: ainda não precisam ser descartadas.</p>
           <ul className="grid grid-cols-1 gap-x-6 gap-y-1 sm:grid-cols-2">
             {data.tomorrow.map((label) => (
               <li key={label.id} className="flex min-w-0 items-baseline gap-2 text-base font-semibold sm:text-lg">
                 <span className="truncate">{label.productName ?? label.product?.name ?? '—'}</span>
-                <span className="shrink-0 font-mono text-sm font-bold text-slate-400">{label.shortCode}</span>
+                <span className="shrink-0 font-mono text-sm font-bold text-slate-600">{label.shortCode}</span>
               </li>
             ))}
           </ul>
           {meta.counts.tomorrow > data.tomorrow.length && (
-            <p className="mt-2 text-base font-semibold text-slate-400">Mostrando {data.tomorrow.length} de {meta.counts.tomorrow}.</p>
+            <p className="mt-2 text-base font-semibold text-slate-600">Mostrando {data.tomorrow.length} de {meta.counts.tomorrow}.</p>
           )}
         </section>
       )}
@@ -234,7 +232,7 @@ export function TotemDuePage() {
             <h2 className="text-2xl font-extrabold text-charcoal-800 sm:text-3xl">
               {pending.outcome === 'DESCARTADO' ? 'Confirmar descarte?' : 'Marcar como usada?'}
             </h2>
-            <div className="mt-3 rounded-2xl border-2 border-slate-200 bg-white p-4">
+            <div className="mt-3 rounded-2xl border border-slate-200 bg-white p-4">
               <div className="break-words text-xl font-extrabold sm:text-2xl">{pending.label.productName ?? pending.label.product?.name ?? '—'}</div>
               <div className="mt-1 break-words text-base font-medium text-slate-500 sm:text-lg">
                 <span className="font-mono font-bold text-charcoal-800">{pending.label.shortCode}</span> · Lote {pending.label.lot} · Descarte previsto {formatBR(pending.label.discardAt)}
@@ -243,14 +241,14 @@ export function TotemDuePage() {
                 <div className="mt-2 text-base font-bold text-slate-600 sm:text-lg">Motivo: {REASON_LABEL[REASON]}</div>
               )}
               <div className="mt-2 flex items-center gap-2 text-base font-bold text-slate-600 sm:text-lg">
-                {handlerToken ? <ShieldCheck className="h-5 w-5 text-emerald-600" /> : <User className="h-5 w-5 text-slate-400" />}
+                {handlerToken ? <ShieldCheck className="h-5 w-5 text-emerald-600" /> : <User className="h-5 w-5 text-slate-500" />}
                 Responsável: {operator}
               </div>
             </div>
-            <p className="mt-2 text-base font-semibold text-slate-500">Não dá para desfazer depois.</p>
+            <p className="mt-2 text-base font-semibold text-slate-600">Não dá para desfazer depois.</p>
 
             {confirmError && (
-              <div role="alert" className="mt-3 flex items-start gap-3 rounded-2xl border-2 border-rose-300 bg-rose-50 p-3 text-base font-bold text-rose-800 sm:p-4">
+              <div role="alert" className="mt-3 flex items-start gap-3 rounded-2xl border border-rose-200 bg-rose-50 p-3 text-base font-bold text-rose-800 sm:p-4">
                 <AlertTriangle className="mt-0.5 h-6 w-6 shrink-0" />
                 <span className="min-w-0 break-words">{confirmError}</span>
               </div>
@@ -284,15 +282,15 @@ function DueCard({ label, expired, kitchenToday, onDiscard, onUsed }: {
   const days = daysBetween(label.discardAt, kitchenToday);
   return (
     <div className={cn(
-      'flex min-w-0 flex-col gap-3 rounded-3xl border-4 bg-white p-4 shadow-card sm:p-5',
-      expired ? 'border-rose-300 bg-rose-50/60' : 'border-amber-300',
+      'flex min-w-0 flex-col gap-3 rounded-3xl border border-slate-300 bg-white p-4 shadow-card sm:p-5',
     )}>
       <div className="min-w-0">
         <div className="line-clamp-3 break-words text-xl font-extrabold leading-tight sm:text-2xl">{label.productName ?? label.product?.name ?? '—'}</div>
         <div className="mt-1 break-words text-base font-medium text-slate-500 sm:text-lg">
           <span className="font-mono font-bold text-charcoal-800">{label.shortCode}</span> · Lote {label.lot} · {STORAGE_LABEL[label.storageType]}
         </div>
-        <div className={cn('mt-2 inline-block rounded-full px-3 py-1 text-base font-extrabold', expired ? 'bg-rose-600 text-white' : 'bg-amber-100 text-amber-900')}>
+        <div className={cn('mt-2 flex items-center gap-2 text-base font-bold', expired ? 'text-rose-700' : 'text-amber-700')}>
+          <span aria-hidden="true" className={cn('h-2.5 w-2.5 shrink-0 rounded-full', expired ? 'bg-rose-500' : 'bg-amber-500')} />
           {expired
             ? `Venceu em ${formatBR(label.discardAt)}${days > 0 ? ` · há ${days} ${days === 1 ? 'dia' : 'dias'}` : ''}`
             : 'Vence hoje'}

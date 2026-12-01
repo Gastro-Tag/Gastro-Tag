@@ -102,7 +102,7 @@ export function SplitLabelDialog({ parent, onClose, onDone }: Props) {
 
         <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
           <div>
-            <label htmlFor="split-count" className="mb-1.5 block text-xs font-bold uppercase tracking-wider text-slate-400">
+            <label htmlFor="split-count" className="mb-1.5 block text-xs font-bold uppercase tracking-wider text-slate-600">
               Quantidade de etiquetas (1 a 20)
             </label>
             <input
@@ -118,7 +118,7 @@ export function SplitLabelDialog({ parent, onClose, onDone }: Props) {
             )}
           </div>
           <div>
-            <label htmlFor="split-responsible" className="mb-1.5 block text-xs font-bold uppercase tracking-wider text-slate-400">
+            <label htmlFor="split-responsible" className="mb-1.5 block text-xs font-bold uppercase tracking-wider text-slate-600">
               Responsável
             </label>
             <input
@@ -129,14 +129,14 @@ export function SplitLabelDialog({ parent, onClose, onDone }: Props) {
         </div>
 
         <fieldset>
-          <legend className="mb-1.5 text-xs font-bold uppercase tracking-wider text-slate-400">Armazenamento das filhas</legend>
+          <legend className="mb-1.5 text-xs font-bold uppercase tracking-wider text-slate-600">Armazenamento das filhas</legend>
           <div className="grid grid-cols-1 gap-2 sm:grid-cols-3">
             {STORAGES.map(({ type, name, Icon, color }) => (
               <label
                 key={type}
                 className={cn(
-                  'flex min-h-[48px] cursor-pointer items-center gap-2 rounded-xl border-2 px-3 py-2 text-sm font-bold',
-                  storage === type ? 'border-brand-500 bg-orange-50/50' : 'border-slate-200 bg-white',
+                  'flex min-h-[48px] cursor-pointer items-center gap-2 rounded-xl border px-3 py-2 text-sm font-bold',
+                  storage === type ? 'border-brand-500 bg-brand-50' : 'border-slate-300 bg-white',
                 )}
               >
                 <input type="radio" name="split-storage" className="h-4 w-4 accent-brand-600" checked={storage === type} onChange={() => { setStorage(type); setError(''); }} />
@@ -149,7 +149,7 @@ export function SplitLabelDialog({ parent, onClose, onDone }: Props) {
 
         {needsTemp ? (
         <div>
-          <label htmlFor="split-temperature" className="mb-1.5 block text-xs font-bold uppercase tracking-wider text-slate-400">
+          <label htmlFor="split-temperature" className="mb-1.5 block text-xs font-bold uppercase tracking-wider text-slate-600">
             Temperatura medida no ponto (°C)
           </label>
           <div className="relative max-w-xs">
@@ -176,17 +176,17 @@ export function SplitLabelDialog({ parent, onClose, onDone }: Props) {
               </p>
             )}
             {range && <p className="font-semibold text-slate-600">Faixa da regra: {range}</p>}
-            {temperature === null && !tempInvalid && <p className="text-slate-400">Informe a temperatura conferida agora.</p>}
+            {temperature === null && !tempInvalid && <p className="text-slate-600">Informe a temperatura conferida agora.</p>}
           </div>
         </div>
         ) : (
-          <p className="rounded-xl border border-amber-200 bg-amber-50 px-3 py-2 text-sm font-semibold text-amber-900">
+          <p className="notice notice-dot px-3 py-2 text-sm font-semibold text-slate-800">
             Temperatura ambiente: as etiquetas saem sem temperatura.
           </p>
         )}
 
         <div className="rounded-xl border border-slate-200 bg-slate-50 p-3" aria-live="polite">
-          <p className="text-xs font-bold uppercase tracking-wider text-slate-400">Descarte previsto das filhas</p>
+          <p className="text-xs font-bold uppercase tracking-wider text-slate-600">Descarte previsto das filhas</p>
           {preview.status === 'loading' && <p className="mt-1 flex items-center gap-2 text-sm text-slate-500"><Spinner size="sm" /> Calculando…</p>}
           {preview.status === 'error' && (
             <p

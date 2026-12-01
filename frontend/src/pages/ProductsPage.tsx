@@ -120,7 +120,7 @@ export function ProductsPage() {
     <div className="space-y-6">
 
       {showLabelHint && !loading && products.length > 0 && (
-        <p role="status" className="rounded-2xl border border-brand-200 bg-orange-50 px-4 py-3 text-sm font-bold text-charcoal-800">
+        <p role="status" className="notice rounded-2xl border-brand-300 bg-brand-50 px-4 py-3 text-sm font-bold text-charcoal-800">
           Escolha o produto e toque em Etiquetar.
         </p>
       )}
@@ -309,10 +309,10 @@ function ProductCard({ product: p, onLabel, onEdit, onLots, onDelete }: {
 
   // Badge squircle icon styling based on status
   const iconStyle =
-    p.computedStatus === 'expired'  ? 'bg-rose-50 text-rose-600 border border-rose-100' :
-    p.computedStatus === 'expiring' ? 'bg-amber-50 text-amber-600 border border-amber-100' :
-    p.computedStatus === 'no_lot'   ? 'bg-slate-100 text-slate-500 border border-slate-200' :
-    'bg-emerald-50 text-emerald-600 border border-emerald-100';
+    p.computedStatus === 'expired'  ? 'bg-rose-50 text-rose-600' :
+    p.computedStatus === 'expiring' ? 'bg-amber-50 text-amber-600' :
+    p.computedStatus === 'no_lot'   ? 'bg-slate-100 text-slate-600' :
+    'bg-emerald-50 text-emerald-600';
 
   return (
     <div className="card p-4 sm:p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4 transition-all hover:border-slate-300/80 hover:shadow-card-hover group">
@@ -342,40 +342,40 @@ function ProductCard({ product: p, onLabel, onEdit, onLots, onDelete }: {
 
           <div className="mt-2.5 flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-slate-500">
             <span className="inline-flex items-center gap-1.5">
-              <Calendar className="w-3.5 h-3.5 text-slate-400" />
+              <Calendar className="w-3.5 h-3.5 text-slate-500" />
               {p.nextExpiryDate
                 ? <span>Próximo lote vence: <strong className="text-charcoal-800">{formatBR(p.nextExpiryDate)}</strong></span>
                 : <span>{p.computedStatus === 'no_lot' ? 'Nenhum lote em uso' : 'Todos os lotes vencidos'}</span>}
             </span>
 
             {p.daysValidRefrigerated > 0 && (
-              <span className="inline-flex items-center gap-1 text-sky-700 bg-sky-50 px-2 py-0.5 rounded-md text-[11px] font-semibold border border-sky-100">
+              <span className="tag">
                 <Refrigerator className="w-3 h-3" />
                 <span>Refr.: {p.daysValidRefrigerated}d</span>
               </span>
             )}
 
             {p.daysValidFrozen > 0 && (
-              <span className="inline-flex items-center gap-1 text-indigo-700 bg-indigo-50 px-2 py-0.5 rounded-md text-[11px] font-semibold border border-indigo-100">
+              <span className="tag">
                 <Snowflake className="w-3 h-3" />
                 <span>Cong.: {p.daysValidFrozen}d</span>
               </span>
             )}
 
             {(p.daysValidAmbient ?? 0) > 0 && (
-              <span className="inline-flex items-center gap-1 text-amber-800 bg-amber-50 px-2 py-0.5 rounded-md text-[11px] font-semibold border border-amber-200">
+              <span className="tag">
                 <Package className="w-3 h-3" />
                 <span>Amb.: {p.daysValidAmbient}d</span>
               </span>
             )}
 
             {p.pendingLotCount > 0 && (
-              <span className="text-amber-800 bg-amber-50 px-2 py-0.5 rounded-md text-[11px] font-semibold border border-amber-200">
+              <span className="badge badge-expiring">
                 Lote a revisar
               </span>
             )}
 
-            <span className="text-[11px] text-slate-400 font-medium">
+            <span className="text-[11px] text-slate-600 font-medium">
               {p.labelCount} {p.labelCount === 1 ? 'etiqueta gerada' : 'etiquetas geradas'}
             </span>
           </div>
