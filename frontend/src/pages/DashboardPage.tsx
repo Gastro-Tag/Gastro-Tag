@@ -75,7 +75,7 @@ export function DashboardPage() {
       <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
         <div>
           <h1 className="text-2xl sm:text-3xl font-extrabold text-charcoal-800 tracking-tight">
-            Controle de Alimentos
+            Controle de Produtos
           </h1>
           <p className="text-xs sm:text-sm text-slate-500 mt-1 font-medium">
             Monitoramento de validades e etiquetas
@@ -94,11 +94,11 @@ export function DashboardPage() {
             </button>
           )}
           <button
-            onClick={() => navigate('/labels/new')}
+            onClick={() => navigate('/products', { state: { etiquetar: true } })}
             className="btn btn-accent py-2.5 px-4 text-xs sm:text-sm shadow-sm"
           >
             <Tag className="w-4 h-4" />
-            <span>Gerar Etiqueta</span>
+            <span>Etiquetar um produto</span>
           </button>
         </div>
       </div>
@@ -117,6 +117,15 @@ export function DashboardPage() {
         </div>
       )}
 
+      {/* ── Descarte do dia ───────────────────────────────── */}
+      <DueTodayPanel />
+
+      {/* ── Estoque (lotes fechados) ─────────────────────── */}
+      <section aria-labelledby="estoque-titulo" className="space-y-4">
+        <div>
+          <h3 id="estoque-titulo" className="text-base font-bold text-charcoal-800">Estoque (lotes fechados)</h3>
+          <p className="text-xs text-slate-500 font-medium">A validade do alimento já aberto está na etiqueta (menu Etiquetas). O que vence hoje e amanhã aparece em Descarte do dia.</p>
+        </div>
       {/* ── Critical Alert Banner (if any expiring) ────────── */}
       {products.expiring > 0 && (
         <div className="flex items-center justify-between gap-3 p-4 bg-amber-50/80 border border-amber-200/80 rounded-2xl shadow-xs">
@@ -126,10 +135,10 @@ export function DashboardPage() {
             </div>
             <div>
               <p className="text-sm font-bold text-amber-950">
-                Atenção de Validade: {products.expiring} {products.expiring === 1 ? 'produto próximo' : 'produtos próximos'} do vencimento
+                {products.expiring} {products.expiring === 1 ? 'produto com lote fechado vencendo' : 'produtos com lote fechado vencendo'} em 7 dias
               </p>
               <p className="text-xs text-amber-800 mt-0.5">
-                Itens com data limite nos próximos 7 dias necessitam de rotação prioritária.
+                Use primeiro esses lotes (rotação prioritária). Não é a validade do alimento aberto.
               </p>
             </div>
           </div>
@@ -143,44 +152,42 @@ export function DashboardPage() {
         </div>
       )}
 
-      {/* ── KPI Stat Cards (Matching Gestão de Estoque) ───── */}
+      {/* ── KPI de estoque (lotes fechados) ───── */}
       <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-4">
         <StatCard
-          label="Total de Produtos"
-          description="Itens ativos cadastrados"
+          label="Produtos cadastrados"
+          description="Itens ativos no catálogo"
           value={products.total}
           icon={Package}
           variant="brand"
           onClick={() => navigate('/products')}
         />
         <StatCard
-          label="Validades Regulares"
-          description="Dentro da validade"
+          label="Produtos com lote em dia"
+          description="Lote fechado dentro da validade"
           value={products.valid}
           icon={CheckCircle2}
           variant="emerald"
           onClick={() => navigate('/products?status=valid')}
         />
         <StatCard
-          label="Próx. do Vencimento"
-          description="Atenção nos próx. 7 dias"
+          label="Produtos com lote vencendo (7 dias)"
+          description="Lote fechado, use primeiro"
           value={products.expiring}
           icon={Clock}
           variant="amber"
           onClick={() => navigate('/products?status=expiring')}
         />
         <StatCard
-          label="Produtos Vencidos"
-          description="Descarte obrigatório"
+          label="Produtos com lote vencido"
+          description="Validade do fabricante vencida"
           value={products.expired}
           icon={AlertTriangle}
           variant="rose"
           onClick={() => navigate('/products?status=expired')}
         />
       </div>
-
-      {/* ── Descarte do dia ───────────────────────────────── */}
-      <DueTodayPanel />
+      </section>
 
       {isAdmin && <KitchenNumbersCard />}
 
@@ -255,10 +262,10 @@ export function DashboardPage() {
           </div>
 
           <button
-            onClick={() => navigate('/labels/new')}
+            onClick={() => navigate('/products', { state: { etiquetar: true } })}
             className="btn btn-outline w-full mt-6 text-xs font-bold"
           >
-            Imprimir nova etiqueta
+            Etiquetar um produto
           </button>
         </div>
 
@@ -270,7 +277,7 @@ export function DashboardPage() {
                 <TrendingUp className="w-4 h-4" />
               </div>
               <div>
-                <h3 className="font-bold text-charcoal-800 text-base">Alimentos Mais Etiquetados</h3>
+                <h3 className="font-bold text-charcoal-800 text-base">Produtos Mais Etiquetados</h3>
                 <p className="text-xs text-slate-400">Itens com maior rotatividade e manipulação na cozinha</p>
               </div>
             </div>
