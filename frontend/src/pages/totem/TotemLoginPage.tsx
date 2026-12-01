@@ -38,7 +38,7 @@ export function TotemLoginPage() {
 
         <form onSubmit={handleSubmit} className="space-y-4 rounded-3xl border border-slate-200 bg-white p-5 sm:space-y-5 sm:p-8 shadow-card-lg">
           {error && (
-            <div className="rounded-xl border border-rose-200 bg-rose-50 px-4 py-3 text-base font-semibold text-rose-700">
+            <div className="rounded-xl bg-rose-50 px-4 py-3 text-base font-semibold text-rose-700">
               {error}
             </div>
           )}

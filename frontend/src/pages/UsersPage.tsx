@@ -143,11 +143,11 @@ export function UsersPage() {
                   <div className="min-w-0">
                     <div className="flex flex-wrap items-center gap-2">
                       <h3 className="truncate text-base font-bold text-charcoal-800">{user.name}{isSelf && ' (você)'}</h3>
-                      <span className="badge badge-neutral">{ROLE_LABEL[user.role]}</span>
+                      <span className="tag">{ROLE_LABEL[user.role]}</span>
                       {user.pseudonymized
-                        ? <span className="badge badge-neutral">Dados removidos</span>
+                        ? <span className="tag">Dados removidos</span>
                         : !user.active && <span className="badge badge-expired">Desativado</span>}
-                      {user.hasPin && <span className="badge badge-valid gap-1" title="Pode confirmar a identidade no totem com PIN"><Hash className="h-3 w-3" />PIN</span>}
+                      {user.hasPin && <span className="tag" title="Pode confirmar a identidade no totem com PIN"><Hash className="h-3 w-3" />PIN</span>}
                     </div>
                     <p className="truncate text-xs text-slate-500">{user.email}</p>
                   </div>
@@ -297,7 +297,7 @@ function PseudonymizeDialog({ user, onClose, onDone }: {
         </div>
 
         {error && (
-          <p role="alert" className="rounded-xl border border-rose-200 bg-rose-50 px-3 py-2 text-sm font-semibold text-rose-700">{error}</p>
+          <p role="alert" className="rounded-xl bg-rose-50 px-3 py-2 text-sm font-semibold text-rose-700">{error}</p>
         )}
 
         <div>
@@ -372,7 +372,7 @@ function UserDialog({ dialog, isSelf, onClose, onSaved }: {
         <h2 className="text-base font-bold text-charcoal-800">{title}</h2>
 
         {error && (
-          <p role="alert" className="rounded-xl border border-rose-200 bg-rose-50 px-3 py-2 text-sm font-semibold text-rose-700">{error}</p>
+          <p role="alert" className="rounded-xl bg-rose-50 px-3 py-2 text-sm font-semibold text-rose-700">{error}</p>
         )}
 
         {showProfile && (
@@ -411,7 +411,7 @@ function UserDialog({ dialog, isSelf, onClose, onSaved }: {
               onChange={(e) => setPin(e.target.value.replace(/\D/g, ''))}
               className="input mt-1.5 tracking-[0.3em]"
             />
-            <p className="mt-1.5 text-xs font-medium text-slate-400">
+            <p className="mt-1.5 text-xs font-medium text-slate-600">
               Usado pelo operador no totem para confirmar quem está manipulando. Só números; evite datas e sequências óbvias.
             </p>
           </div>

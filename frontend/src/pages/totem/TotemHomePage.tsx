@@ -110,7 +110,7 @@ export function TotemHomePage() {
     <div className="flex min-h-full flex-col">
       {/* Abas */}
       {/* Fixo no topo só quando a tela tem altura de sobra; em telas baixas rola junto com a lista. */}
-      <div className="sticky top-0 z-10 border-b border-slate-200 bg-[#F3F4F6]/95 px-3 pb-3 pt-3 backdrop-blur sm:px-5 sm:pt-4 [@media(max-height:700px)]:static">
+      <div className="sticky top-0 z-10 border-b border-slate-200 bg-white/95 px-3 pb-3 pt-3 backdrop-blur sm:px-5 sm:pt-4 [@media(max-height:700px)]:static">
         <div className="mx-auto w-full max-w-[1600px]">
         <div className={cn('grid grid-cols-2 gap-2 sm:gap-3', equipment.enabled ? 'sm:grid-cols-4' : 'sm:grid-cols-3')}>
           <TabButton active={tab === 'nova'} icon={<Tag className="h-5 w-5 shrink-0 sm:h-6 sm:w-6" />} onClick={() => setTab('nova')}>
@@ -123,9 +123,9 @@ export function TotemHomePage() {
             type="button"
             onClick={() => navigate('/totem/descartar')}
             className={cn(
-              'flex h-14 min-w-0 touch-manipulation items-center justify-center gap-2 rounded-2xl border-2 px-2 text-base font-extrabold leading-tight transition-colors active:scale-[0.99] sm:col-span-1 sm:h-16 sm:gap-3 sm:text-xl',
+              'flex h-14 min-w-0 touch-manipulation items-center justify-center gap-2 rounded-2xl px-2 text-base font-extrabold leading-tight text-slate-800 transition-colors active:scale-[0.99] sm:col-span-1 sm:h-16 sm:gap-3 sm:text-xl',
               !equipment.enabled && 'col-span-2',
-              dueCount ? (dueExpired ? 'border-rose-400 bg-rose-50 text-rose-700' : 'border-amber-400 bg-amber-50 text-amber-800') : 'border-slate-200 bg-white text-slate-600',
+              dueCount ? (dueExpired ? 'bg-rose-50 active:bg-rose-100' : 'bg-amber-50 active:bg-amber-100') : 'bg-slate-100 active:bg-slate-200',
             )}
           >
             <AlarmClock className="h-5 w-5 shrink-0 sm:h-6 sm:w-6" />
@@ -133,7 +133,7 @@ export function TotemHomePage() {
             {dueCount !== null && (
               <span
                 aria-label={`${dueCount} ${dueCount === 1 ? 'etiqueta' : 'etiquetas'}`}
-                className={cn('min-w-[2rem] rounded-full px-2.5 py-0.5 text-base font-extrabold sm:text-lg', dueCount > 0 ? (dueExpired ? 'bg-rose-600 text-white' : 'bg-amber-500 text-white') : 'bg-slate-200 text-slate-600')}
+                className={cn('min-w-[2rem] rounded-md px-2 py-0.5 text-base font-extrabold sm:text-lg', dueCount > 0 ? (dueExpired ? 'bg-rose-100 text-rose-700' : 'bg-amber-100 text-amber-800') : 'bg-slate-200 text-slate-600')}
               >
                 {dueCount}
               </span>
@@ -144,8 +144,8 @@ export function TotemHomePage() {
               type="button"
               onClick={() => navigate('/totem/temperaturas')}
               className={cn(
-                'flex h-14 min-w-0 touch-manipulation items-center justify-center gap-2 rounded-2xl border-2 px-2 text-base font-extrabold leading-tight transition-colors active:scale-[0.99] sm:col-span-1 sm:h-16 sm:gap-3 sm:text-xl',
-                equipment.missing ? 'border-amber-400 bg-amber-50 text-amber-800' : 'border-slate-200 bg-white text-slate-600',
+                'flex h-14 min-w-0 touch-manipulation items-center justify-center gap-2 rounded-2xl px-2 text-base font-extrabold leading-tight text-slate-800 transition-colors active:scale-[0.99] sm:col-span-1 sm:h-16 sm:gap-3 sm:text-xl',
+                equipment.missing ? 'bg-amber-50 active:bg-amber-100' : 'bg-slate-100 active:bg-slate-200',
               )}
             >
               <Thermometer className="h-5 w-5 shrink-0 sm:h-6 sm:w-6" />
@@ -153,7 +153,7 @@ export function TotemHomePage() {
               {equipment.missing !== null && (
                 <span
                   aria-label={`${equipment.missing} ${equipment.missing === 1 ? 'equipamento sem leitura hoje' : 'equipamentos sem leitura hoje'}`}
-                  className={cn('min-w-[2rem] rounded-full px-2.5 py-0.5 text-base font-extrabold sm:text-lg', equipment.missing > 0 ? 'bg-amber-500 text-white' : 'bg-slate-200 text-slate-600')}
+                  className={cn('min-w-[2rem] rounded-md px-2 py-0.5 text-base font-extrabold sm:text-lg', equipment.missing > 0 ? 'bg-amber-100 text-amber-800' : 'bg-slate-200 text-slate-600')}
                 >
                   {equipment.missing}
                 </span>
@@ -168,24 +168,24 @@ export function TotemHomePage() {
               <button
                 type="button"
                 onClick={() => setSearchOpen(true)}
-                className="flex h-14 min-w-0 flex-1 touch-manipulation items-center gap-3 rounded-2xl border-2 border-slate-200 bg-white px-4 text-left text-lg font-semibold active:scale-[0.99] sm:h-16 sm:px-5 sm:text-xl"
+                className="flex h-14 min-w-0 flex-1 touch-manipulation items-center gap-3 rounded-2xl bg-slate-100 active:bg-slate-200 px-4 text-left text-lg font-semibold active:scale-[0.99] sm:h-16 sm:px-5 sm:text-xl"
               >
                 <Search className="h-6 w-6 shrink-0 text-slate-400" />
-                <span className={cn('truncate', search ? 'text-charcoal-800' : 'text-slate-400')}>
+                <span className={cn('truncate', search ? 'text-charcoal-800' : 'text-slate-600')}>
                   {search || 'Buscar produto ou marca'}
                 </span>
               </button>
               {search && (
                 <button
                   type="button" aria-label="Limpar busca" onClick={() => setSearch('')}
-                  className="flex h-14 w-14 shrink-0 touch-manipulation items-center justify-center rounded-2xl border-2 border-slate-200 bg-white active:scale-95 sm:h-16 sm:w-16"
+                  className="flex h-14 w-14 shrink-0 touch-manipulation items-center justify-center rounded-2xl bg-slate-100 active:bg-slate-200 active:scale-95 sm:h-16 sm:w-16"
                 >
                   <X className="h-7 w-7" />
                 </button>
               )}
               <button
                 type="button" aria-label="Atualizar lista" onClick={() => void load()}
-                className="flex h-14 w-14 shrink-0 touch-manipulation items-center justify-center rounded-2xl border-2 border-slate-200 bg-white active:scale-95 sm:h-16 sm:w-16"
+                className="flex h-14 w-14 shrink-0 touch-manipulation items-center justify-center rounded-2xl bg-slate-100 active:bg-slate-200 active:scale-95 sm:h-16 sm:w-16"
               >
                 <RefreshCw className={cn('h-6 w-6', loading && 'animate-spin')} />
               </button>
@@ -208,13 +208,13 @@ export function TotemHomePage() {
         <div
           role="status"
           className={cn(
-            'mx-3 mt-3 flex items-start gap-3 rounded-2xl border-2 p-3 text-base font-bold sm:mx-5 sm:mt-4 sm:p-4 sm:text-lg',
+            'mx-3 mt-3 flex items-start gap-3 rounded-2xl p-3 text-base font-bold sm:mx-5 sm:mt-4 sm:p-4 sm:text-lg',
             notice.tone === 'ok'
-              ? 'border-emerald-300 bg-emerald-50 text-emerald-800'
-              : 'border-rose-300 bg-rose-50 text-rose-800',
+              ? 'bg-emerald-50 text-emerald-900'
+              : 'bg-rose-50 text-rose-800',
           )}
         >
-          {notice.tone === 'ok' ? <CheckCircle2 className="mt-0.5 h-6 w-6 shrink-0" /> : <AlertTriangle className="mt-0.5 h-6 w-6 shrink-0" />}
+          {notice.tone === 'ok' ? <CheckCircle2 className="h-9 w-9 shrink-0 rounded-md bg-emerald-600 p-2 text-white" /> : <AlertTriangle className="h-9 w-9 shrink-0 rounded-md bg-rose-600 p-2 text-white" />}
           <span className="min-w-0 flex-1">{notice.text}</span>
           <button type="button" aria-label="Fechar aviso" onClick={() => setNotice(null)} className="p-1">
             <X className="h-6 w-6" />
@@ -285,7 +285,7 @@ function TabButton({ active, icon, onClick, children }: {
       aria-pressed={active}
       className={cn(
         'flex h-14 min-w-0 touch-manipulation items-center justify-center gap-2 rounded-2xl px-2 text-base font-extrabold leading-tight transition-colors active:scale-[0.99] sm:h-16 sm:gap-3 sm:text-xl',
-        active ? 'bg-charcoal-800 text-white shadow' : 'border-2 border-slate-200 bg-white text-slate-600',
+        active ? 'bg-charcoal-800 text-white shadow' : 'bg-slate-100 text-slate-700',
       )}
     >
       {icon}{children}
@@ -301,7 +301,7 @@ function Chip({ active, onClick, children }: { active: boolean; onClick: () => v
       aria-pressed={active}
       className={cn(
         'h-12 shrink-0 touch-manipulation whitespace-nowrap rounded-full px-5 text-base font-bold active:scale-95 sm:h-14 sm:px-6 sm:text-lg',
-        active ? 'bg-brand-600 text-white shadow' : 'border-2 border-slate-200 bg-white text-slate-600',
+        active ? 'bg-brand-600 text-white shadow' : 'bg-slate-100 text-slate-700',
       )}
     >
       {children}
@@ -321,15 +321,14 @@ function ProductTile({ product, onPress }: { product: Product; onPress: () => vo
       type="button"
       onClick={onPress}
       className={cn(
-        'flex min-h-[120px] min-w-0 touch-manipulation flex-col justify-between rounded-3xl border-2 bg-white p-4 text-left shadow-card transition-transform active:scale-[0.97] sm:min-h-[148px] sm:p-5',
-        expired ? 'border-rose-300 bg-rose-50/60' : expiring ? 'border-amber-300' : 'border-slate-200',
+        'flex min-h-[120px] min-w-0 touch-manipulation flex-col justify-between rounded-3xl border border-slate-200 bg-white p-4 text-left shadow-card transition-transform active:scale-[0.97] sm:min-h-[148px] sm:p-5',
       )}
     >
       <div>
         <div className={cn('line-clamp-3 break-words text-xl font-extrabold leading-tight sm:text-2xl', expired && 'text-rose-700')}>
           {product.name}
         </div>
-        <div className="mt-1 line-clamp-2 break-words text-base font-medium text-slate-500">
+        <div className="mt-1 line-clamp-2 break-words text-base font-medium text-slate-600">
           {product.brand}{product.category ? ` · ${product.category}` : ''}
         </div>
       </div>
@@ -339,9 +338,13 @@ function ProductTile({ product, onPress }: { product: Product; onPress: () => vo
           {product.daysValidFrozen > 0 && <Snowflake className="h-6 w-6 text-indigo-600" aria-label="Congelado" />}
           {(product.daysValidAmbient ?? 0) > 0 && <StorageIcon type="AMBIENTE" className="h-6 w-6" label="Ambiente" />}
         </div>
-        {expired && <span className="rounded-full bg-rose-600 px-3 py-1 text-sm font-extrabold text-white">Lote vencido</span>}
+        {expired && (
+          <span className="rounded-md bg-rose-50 px-2.5 py-1 text-sm font-bold text-rose-700">
+            Lote vencido
+          </span>
+        )}
         {expiring && (
-          <span className="rounded-full bg-amber-100 px-3 py-1 text-sm font-extrabold text-amber-800">
+          <span className="rounded-md bg-amber-50 px-2.5 py-1 text-sm font-bold text-amber-800">
             {product.daysUntilExpiry === 0 ? 'Lote vence hoje' : `Lote vence em ${product.daysUntilExpiry}d`}
           </span>
         )}
@@ -424,10 +427,10 @@ function RecentLabels({ onNotice }: { onNotice: (notice: Notice) => void }) {
   return (
     <div className="mx-auto max-w-4xl space-y-3">
       {labels.map((label) => (
-        <div key={label.id} className="flex flex-col gap-3 rounded-3xl border-2 border-slate-200 bg-white p-4 shadow-card sm:flex-row sm:items-center sm:gap-4">
+        <div key={label.id} className="flex flex-col gap-3 rounded-3xl border border-slate-200 bg-white p-4 shadow-card sm:flex-row sm:items-center sm:gap-4">
           <div className="min-w-0 flex-1">
             <div className="line-clamp-2 break-words text-xl font-extrabold sm:text-2xl">{label.productName ?? label.product?.name ?? '—'}</div>
-            <div className="mt-1 flex flex-wrap gap-x-5 gap-y-1 text-base font-medium text-slate-500">
+            <div className="mt-1 flex flex-wrap gap-x-5 gap-y-1 text-base font-medium text-slate-600">
               <span>Lote <strong className="text-charcoal-800">{label.lot}</strong></span>
               <span>{STORAGE_LABEL[label.storageType]}</span>
               <span>Descarte <strong className="text-brand-700">{formatBR(label.discardAt)}</strong></span>

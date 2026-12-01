@@ -269,8 +269,8 @@ export function ProductFormPage() {
             </h2>
           </div>
 
-          <div className="bg-amber-50/80 border border-amber-200/80 rounded-xl p-3.5 text-xs text-amber-900 flex items-start gap-2.5">
-            <AlertCircle className="w-4 h-4 text-amber-600 shrink-0 mt-0.5" />
+          <div className="notice p-3.5 text-xs flex items-start gap-2.5">
+            <AlertCircle className="notice-ico" />
             <span>
               Preencha ao menos uma condição (Refrigerado, Congelado ou Ambiente). Esses prazos alimentam o cálculo automático da data de descarte no momento da rotulagem.
             </span>
@@ -290,7 +290,7 @@ export function ProductFormPage() {
                   placeholder="Ex: 3"
                 />
               </div>
-              <p className="text-xs text-slate-400 mt-1 font-medium">
+              <p className="text-xs text-slate-600 mt-1 font-medium">
                 Prazo máximo sob refrigeração (4 °C).
               </p>
             </Field>
@@ -308,7 +308,7 @@ export function ProductFormPage() {
                   placeholder="Ex: 30"
                 />
               </div>
-              <p className="text-xs text-slate-400 mt-1 font-medium">
+              <p className="text-xs text-slate-600 mt-1 font-medium">
                 Prazo máximo em freezer (-18 °C).
               </p>
             </Field>
@@ -325,7 +325,7 @@ export function ProductFormPage() {
                   className="input pl-10"
                 />
               </div>
-              <p className="text-xs text-slate-400 mt-1 font-medium">
+              <p className="text-xs text-slate-600 mt-1 font-medium">
                 Para produto guardado fora de refrigeração depois de aberto (secos, óleos). Deixe vazio se não se aplica.
               </p>
             </Field>

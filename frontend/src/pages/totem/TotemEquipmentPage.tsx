@@ -145,7 +145,7 @@ export function TotemEquipmentPage() {
     <div className="flex items-start gap-3 sm:gap-4">
       <button
         type="button" aria-label="Voltar" onClick={() => navigate('/totem')}
-        className="flex h-14 w-14 shrink-0 touch-manipulation items-center justify-center rounded-2xl border-2 border-slate-200 bg-white active:scale-95 sm:h-20 sm:w-20"
+        className="flex h-14 w-14 shrink-0 touch-manipulation items-center justify-center rounded-2xl bg-slate-100 active:bg-slate-200 active:scale-95 sm:h-20 sm:w-20"
       >
         <ArrowLeft className="h-7 w-7 sm:h-9 sm:w-9" />
       </button>
@@ -157,7 +157,7 @@ export function TotemEquipmentPage() {
       </div>
       <button
         type="button" aria-label="Atualizar lista" onClick={() => void load()}
-        className="flex h-14 w-14 shrink-0 touch-manipulation items-center justify-center rounded-2xl border-2 border-slate-200 bg-white active:scale-95 sm:h-20 sm:w-20"
+        className="flex h-14 w-14 shrink-0 touch-manipulation items-center justify-center rounded-2xl bg-slate-100 active:bg-slate-200 active:scale-95 sm:h-20 sm:w-20"
       >
         <RefreshCw className={cn('h-6 w-6 sm:h-8 sm:w-8', loading && 'animate-spin')} />
       </button>
@@ -189,23 +189,23 @@ export function TotemEquipmentPage() {
         <div
           role={notice.tone === 'ok' ? 'status' : 'alert'}
           className={cn(
-            'flex items-start gap-3 rounded-2xl border-4 p-4 font-extrabold',
-            notice.tone === 'ok' && 'border-emerald-300 bg-emerald-50 text-base text-emerald-800 sm:text-lg',
-            notice.tone === 'error' && 'border-rose-300 bg-rose-50 text-base text-rose-800 sm:text-lg',
-            notice.tone === 'alert' && 'border-rose-600 bg-rose-600 text-xl text-white sm:p-6 sm:text-3xl',
+            'flex items-start gap-3 rounded-2xl p-4 font-extrabold',
+            notice.tone === 'ok' && 'bg-emerald-50 text-base text-emerald-900 sm:text-lg',
+            notice.tone === 'error' && 'bg-rose-50 text-base text-rose-800 sm:text-lg',
+            notice.tone === 'alert' && 'bg-rose-600 text-xl text-white sm:p-6 sm:text-3xl',
           )}
         >
           {notice.tone === 'ok'
-            ? <CheckCircle2 className="mt-0.5 h-6 w-6 shrink-0" />
-            : <AlertTriangle className={cn('mt-0.5 shrink-0', notice.tone === 'alert' ? 'h-8 w-8 sm:h-10 sm:w-10' : 'h-6 w-6')} />}
+            ? <CheckCircle2 className="h-9 w-9 shrink-0 rounded-md bg-emerald-600 p-2 text-white" />
+            : <AlertTriangle className={cn('shrink-0', notice.tone === 'alert' ? 'mt-0.5 h-8 w-8 sm:h-10 sm:w-10' : 'h-9 w-9 rounded-lg bg-rose-600 p-2 text-white')} />}
           <span className="min-w-0 flex-1 break-words">{notice.text}</span>
           <button type="button" aria-label="Fechar aviso" onClick={() => setNotice(null)} className="p-1"><X className="h-6 w-6" /></button>
         </div>
       )}
 
       {error && (
-        <div role="alert" className="flex items-start gap-3 rounded-2xl border-2 border-rose-300 bg-rose-50 p-3 text-base font-bold text-rose-800 sm:p-4">
-          <AlertTriangle className="mt-0.5 h-6 w-6 shrink-0" />
+        <div role="alert" className="flex items-start gap-3 rounded-2xl bg-rose-50 p-3 text-base font-bold text-rose-800 sm:p-4">
+          <AlertTriangle className="h-9 w-9 shrink-0 rounded-md bg-rose-600 p-2 text-white" />
           <span className="min-w-0 flex-1 break-words">Não foi possível atualizar a lista: {error}</span>
         </div>
       )}
@@ -241,7 +241,7 @@ export function TotemEquipmentPage() {
 
       {selected && confirmOut && (
         <div className="fixed inset-0 z-[60] flex items-center justify-center bg-black/60 p-3 sm:p-6" role="alertdialog" aria-modal="true" aria-label="Leitura fora da faixa">
-          <div className="max-h-full w-full max-w-xl overflow-y-auto rounded-3xl border-4 border-rose-600 bg-white p-4 shadow-2xl sm:p-6">
+          <div className="max-h-full w-full max-w-xl overflow-y-auto rounded-3xl border border-rose-300 bg-white p-4 shadow-2xl sm:p-6">
             <div className="flex items-start gap-3">
               <AlertTriangle className="mt-1 h-9 w-9 shrink-0 text-rose-600" aria-hidden="true" />
               <p className="min-w-0 flex-1 break-words text-2xl font-extrabold leading-snug text-rose-800 sm:text-3xl">
@@ -249,7 +249,7 @@ export function TotemEquipmentPage() {
               </p>
             </div>
             {confirmOut.error && (
-              <p role="alert" className="mt-3 rounded-xl border border-rose-200 bg-rose-50 px-3 py-2 text-base font-bold text-rose-700">{confirmOut.error}</p>
+              <p role="alert" className="mt-3 rounded-xl bg-rose-50 px-3 py-2 text-base font-bold text-rose-700">{confirmOut.error}</p>
             )}
             <div className="mt-5 flex gap-3">
               <button type="button" onClick={() => setConfirmOut(null)} disabled={sending} className="btn btn-outline h-16 flex-1 touch-manipulation text-lg font-extrabold sm:h-20 sm:text-xl">
@@ -275,20 +275,21 @@ function EquipmentCard({ item, onPress }: { item: EquipmentToday; onPress: () =>
       type="button"
       onClick={onPress}
       className={cn(
-        'flex min-h-[140px] min-w-0 touch-manipulation flex-col gap-2 rounded-3xl border-4 bg-white p-4 text-left shadow-card transition-transform active:scale-[0.98] sm:p-5',
-        missing ? 'border-amber-300' : item.outOfRangeToday > 0 ? 'border-rose-300' : 'border-slate-200',
+        'flex min-h-[140px] min-w-0 touch-manipulation flex-col gap-2 rounded-3xl border border-slate-200 bg-white p-4 text-left shadow-card transition-transform active:scale-[0.98] sm:p-5',
       )}
     >
       <div className="flex items-start gap-3">
         <Icon className={cn('mt-1 h-7 w-7 shrink-0', item.storageType === 'CONGELADO' ? 'text-indigo-600' : 'text-sky-600')} aria-hidden="true" />
         <div className="min-w-0 flex-1">
           <div className="break-words text-2xl font-extrabold leading-tight">{item.name}</div>
-          <div className="text-base font-medium text-slate-500">Faixa cadastrada: {equipmentRangeText(item.minTemperature, item.maxTemperature)}</div>
+          <div className="text-base font-medium text-slate-600">Faixa cadastrada: {equipmentRangeText(item.minTemperature, item.maxTemperature)}</div>
         </div>
       </div>
       <div className="mt-auto flex flex-wrap items-center gap-x-4 gap-y-2">
         {missing && (
-          <span className="rounded-full bg-amber-100 px-3 py-1 text-base font-extrabold text-amber-900">{NO_READING_TODAY}</span>
+          <span className="rounded-md bg-amber-50 px-2.5 py-1 text-base font-bold text-amber-800">
+            {NO_READING_TODAY}
+          </span>
         )}
         {last && (
           <span className={cn('text-lg font-bold', last.outOfRange ? 'text-rose-700' : 'text-slate-600')}>
@@ -298,7 +299,7 @@ function EquipmentCard({ item, onPress }: { item: EquipmentToday; onPress: () =>
           </span>
         )}
         {!missing && item.outOfRangeToday > 0 && (
-          <span className="rounded-full bg-rose-600 px-3 py-1 text-base font-extrabold text-white">
+          <span className="rounded-md bg-rose-50 px-2.5 py-1 text-base font-bold text-rose-700">
             {item.outOfRangeToday} {item.outOfRangeToday === 1 ? 'leitura fora da faixa hoje' : 'leituras fora da faixa hoje'}
           </span>
         )}

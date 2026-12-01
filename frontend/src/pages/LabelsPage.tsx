@@ -276,7 +276,7 @@ export function LabelsPage() {
       </div>
 
       {from && to && from > to && (
-        <div className="p-3 rounded-xl border border-rose-200 bg-rose-50 text-xs font-semibold text-rose-700">
+        <div className="p-3 rounded-xl bg-rose-50 text-xs font-semibold text-rose-700">
           A data inicial de abertura deve ser anterior ou igual à data final.
         </div>
       )}
@@ -395,12 +395,12 @@ function ExportDialog({ filters, shortcutActive, openedFrom, openedTo, onClose }
           O arquivo usa os filtros atuais da lista{summary ? ` (${summary})` : ' (nenhum filtro ativo)'}. O período abaixo vale para a data de criação da etiqueta.
         </p>
         {(openedFrom || openedTo) && (
-          <p role="status" className="rounded-xl border border-amber-200 bg-amber-50 p-3 text-xs font-semibold text-amber-900">
+          <p role="status" className="notice p-3 text-xs font-semibold">
             O período de abertura da lista ({openedFrom ? formatBR(openedFrom) : 'início'} a {openedTo ? formatBR(openedTo) : 'hoje'}) não entra na exportação: só vale o período de criação abaixo.
           </p>
         )}
         {shortcutActive && (
-          <p role="status" className="rounded-xl border border-amber-200 bg-amber-50 p-3 text-xs font-semibold text-amber-900">
+          <p role="status" className="notice p-3 text-xs font-semibold">
             O atalho “Para descartar hoje” não entra na exportação. Para exportar só vencidas ou de hoje, escolha Ativas e o vencimento.
           </p>
         )}
@@ -415,7 +415,7 @@ function ExportDialog({ filters, shortcutActive, openedFrom, openedTo, onClose }
           </label>
         </div>
         {invalidRange && <p role="alert" className="text-xs font-semibold text-rose-700">A data inicial deve ser anterior ou igual à final.</p>}
-        {error && <p role="alert" className="rounded-xl border border-rose-200 bg-rose-50 p-3 text-xs font-semibold text-rose-700">{error}</p>}
+        {error && <p role="alert" className="rounded-xl bg-rose-50 p-3 text-xs font-semibold text-rose-700">{error}</p>}
         <div className="flex flex-col-reverse gap-2 pt-1 sm:flex-row sm:justify-end">
           <button type="button" className="btn btn-outline" onClick={onClose} disabled={busy}>Cancelar</button>
           <button type="submit" className="btn btn-primary" disabled={busy || invalidRange}>

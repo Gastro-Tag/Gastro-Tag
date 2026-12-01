@@ -261,7 +261,7 @@ export function LabelFormPage() {
             </div>
 
             {expiredLots.length > 0 && (
-              <div className="flex items-start gap-2.5 p-3.5 rounded-xl border border-rose-200 bg-rose-50 text-xs font-medium text-rose-800">
+              <div className="flex items-start gap-2.5 p-3.5 rounded-xl bg-rose-50 text-xs font-medium text-rose-800">
                 <AlertTriangle className="h-4 w-4 shrink-0 mt-0.5" />
                 <span>
                   {expiredLots.map((lot) => `Lote ${lot.code} venceu em ${formatBR(lot.expiryDate)}`).join('; ')}. Não use: descarte.
@@ -347,7 +347,7 @@ export function LabelFormPage() {
                 />
               </div>
               {kitchen && (
-                <p className="mt-1.5 text-xs font-medium text-slate-400">
+                <p className="mt-1.5 text-xs font-medium text-slate-600">
                   {kitchen.maxBackdateDays === 0
                     ? 'Só é possível usar a data de hoje.'
                     : `Hoje ou até ${kitchen.maxBackdateDays} ${kitchen.maxBackdateDays === 1 ? 'dia' : 'dias'} para trás.`}
@@ -358,10 +358,10 @@ export function LabelFormPage() {
             <Field label="Condição de Armazenamento" required>
               <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 mt-1.5">
                 <label className={cn(
-                  'flex items-center gap-3 p-3.5 rounded-2xl border-2 cursor-pointer transition-all',
+                  'flex items-center gap-3 p-3.5 rounded-2xl border cursor-pointer transition-all',
                   form.storageType === 'REFRIGERADO'
-                    ? 'border-brand-500 bg-orange-50/40 text-charcoal-800 shadow-xs'
-                    : 'border-slate-200 hover:border-slate-300 bg-white text-slate-600'
+                    ? 'border-brand-500 bg-brand-50 text-charcoal-800'
+                    : 'border-slate-300 hover:border-slate-400 bg-white text-slate-600'
                 )}>
                   <input
                     type="radio"
@@ -374,15 +374,15 @@ export function LabelFormPage() {
                   <Refrigerator className="w-5 h-5 text-sky-600 shrink-0" />
                   <div>
                     <span className="text-xs font-bold block">Refrigerado</span>
-                    <span className="text-[11px] text-slate-400">Sugestão: 4 °C</span>
+                    <span className="text-[11px] text-slate-600">Sugestão: 4 °C</span>
                   </div>
                 </label>
 
                 <label className={cn(
-                  'flex items-center gap-3 p-3.5 rounded-2xl border-2 cursor-pointer transition-all',
+                  'flex items-center gap-3 p-3.5 rounded-2xl border cursor-pointer transition-all',
                   form.storageType === 'CONGELADO'
-                    ? 'border-brand-500 bg-orange-50/40 text-charcoal-800 shadow-xs'
-                    : 'border-slate-200 hover:border-slate-300 bg-white text-slate-600'
+                    ? 'border-brand-500 bg-brand-50 text-charcoal-800'
+                    : 'border-slate-300 hover:border-slate-400 bg-white text-slate-600'
                 )}>
                   <input
                     type="radio"
@@ -395,15 +395,15 @@ export function LabelFormPage() {
                   <Snowflake className="w-5 h-5 text-indigo-600 shrink-0" />
                   <div>
                     <span className="text-xs font-bold block">Congelado</span>
-                    <span className="text-[11px] text-slate-400">Sugestão: −18 °C</span>
+                    <span className="text-[11px] text-slate-600">Sugestão: −18 °C</span>
                   </div>
                 </label>
 
                 <label className={cn(
-                  'flex items-center gap-3 p-3.5 rounded-2xl border-2 cursor-pointer transition-all',
+                  'flex items-center gap-3 p-3.5 rounded-2xl border cursor-pointer transition-all',
                   form.storageType === 'AMBIENTE'
-                    ? 'border-brand-500 bg-orange-50/40 text-charcoal-800 shadow-xs'
-                    : 'border-slate-200 hover:border-slate-300 bg-white text-slate-600'
+                    ? 'border-brand-500 bg-brand-50 text-charcoal-800'
+                    : 'border-slate-300 hover:border-slate-400 bg-white text-slate-600'
                 )}>
                   <input
                     type="radio"
@@ -416,14 +416,14 @@ export function LabelFormPage() {
                   <Package className="w-5 h-5 text-amber-600 shrink-0" />
                   <div>
                     <span className="text-xs font-bold block">Ambiente</span>
-                    <span className="text-[11px] text-slate-400">Sem temperatura</span>
+                    <span className="text-[11px] text-slate-600">Sem temperatura</span>
                   </div>
                 </label>
               </div>
             </Field>
 
             {form.storageType === 'AMBIENTE' ? (
-              <p className="rounded-xl border border-amber-200 bg-amber-50 px-3.5 py-2.5 text-xs font-semibold text-amber-900">
+              <p className="notice px-3.5 py-2.5 text-xs font-semibold">
                 Temperatura ambiente: a etiqueta sai sem temperatura.
               </p>
             ) : (
@@ -466,7 +466,7 @@ export function LabelFormPage() {
                   <p className="font-semibold text-slate-600">Faixa da regra: {rangeText}</p>
                 )}
                 {temperature === null && !tempInvalid && (
-                  <p className="text-slate-400">Informe a temperatura conferida agora para gerar a etiqueta.</p>
+                  <p className="text-slate-600">Informe a temperatura conferida agora para gerar a etiqueta.</p>
                 )}
               </div>
             </Field>
@@ -475,7 +475,7 @@ export function LabelFormPage() {
 
           {/* Logo Customizer */}
           <div className="card p-5">
-            <p className="text-xs font-bold uppercase tracking-wider text-slate-400 pb-2 border-b border-slate-100 mb-3">
+            <p className="text-xs font-bold uppercase tracking-wider text-slate-600 pb-2 border-b border-slate-100 mb-3">
               Identificação do Estabelecimento
             </p>
             {logoUrl ? (
@@ -491,12 +491,12 @@ export function LabelFormPage() {
                 </button>
               </div>
             ) : (
-              <label className="flex cursor-pointer items-center justify-between p-3.5 rounded-xl border-2 border-dashed border-slate-200 hover:border-brand-500 hover:bg-orange-50/30 transition-all">
+              <label className="flex cursor-pointer items-center justify-between p-3.5 rounded-xl border border-dashed border-slate-200 hover:border-brand-500 hover:bg-brand-50 transition-all">
                 <div className="flex items-center gap-3">
                   <Upload className="w-5 h-5 text-slate-400" />
                   <div>
                     <span className="text-xs font-bold text-slate-700 block">Personalizar Logo da Cozinha</span>
-                    <span className="text-[11px] text-slate-400">Padrão: Logo Oficial GastroTag (PNG, JPG até 2 MB)</span>
+                    <span className="text-[11px] text-slate-600">Padrão: Logo Oficial GastroTag (PNG, JPG até 2 MB)</span>
                   </div>
                 </div>
                 <span className="btn btn-outline btn-sm">Selecionar</span>
@@ -507,7 +507,7 @@ export function LabelFormPage() {
 
           {/* Modelo de etiqueta (por aparelho) */}
           <div className="card p-5">
-            <p className="text-xs font-bold uppercase tracking-wider text-slate-400 pb-2 border-b border-slate-100 mb-3">
+            <p className="text-xs font-bold uppercase tracking-wider text-slate-600 pb-2 border-b border-slate-100 mb-3">
               Modelo da Etiqueta
             </p>
             <p role="status" className="mb-2 text-xs font-semibold text-slate-600">
@@ -521,12 +521,12 @@ export function LabelFormPage() {
                 onClick={useKitchenDefault}
                 className={cn(
                   'flex w-full min-h-[3.25rem] items-center gap-3 rounded-xl border p-3 text-left transition-all focus:outline-none focus-visible:ring-2 focus-visible:ring-brand-500',
-                  templateSource !== 'device' ? 'border-brand-500 bg-orange-50/50' : 'border-slate-200 hover:border-slate-300'
+                  templateSource !== 'device' ? 'border-brand-500 bg-brand-50' : 'border-slate-300 hover:border-slate-400'
                 )}
               >
                 <span className="min-w-0">
                   <span className="block text-xs font-bold text-slate-700">Padrão da cozinha</span>
-                  <span className="block text-[11px] text-slate-400">Usa o modelo definido em Regras de validade › Ajustes da cozinha e remove a exceção deste aparelho.</span>
+                  <span className="block text-[11px] text-slate-600">Usa o modelo definido em Regras de validade › Ajustes da cozinha e remove a exceção deste aparelho.</span>
                 </span>
               </button>
               {LABEL_TEMPLATES.map((template) => {
@@ -541,12 +541,12 @@ export function LabelFormPage() {
                     onClick={() => chooseTemplate(template.id)}
                     className={cn(
                       'flex w-full min-h-[3.25rem] items-center gap-3 rounded-xl border p-3 text-left transition-all focus:outline-none focus-visible:ring-2 focus-visible:ring-brand-500',
-                      selected ? 'border-brand-500 bg-orange-50/50' : 'border-slate-200 hover:border-slate-300'
+                      selected ? 'border-brand-500 bg-brand-50' : 'border-slate-300 hover:border-slate-400'
                     )}
                   >
                     <span className="flex h-12 w-16 shrink-0 items-center justify-center" aria-hidden="true">
                       <span
-                        className={cn('block border-2 bg-white', selected ? 'border-brand-500' : 'border-slate-300')}
+                        className={cn('block border bg-white', selected ? 'border-brand-500' : 'border-slate-400')}
                         style={ratio >= 1.2
                           ? { width: '100%', aspectRatio: String(ratio), maxHeight: '100%' }
                           : { height: '100%', aspectRatio: String(ratio) }}
@@ -554,22 +554,22 @@ export function LabelFormPage() {
                     </span>
                     <span className="min-w-0">
                       <span className="block text-xs font-bold text-slate-700">{template.name}</span>
-                      <span className="block text-[11px] text-slate-400">{template.description}</span>
+                      <span className="block text-[11px] text-slate-600">{template.description}</span>
                     </span>
                   </button>
                 );
               })}
             </div>
-            <p className="mt-3 text-[11px] text-slate-400">
+            <p className="mt-3 text-[11px] text-slate-600">
               Escolher um modelo aqui é uma exceção que vale só para este aparelho, na impressão pelo painel e pelo totem. Em etiqueta térmica, escolha o mesmo
               tamanho de papel na impressora ({getLabelTemplate(templateId).name}).
             </p>
           </div>
 
           {expiryWarning && preview && (
-            <div id="aviso-validade-digitada" role="alert" className="p-3.5 rounded-xl border-2 border-amber-300 bg-amber-50 text-xs text-amber-900">
+            <div id="aviso-validade-digitada" role="alert" className="p-3.5 notice text-xs">
               <div className="flex items-start gap-2.5">
-                <AlertTriangle className="h-4 w-4 text-amber-600 shrink-0 mt-0.5" />
+                <AlertTriangle className="notice-ico" />
                 <span><strong>Confira a validade digitada.</strong> {expiryWarningText(expiryWarning, preview.originalExpiryDate)}</span>
               </div>
               {expiryPending ? (
@@ -604,7 +604,7 @@ export function LabelFormPage() {
         {/* Right: Real-time Label Preview */}
         <div className="lg:col-span-5 space-y-4">
           <div className="flex items-center justify-between">
-            <p className="text-xs font-bold uppercase tracking-wider text-slate-400">
+            <p className="text-xs font-bold uppercase tracking-wider text-slate-600">
               Pré-Visualização em Tempo Real
             </p>
             {preview && (
@@ -617,8 +617,8 @@ export function LabelFormPage() {
 
           {previewError && (
             <div role="alert" className={previewErrorCode === RULE_REQUIRED_CODE
-              ? 'p-4 rounded-xl border-2 border-rose-300 bg-rose-50 text-rose-800 text-sm font-bold'
-              : 'p-4 rounded-xl border border-rose-200 bg-rose-50 text-rose-700 text-xs font-medium'}>
+              ? 'notice-error p-4 text-sm font-bold'
+              : 'p-4 rounded-xl bg-rose-50 text-rose-700 text-xs font-medium'}>
               <p>{previewError}</p>
               <button type="button" className="btn btn-outline btn-sm mt-3" onClick={() => setPreviewTry((n) => n + 1)}>
                 Tentar de novo
@@ -626,7 +626,7 @@ export function LabelFormPage() {
             </div>
           )}
 
-          <div className="p-6 rounded-3xl border-2 border-dashed border-slate-200 bg-slate-100/60 flex justify-center">
+          <div className="p-6 rounded-3xl border border-dashed border-slate-200 bg-slate-100/60 flex justify-center">
             <LabelPreviewCard
               product={product}
               lot={selectedLot?.code ?? form.lot}
@@ -641,8 +641,8 @@ export function LabelFormPage() {
           </div>
 
           {previewMatchesForm && preview && !preview.rule.validated && (
-            <div role="alert" className="flex items-start gap-2.5 p-3.5 rounded-xl border border-amber-300 bg-amber-50 text-xs text-amber-900">
-              <AlertTriangle className="h-4 w-4 text-amber-600 shrink-0 mt-0.5" />
+            <div role="alert" className="flex items-start gap-2.5 p-3.5 notice text-xs">
+              <AlertTriangle className="notice-ico" />
               <span>
                 <strong>Prazo do cadastro do produto, sem regra validada.</strong> A etiqueta sairá com este aviso.
                 Um administrador pode cadastrar a regra em Regras de validade.
@@ -651,8 +651,8 @@ export function LabelFormPage() {
           )}
 
           {previewMatchesForm && preview?.cappedByOriginalExpiry && (
-            <div className="flex items-start gap-2.5 p-3.5 rounded-xl border border-amber-200 bg-amber-50 text-xs text-amber-900">
-              <AlertTriangle className="h-4 w-4 text-amber-600 shrink-0 mt-0.5" />
+            <div className="flex items-start gap-2.5 p-3.5 notice text-xs">
+              <AlertTriangle className="notice-ico" />
               <span>
                 <strong>Limite pela validade original:</strong> O prazo calculado foi limitado pela data de validade original do fabricante ({formatBR(preview.originalExpiryDate)}).
               </span>
@@ -714,22 +714,22 @@ function LabelPreviewCard({
         {/* Grid info */}
         <div className="grid grid-cols-2 gap-2.5 bg-slate-50 p-2.5 rounded-xl border border-slate-100">
           <div>
-            <span className="text-[9px] font-bold uppercase text-slate-400 block">Lote</span>
+            <span className="text-[9px] font-bold uppercase text-slate-600 block">Lote</span>
             <span className="text-xs font-bold text-charcoal-800 truncate block">{lot || '—'}</span>
           </div>
           <div>
-            <span className="text-[9px] font-bold uppercase text-slate-400 block">Data Abertura</span>
+            <span className="text-[9px] font-bold uppercase text-slate-600 block">Data Abertura</span>
             <span className="text-xs font-bold text-charcoal-800 block">{formatBR(openedAt)}</span>
           </div>
           <div>
-            <span className="text-[9px] font-bold uppercase text-slate-400 block">Armazenamento</span>
+            <span className="text-[9px] font-bold uppercase text-slate-600 block">Armazenamento</span>
             <span className="text-xs font-bold text-charcoal-800 block">
               {storageType === 'REFRIGERADO' ? 'Refrigerado' : storageType === 'CONGELADO' ? 'Congelado' : storageType === 'AMBIENTE' ? 'Ambiente' : '—'}
             </span>
           </div>
           {storageType !== 'AMBIENTE' && (
             <div>
-              <span className="text-[9px] font-bold uppercase text-slate-400 block">Temperatura</span>
+              <span className="text-[9px] font-bold uppercase text-slate-600 block">Temperatura</span>
               <span className="text-xs font-bold text-charcoal-800 block">{storageTemp || '—'}</span>
             </div>
           )}
@@ -762,7 +762,7 @@ function LabelPreviewCard({
             Responsável: <strong className="text-charcoal-800">{responsibleName || '—'}</strong>
           </div>
           <div className="h-5 border-b border-slate-300" />
-          <div className="text-center text-[8px] text-slate-400 mt-0.5 uppercase tracking-wide">
+          <div className="text-center text-[8px] text-slate-600 mt-0.5 uppercase tracking-wide">
             Assinatura do Manipulador
           </div>
         </div>

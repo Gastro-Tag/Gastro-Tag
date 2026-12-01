@@ -117,8 +117,8 @@ export function ContingencyPage() {
         <p className="page-subtitle">Etiquetas de papel usadas quando a rede caiu</p>
       </div>
 
-      <div role="note" className="flex items-start gap-3 rounded-2xl border border-amber-200 bg-amber-50 p-4 text-sm text-amber-950">
-        <FileText className="mt-0.5 h-5 w-5 shrink-0 text-amber-600" aria-hidden="true" />
+      <div role="note" className="flex items-start gap-3 rounded-2xl notice p-4 text-sm">
+        <FileText className="notice-ico" aria-hidden="true" />
         <p>
           <strong>Isto não imprime etiqueta.</strong> Aqui você lança no sistema o que a cozinha abriu com etiqueta de papel
           quando a rede caiu. O que ainda está em uso deve ganhar etiqueta do sistema assim que possível.
@@ -208,7 +208,7 @@ function RecordRow({ record, onClose }: { record: ContingencyRecord; onClose: (o
   const open = record.outcome === 'EM_USO';
   const overdue = open && record.expired;
   return (
-    <li className={cn('rounded-xl border p-3', overdue ? 'border-rose-300 bg-rose-50' : 'border-slate-200 bg-white')}>
+    <li className={cn('rounded-xl border p-3', overdue ? 'border-rose-200 bg-rose-50' : 'border-slate-200 bg-white')}>
       <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
         <div className="min-w-0">
           <p className="text-sm font-bold text-charcoal-800">
@@ -326,7 +326,7 @@ function PaperRecordForm({ products, productsError, onRetryProducts, linkedOutag
       <h2 id="form-title" className="section-label">Lançar etiqueta de papel</h2>
 
       {outageId && (
-        <div className="mb-4 flex flex-wrap items-center gap-2 rounded-xl border border-sky-200 bg-sky-50 p-3 text-sm text-sky-900">
+        <div className="mb-4 flex flex-wrap items-center gap-2 notice notice-info p-3 text-sm">
           <span>Ligado à queda {linkedOutage ? `de ${formatDateTimeBR(linkedOutage.startedAt)} (${outageDurationText(linkedOutage.durationMs)})` : 'selecionada'}.</span>
           <button type="button" className="btn btn-ghost btn-sm" onClick={onUnlink}><Link2Off className="h-4 w-4" aria-hidden="true" /> Desligar</button>
         </div>
@@ -398,8 +398,8 @@ function PaperRecordForm({ products, productsError, onRetryProducts, linkedOutag
               <label
                 key={item}
                 className={cn(
-                  'flex min-h-[44px] cursor-pointer items-center gap-2 rounded-xl border-2 px-3 text-sm font-bold',
-                  form.outcome === item ? 'border-brand-500 bg-orange-50/50' : 'border-slate-200 bg-white',
+                  'flex min-h-[44px] cursor-pointer items-center gap-2 rounded-xl border px-3 text-sm font-bold',
+                  form.outcome === item ? 'border-brand-500 bg-brand-50' : 'border-slate-300 bg-white',
                 )}
               >
                 <input type="radio" name="pb-outcome" className="h-4 w-4 accent-brand-600" checked={form.outcome === item} onChange={() => setField('outcome', item)} />
@@ -436,7 +436,7 @@ function PaperRecordForm({ products, productsError, onRetryProducts, linkedOutag
           </div>
         )}
 
-        {error && <p role="alert" className="sm:col-span-2 rounded-xl border border-rose-200 bg-rose-50 p-3 text-xs font-semibold text-rose-700">{error}</p>}
+        {error && <p role="alert" className="sm:col-span-2 rounded-xl bg-rose-50 p-3 text-xs font-semibold text-rose-700">{error}</p>}
 
         <div className="sm:col-span-2 flex flex-col-reverse gap-2 sm:flex-row sm:justify-end">
           <button type="button" className="btn btn-outline" disabled={busy !== null} onClick={() => void calculate()}>
@@ -486,10 +486,10 @@ function CloseRecordDialog({ record, initialOutcome, onCancel, onClosed }: {
       <form className="space-y-4" onSubmit={(event) => { event.preventDefault(); void submit(); }}>
         <p className="text-sm text-slate-500">Lote {record.lot} · descarte previsto {formatBR(record.discardAt)}. Esta ação não pode ser desfeita.</p>
         <fieldset>
-          <legend className="mb-2 text-xs font-bold uppercase tracking-wider text-slate-400">Destino</legend>
+          <legend className="mb-2 text-xs font-bold uppercase tracking-wider text-slate-600">Destino</legend>
           <div className="flex gap-2">
             {(['USADO', 'DESCARTADO'] as const).map((item) => (
-              <label key={item} className={cn('flex min-h-[48px] flex-1 cursor-pointer items-center gap-2 rounded-xl border-2 px-3 text-sm font-bold', outcome === item ? 'border-brand-500 bg-orange-50/50' : 'border-slate-200')}>
+              <label key={item} className={cn('flex min-h-[48px] flex-1 cursor-pointer items-center gap-2 rounded-xl border px-3 text-sm font-bold', outcome === item ? 'border-brand-500 bg-brand-50' : 'border-slate-300')}>
                 <input type="radio" name="pb-close-outcome" className="h-4 w-4 accent-brand-600" checked={outcome === item} onChange={() => { setOutcome(item); setError(''); }} />
                 {CONTINGENCY_OUTCOME_LABEL[item]}
               </label>
@@ -498,7 +498,7 @@ function CloseRecordDialog({ record, initialOutcome, onCancel, onClosed }: {
         </fieldset>
         {needsReason && (
           <div>
-            <label htmlFor="pb-close-reason" className="mb-1.5 block text-xs font-bold uppercase tracking-wider text-slate-400">Motivo do descarte</label>
+            <label htmlFor="pb-close-reason" className="mb-1.5 block text-xs font-bold uppercase tracking-wider text-slate-600">Motivo do descarte</label>
             <select id="pb-close-reason" className="input min-h-[44px]" required value={reason} onChange={(e) => setReason(e.target.value as DiscardReason | '')}>
               <option value="">Selecione o motivo…</option>
               {REASON_OPTIONS.map((item) => <option key={item} value={item}>{REASON_LABEL[item]}</option>)}
@@ -506,10 +506,10 @@ function CloseRecordDialog({ record, initialOutcome, onCancel, onClosed }: {
           </div>
         )}
         <div>
-          <label htmlFor="pb-close-note" className="mb-1.5 block text-xs font-bold uppercase tracking-wider text-slate-400">Observação {needsNote ? '(obrigatória)' : '(opcional)'}</label>
+          <label htmlFor="pb-close-note" className="mb-1.5 block text-xs font-bold uppercase tracking-wider text-slate-600">Observação {needsNote ? '(obrigatória)' : '(opcional)'}</label>
           <textarea id="pb-close-note" className="input min-h-[72px]" rows={2} maxLength={300} value={note} onChange={(e) => setNote(e.target.value)} />
         </div>
-        {error && <p role="alert" className="rounded-xl border border-rose-200 bg-rose-50 p-3 text-xs font-semibold text-rose-700">{error}</p>}
+        {error && <p role="alert" className="rounded-xl bg-rose-50 p-3 text-xs font-semibold text-rose-700">{error}</p>}
         <div className="flex flex-col-reverse gap-2 pt-1 sm:flex-row sm:justify-end">
           <button type="button" className="btn btn-outline" onClick={onCancel} disabled={submitting}>Cancelar</button>
           <button type="submit" className={outcome === 'USADO' ? 'btn btn-primary' : 'btn btn-danger'} disabled={!canSubmit}>

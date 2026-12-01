@@ -39,10 +39,10 @@ const icons: Record<ToastType, React.ElementType> = {
 };
 
 const styles: Record<ToastType, { iconColor: string; border: string }> = {
-  success: { iconColor: 'text-emerald-600', border: 'border-emerald-200/80' },
-  error:   { iconColor: 'text-rose-600',    border: 'border-rose-200/80' },
-  warning: { iconColor: 'text-amber-600',   border: 'border-amber-200/80' },
-  info:    { iconColor: 'text-sky-600',     border: 'border-sky-200/80' },
+  success: { iconColor: 'text-emerald-600', border: 'border-slate-200' },
+  error:   { iconColor: 'text-rose-600',    border: 'border-slate-200' },
+  warning: { iconColor: 'text-amber-600',   border: 'border-slate-200' },
+  info:    { iconColor: 'text-sky-600',     border: 'border-slate-200' },
 };
 
 function ToastItem({ toast, onDismiss }: { toast: Toast; onDismiss: (id: string) => void }) {
