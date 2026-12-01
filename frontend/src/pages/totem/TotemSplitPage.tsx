@@ -20,6 +20,7 @@ import { printSplitChildren } from '@/utils/split';
 import { formatTemperatureRange, formatTemperatureShort, hasTemperature, parseTemperature, resolveTemperatureSource, temperatureDraft, temperaturePayload } from '@/utils/temperature';
 import { createRequestKeeper } from '@/utils/requestId';
 import { isHandlerInvalid } from '@/utils/handler';
+import { useConfirmOperator } from '@/hooks/useConfirmOperator';
 import { cn } from '@/utils/cn';
 import { LabelTemplateStatus } from '@/components/labels/LabelTemplateStatus';
 
@@ -37,6 +38,7 @@ export function TotemSplitPage() {
   const { productId = '' } = useParams<{ productId: string }>();
   const navigate = useNavigate();
   const { operator, openOperatorSheet, syncOperator, invalidateOperator } = useTotemStore();
+  const { guard, sheet: confirmSheet } = useConfirmOperator();
 
   const [product, setProduct] = useState<Product | null>(null);
   const [labels, setLabels] = useState<Label[] | null>(null);
@@ -111,12 +113,14 @@ export function TotemSplitPage() {
     setSubmitError('');
   }
 
-  async function handlePrint() {
+  async function handlePrint(confirmed = false) {
     if (lock.current || !parent || preview.status !== 'ok') return;
     const responsible = getOperator();
     if (!responsible) { syncOperator(); openOperatorSheet(); return; }
     const temperature = temps[storage];
     if (printStep(storage, temperature) === 'temperatura') { setSheet(true); return; }
+    // Responsável salvo de antes de uma parada: pergunta "Você é X?" e, no "Sim", segue sem novo toque.
+    if (!confirmed) { void guard(() => void handlePrint(true)); return; }
 
     lock.current = true;
     setSubmitting(true);
@@ -433,6 +437,8 @@ export function TotemSplitPage() {
           )}
         </button>
       </div>
+
+      {confirmSheet}
 
       {sheet && hasTemperature(storage) && (
         <KeyboardSheet
