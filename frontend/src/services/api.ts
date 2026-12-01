@@ -26,16 +26,20 @@ function notifyActivity(activity: ApiActivity) {
   activityListeners.forEach((listener) => { try { listener(activity); } catch { /* o ouvinte nunca afeta a requisição */ } });
 }
 
+/** Sem resposta, ou o nginx/túnel respondendo que a API não está lá (502/503/504/530): queda de rede, não erro da regra. */
+export function isNetworkFailure(err: unknown): boolean {
+  if (!axios.isAxiosError(err) || axios.isCancel(err)) return false;
+  const status = err.response?.status;
+  return !err.response || status === 502 || status === 503 || status === 504 || status === 530;
+}
+
 let refreshPromise: Promise<string> | null = null;
 
 api.interceptors.response.use(
   (response) => { notifyActivity('success'); return response; },
   async (error: AxiosError) => {
     // Sem resposta, ou o nginx/túnel respondendo que a API não está lá: conta como queda para o plano B.
-    const status = error.response?.status;
-    if ((!error.response || status === 502 || status === 503 || status === 504 || status === 530) && !axios.isCancel(error)) {
-      notifyActivity('network-error');
-    }
+    if (isNetworkFailure(error)) notifyActivity('network-error');
     const original = error.config as (InternalAxiosRequestConfig & { _retry?: boolean }) | undefined;
     const url = original?.url ?? '';
     // Login, refresh e logout devolvem 401 por motivo próprio. PIN errado e token de operador recusado são 401 do

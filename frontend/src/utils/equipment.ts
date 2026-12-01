@@ -18,6 +18,21 @@ export function outOfRangeMessage(min: number, max: number): string {
   return `Fora da faixa (${plain(min)} a ${plain(max)} °C): avise o responsável`;
 }
 
+/** A leitura está fora da faixa cadastrada do equipamento (limites inclusivos, como no servidor)? */
+export function isReadingOutOfRange(temperature: number, min: number, max: number): boolean {
+  return temperature < min || temperature > max;
+}
+
+/** Segunda confirmação do totem antes de gravar uma leitura fora da faixa. */
+export function outOfRangeConfirmText(temperature: number, min: number, max: number): string {
+  return `${formatTemperatureShort(temperature)} está fora da faixa (${plain(min)} a ${plain(max)} °C). Confirma a leitura?`;
+}
+
+/** Começo do rascunho do teclado: congelado sempre é negativo, então já vem com "-"; refrigerado vem vazio. */
+export function readingInitialValue(storageType: TemperatureStorageType): string {
+  return storageType === 'CONGELADO' ? '-' : '';
+}
+
 /** Equipamento ainda sem nenhuma leitura no dia da cozinha. */
 export function missingToday(item: Pick<EquipmentToday, 'readingsToday'>): boolean {
   return item.readingsToday === 0;
