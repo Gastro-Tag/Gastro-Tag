@@ -16,6 +16,7 @@ import {
   outOfRangeMessage, parseReading, readingInitialValue,
 } from '@/utils/equipment';
 import { isHandlerInvalid } from '@/utils/handler';
+import { useConfirmOperator } from '@/hooks/useConfirmOperator';
 import { createRequestKeeper } from '@/utils/requestId';
 import { getHandlerToken, getOperator } from '@/utils/totem';
 import { formatTemperatureShort } from '@/utils/temperature';
@@ -27,6 +28,10 @@ type Notice = { text: string; tone: 'ok' | 'error' | 'alert' };
 export function TotemEquipmentPage() {
   const navigate = useNavigate();
   const { operator, operatorSheetOpen, openOperatorSheet, syncOperator, invalidateOperator } = useTotemStore();
+  const { guard, sheet: confirmSheet } = useConfirmOperator('O nome fica no registro da leitura.', {
+    // A folha do responsável abriria por baixo do diálogo vermelho: fecha-o (o valor continua no teclado).
+    onSwitch: () => setConfirmOut(null),
+  });
   const [items, setItems] = useState<EquipmentToday[] | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
@@ -80,13 +85,18 @@ export function TotemEquipmentPage() {
       setConfirmOut({ temperature, error: '' }); // o teclado fica por baixo, com o valor, para "Corrigir"
       return;
     }
-    return send(temperature);
+    // Responsável salvo de antes de uma parada: pergunta "Você é X?" antes de gravar (a folha fica acima do teclado).
+    return guard(() => send(temperature));
   }
 
   async function confirmOutOfRange() {
     if (!confirmOut) return;
-    const error = await send(confirmOut.temperature);
-    if (error) setConfirmOut((current) => (current ? { ...current, error } : current));
+    const { temperature } = confirmOut;
+    // A pergunta do responsável vem DEPOIS da leitura fora da faixa e acima dela (z-70): sem folhas escondidas.
+    await guard(async () => {
+      const error = await send(temperature);
+      if (error) setConfirmOut((current) => (current ? { ...current, error } : current));
+    });
   }
 
   async function send(temperature: number): Promise<string | void> {
@@ -211,6 +221,8 @@ export function TotemEquipmentPage() {
           {items.map((item) => <EquipmentCard key={item.id} item={item} onPress={() => choose(item)} />)}
         </section>
       )}
+
+      {confirmSheet}
 
       {selected && operator && (
         <KeyboardSheet

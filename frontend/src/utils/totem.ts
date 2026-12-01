@@ -105,6 +105,7 @@ export function rememberVerifiedOperator(
     tokenExpiresAt: Number.isNaN(parsed) ? now + SHIFT_MS : Math.min(parsed, now + SHIFT_MS),
   };
   write('operator', entry);
+  clearOperatorNeedsConfirm(); // escolheu quem é: não precisa perguntar de novo
 }
 
 /** Esquece o operador só se ele tem handlerToken (o token é da sessão que o gerou); nome digitado pode ficar. */
@@ -119,6 +120,49 @@ export function clearOperator(): void {
   } catch {
     /* sem armazenamento: nada a limpar */
   }
+  clearOperatorNeedsConfirm();
+}
+
+// ── Confirmação do responsável ───────────────────────────
+// O responsável fica salvo por até 10 h, mas quem chega depois não pode gravar em nome dele sem
+// perceber. Quando o totem volta ao início por inatividade (ou é aberto com operador salvo), o
+// aparelho PERGUNTA "Você é X?" antes de gravar. O operador não é apagado; a pergunta só some
+// quando a pessoa confirma ou troca. Guardado à parte do operador; sem operador válido, nunca vale.
+const NEEDS_CONFIRM_KEY = 'operatorNeedsConfirm';
+
+/** Há operador válido salvo e a pergunta ainda não foi respondida? */
+export function getOperatorNeedsConfirm(now = Date.now()): boolean {
+  return read<boolean>(NEEDS_CONFIRM_KEY, false) === true && getOperatorSession(now) !== null;
+}
+
+/** Inatividade ou abertura do totem: passa a perguntar. Só vale com operador salvo. Devolve o novo estado. */
+export function markOperatorNeedsConfirm(now = Date.now()): boolean {
+  if (getOperatorSession(now) === null) return false;
+  write(NEEDS_CONFIRM_KEY, true);
+  return true;
+}
+
+/** "Sim, sou eu", troca de responsável ou operador limpo. */
+export function clearOperatorNeedsConfirm(): void {
+  try {
+    localStorage.removeItem(NS + NEEDS_CONFIRM_KEY);
+  } catch {
+    /* sem armazenamento: nada a limpar */
+  }
+}
+
+/** Primeiro nome para o botão "Sim, sou Maria". */
+export function firstName(name: string): string {
+  return cleanName(name).split(' ')[0] ?? '';
+}
+
+/**
+ * Executa a ação já, ou adia para a pergunta "Você é X?". Devolve o resultado da ação
+ * (ou undefined quando a pergunta abriu e a ação ficou à espera do "Sim").
+ */
+export function runGuarded<T>(needsConfirm: boolean, action: () => T, ask: () => void): T | undefined {
+  if (needsConfirm) { ask(); return undefined; }
+  return action();
 }
 
 export function getRecentOperators(): string[] {
@@ -129,6 +173,7 @@ export function rememberOperator(name: string, now = Date.now()): void {
   const clean = cleanName(name);
   if (!clean) return;
   write('operator', { name: clean, at: now }); // nome digitado: sem PIN, sem token
+  clearOperatorNeedsConfirm();
   const recents = getRecentOperators().filter((n) => n.toLowerCase() !== clean.toLowerCase());
   write('operators', [clean, ...recents].slice(0, MAX_RECENT_OPERATORS));
 }
