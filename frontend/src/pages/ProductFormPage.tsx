@@ -163,7 +163,7 @@ export function ProductFormPage() {
           <ArrowLeft className="w-4 h-4" />
           <span>Voltar para Produtos</span>
         </button>
-        <h1 className="page-title">{isEdit ? 'Editar Alimento' : 'Novo Alimento'}</h1>
+        <h1 className="page-title">{isEdit ? 'Editar Produto' : 'Novo Produto'}</h1>
         <p className="page-subtitle">Preencha as informações do produto e suas regras de descarte após abertura.</p>
       </div>
 
@@ -181,7 +181,7 @@ export function ProductFormPage() {
           </div>
 
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-            <Field label="Nome do Alimento" required>
+            <Field label="Nome do Produto" required>
               <input
                 value={form.name}
                 onChange={(e) => set('name', e.target.value)}
@@ -359,7 +359,7 @@ export function ProductFormPage() {
             className="btn btn-primary px-6 py-3"
           >
             {submitting ? <Spinner size="sm" className="text-white" /> : <Save className="w-4 h-4 text-brand-400" />}
-            <span>{isEdit ? 'Salvar Alterações' : 'Cadastrar Alimento'}</span>
+            <span>{isEdit ? 'Salvar Alterações' : 'Cadastrar Produto'}</span>
           </button>
           <button
             type="button"

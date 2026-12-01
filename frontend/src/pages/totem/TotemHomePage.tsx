@@ -342,7 +342,7 @@ function ProductTile({ product, onPress }: { product: Product; onPress: () => vo
         {expired && <span className="rounded-full bg-rose-600 px-3 py-1 text-sm font-extrabold text-white">Lote vencido</span>}
         {expiring && (
           <span className="rounded-full bg-amber-100 px-3 py-1 text-sm font-extrabold text-amber-800">
-            Vence em {product.daysUntilExpiry}d
+            {product.daysUntilExpiry === 0 ? 'Lote vence hoje' : `Lote vence em ${product.daysUntilExpiry}d`}
           </span>
         )}
       </div>
