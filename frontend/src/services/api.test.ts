@@ -1,7 +1,7 @@
 import axios, { AxiosError } from 'axios';
 import type { AxiosAdapter, InternalAxiosRequestConfig } from 'axios';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { api, extractError } from './api';
+import { api, extractError, isNetworkFailure } from './api';
 
 type Reply = { status: number; data?: unknown };
 type Handler = (config: InternalAxiosRequestConfig) => Reply | Promise<Reply>;
@@ -14,6 +14,18 @@ function makeAdapter(handler: Handler): AxiosAdapter {
     throw new AxiosError(`status ${status}`, String(status), config, {}, response as any);
   };
 }
+
+describe('isNetworkFailure', () => {
+  const withStatus = (status?: number) => new AxiosError('x', undefined, undefined, {}, status ? ({ status, data: {} } as any) : undefined);
+  it('sem resposta e 502/503/504/530 são queda de rede', () => {
+    expect(isNetworkFailure(withStatus())).toBe(true);
+    for (const status of [502, 503, 504, 530]) expect(isNetworkFailure(withStatus(status))).toBe(true);
+  });
+  it('erro de regra ou de servidor comum não é queda', () => {
+    for (const status of [400, 401, 422, 500]) expect(isNetworkFailure(withStatus(status))).toBe(false);
+    expect(isNetworkFailure(new Error('x'))).toBe(false);
+  });
+});
 
 const hrefSetter = vi.fn();
 let refreshCalls: number;

@@ -12,7 +12,8 @@ import { Centered } from '@/pages/totem/TotemLabelPage';
 import { useTotemStore } from '@/store/totemStore';
 import { formatDateTimeBR } from '@/utils/date';
 import {
-  NO_READING_TODAY, READING_INVALID_MESSAGE, equipmentRangeText, missingToday, outOfRangeMessage, parseReading,
+  NO_READING_TODAY, READING_INVALID_MESSAGE, equipmentRangeText, isReadingOutOfRange, missingToday, outOfRangeConfirmText,
+  outOfRangeMessage, parseReading, readingInitialValue,
 } from '@/utils/equipment';
 import { isHandlerInvalid } from '@/utils/handler';
 import { createRequestKeeper } from '@/utils/requestId';
@@ -31,7 +32,10 @@ export function TotemEquipmentPage() {
   const [error, setError] = useState('');
   const [selected, setSelected] = useState<EquipmentToday | null>(null);
   const [notice, setNotice] = useState<Notice | null>(null);
+  // Leitura digitada fora da faixa: pede uma segunda confirmação antes de gravar.
+  const [confirmOut, setConfirmOut] = useState<{ temperature: number; error: string } | null>(null);
   const [requests] = useState(() => createRequestKeeper('gastrotag:requestId:totem-equipment'));
+  const [sending, setSending] = useState(false);
   const lock = useRef(false);
 
   const load = useCallback(async () => {
@@ -68,13 +72,29 @@ export function TotemEquipmentPage() {
     if (!getOperator()) openOperatorSheet(); // o responsável entra no registro: pede antes do teclado
   }
 
-  async function submit(raw: string): Promise<string | void> {
+  function submit(raw: string): string | void | Promise<string | void> {
     if (lock.current || !selected) return;
     const temperature = parseReading(raw);
     if (temperature === null) return READING_INVALID_MESSAGE;
+    if (isReadingOutOfRange(temperature, selected.minTemperature, selected.maxTemperature)) {
+      setConfirmOut({ temperature, error: '' }); // o teclado fica por baixo, com o valor, para "Corrigir"
+      return;
+    }
+    return send(temperature);
+  }
+
+  async function confirmOutOfRange() {
+    if (!confirmOut) return;
+    const error = await send(confirmOut.temperature);
+    if (error) setConfirmOut((current) => (current ? { ...current, error } : current));
+  }
+
+  async function send(temperature: number): Promise<string | void> {
+    if (lock.current || !selected) return;
     const responsible = getOperator();
-    if (!responsible) { syncOperator(); openOperatorSheet(); return 'Informe o responsável antes de registrar.'; }
+    if (!responsible) { setConfirmOut(null); syncOperator(); openOperatorSheet(); return 'Informe o responsável antes de registrar.'; }
     lock.current = true;
+    setSending(true);
     const equipment = selected;
     try {
       // Com PIN confirmado, o servidor usa o operador do token; sem ele, o nome do turno.
@@ -87,6 +107,7 @@ export function TotemEquipmentPage() {
       });
       requests.reset();
       const reading = data.data;
+      setConfirmOut(null);
       setSelected(null);
       setNotice(reading.outOfRange
         ? { tone: 'alert', text: `${equipment.name}: ${formatTemperatureShort(reading.temperature)}. ${outOfRangeMessage(reading.minTemperature, reading.maxTemperature)}` }
@@ -96,6 +117,7 @@ export function TotemEquipmentPage() {
       if (isHandlerInvalid(err)) {
         requests.reset();
         invalidateOperator(); // limpa o operador e pede o PIN de novo
+        setConfirmOut(null);
         setSelected(null);
         setNotice({ tone: 'error', text: extractError(err) });
         return;
@@ -105,6 +127,7 @@ export function TotemEquipmentPage() {
       return extractError(err);
     } finally {
       lock.current = false;
+      setSending(false);
     }
   }
 
@@ -192,15 +215,40 @@ export function TotemEquipmentPage() {
       {selected && operator && (
         <KeyboardSheet
           title={selected.name}
-          hint={`Faixa cadastrada: ${equipmentRangeText(selected.minTemperature, selected.maxTemperature)}. Digite a temperatura medida agora.`}
+          hint={`Faixa cadastrada: ${equipmentRangeText(selected.minTemperature, selected.maxTemperature)}. Digite a temperatura medida agora. Use ± para negativo.`}
+          initialValue={readingInitialValue(selected.storageType)}
           placeholder="Temperatura em °C"
           layout="numeric"
           maxLength={6}
           confirmLabel="Registrar leitura"
           displayValue={(value) => `${value} °C`}
-          onCancel={() => setSelected(null)}
+          onCancel={() => { setConfirmOut(null); setSelected(null); }}
           onConfirm={submit}
         />
+      )}
+
+      {selected && confirmOut && (
+        <div className="fixed inset-0 z-[60] flex items-center justify-center bg-black/60 p-3 sm:p-6" role="alertdialog" aria-modal="true" aria-label="Leitura fora da faixa">
+          <div className="max-h-full w-full max-w-xl overflow-y-auto rounded-3xl border-4 border-rose-600 bg-white p-4 shadow-2xl sm:p-6">
+            <div className="flex items-start gap-3">
+              <AlertTriangle className="mt-1 h-9 w-9 shrink-0 text-rose-600" aria-hidden="true" />
+              <p className="min-w-0 flex-1 break-words text-2xl font-extrabold leading-snug text-rose-800 sm:text-3xl">
+                {outOfRangeConfirmText(confirmOut.temperature, selected.minTemperature, selected.maxTemperature)}
+              </p>
+            </div>
+            {confirmOut.error && (
+              <p role="alert" className="mt-3 rounded-xl border border-rose-200 bg-rose-50 px-3 py-2 text-base font-bold text-rose-700">{confirmOut.error}</p>
+            )}
+            <div className="mt-5 flex gap-3">
+              <button type="button" onClick={() => setConfirmOut(null)} disabled={sending} className="btn btn-outline h-16 flex-1 touch-manipulation text-lg font-extrabold sm:h-20 sm:text-xl">
+                Corrigir
+              </button>
+              <button type="button" onClick={() => void confirmOutOfRange()} disabled={sending} className="btn btn-accent h-16 flex-[2] touch-manipulation text-lg font-extrabold sm:h-20 sm:text-xl">
+                {sending ? <Spinner size="md" className="text-white" /> : 'Confirmar leitura'}
+              </button>
+            </div>
+          </div>
+        </div>
       )}
     </div>
   );

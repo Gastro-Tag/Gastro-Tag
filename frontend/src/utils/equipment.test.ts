@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import {
-  countMissingToday, equipmentRangeText, missingToday, outOfRangeMessage, parseReading, validateEquipmentForm,
+  countMissingToday, equipmentRangeText, isReadingOutOfRange, missingToday, outOfRangeConfirmText, outOfRangeMessage,
+  parseReading, readingInitialValue, validateEquipmentForm,
 } from './equipment';
 
 describe('texto de faixa', () => {
@@ -12,6 +13,26 @@ describe('texto de faixa', () => {
   it('monta o aviso de fora da faixa', () => {
     expect(outOfRangeMessage(2, 5)).toBe('Fora da faixa (2 a 5 °C): avise o responsável');
     expect(outOfRangeMessage(-25, -18)).toBe('Fora da faixa (−25 a −18 °C): avise o responsável');
+  });
+});
+
+describe('confirmação de leitura fora da faixa', () => {
+  it('limites são inclusivos', () => {
+    expect(isReadingOutOfRange(5, 2, 5)).toBe(false);
+    expect(isReadingOutOfRange(2, 2, 5)).toBe(false);
+    expect(isReadingOutOfRange(5.1, 2, 5)).toBe(true);
+    expect(isReadingOutOfRange(-14, -25, -18)).toBe(true);
+    expect(isReadingOutOfRange(-20, -25, -18)).toBe(false);
+  });
+  it('monta a pergunta com vírgula e sinal', () => {
+    expect(outOfRangeConfirmText(7.5, 2, 5)).toBe('7,5 °C está fora da faixa (2 a 5 °C). Confirma a leitura?');
+    expect(outOfRangeConfirmText(-10, -25, -18)).toBe('−10 °C está fora da faixa (−25 a −18 °C). Confirma a leitura?');
+  });
+  it('congelado começa com sinal negativo; refrigerado vazio', () => {
+    expect(readingInitialValue('CONGELADO')).toBe('-');
+    expect(readingInitialValue('REFRIGERADO')).toBe('');
+    expect(parseReading('-')).toBeNull();
+    expect(parseReading('-18')).toBe(-18);
   });
 });
 

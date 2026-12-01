@@ -25,7 +25,7 @@ export function TotemRoute() {
 
 function TotemShell() {
   useKitchenTemplateSync(); // padrão da cozinha também na reimpressão do início
-  const { noticeMs, dismiss: dismissOutage } = useOutageTracker(); // plano B: só observa a rede
+  const { noticeMs, dismiss: dismissOutage, offline } = useOutageTracker(); // plano B: só observa a rede
   const navigate = useNavigate();
   const location = useLocation();
   const logout = useAuthStore((state) => state.logout);
@@ -126,6 +126,13 @@ function TotemShell() {
           <span className="truncate">{operator || 'Informar responsável'}</span>
         </button>
       </header>
+
+      {offline && (
+        <div role="status" className="flex shrink-0 items-center gap-2 border-b border-amber-300 bg-amber-100 px-4 py-2 text-base font-bold text-amber-950 sm:text-lg">
+          <WifiOff className="h-5 w-5 shrink-0 text-amber-700" aria-hidden="true" />
+          <span className="min-w-0 flex-1">Sem rede: use a etiqueta de papel</span>
+        </div>
+      )}
 
       {noticeMs !== null && (
         <div role="status" className="flex shrink-0 items-start gap-3 border-b-2 border-amber-300 bg-amber-100 px-4 py-3 text-amber-950">

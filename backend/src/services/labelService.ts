@@ -9,7 +9,7 @@ import {
 } from '../utils/dateUtils';
 import { toCsv } from '../utils/csv';
 import { calculateDiscard, calculateSplitDiscard, parseDateOnly } from '../domain/shelfLife';
-import { formatTemperature, roundTemperature } from '../domain/temperature';
+import { formatTemperature, formatTemperatureLimit, roundTemperature } from '../domain/temperature';
 import { LotService } from './lotService';
 import { serializeRule } from './ruleService';
 import { SettingsService } from './settingsService';
@@ -232,15 +232,17 @@ export async function resolveShelfLifeUnblocked(
   return { rule, shelfLifeDays: resolveShelfLifeDays(rule, product, storageType, false) };
 }
 
+const TEMPERATURE_OUT_OF_RANGE_GUIDANCE = 'Confira o termômetro; se a temperatura estiver certa, siga o procedimento da cozinha e chame o responsável.';
+
 /** Arredonda a medição e confere a faixa da regra. Sem medição (só nas prévias), não confere. */
 function checkTemperature(rule: ShelfLifeRule | null, value: number | undefined) {
   const storageTemperature = value === undefined ? null : roundTemperature(value);
   if (rule && storageTemperature !== null) {
     if (rule.minTemperature !== null && storageTemperature < Number(rule.minTemperature)) {
-      throw Errors.validation(`Temperatura abaixo da faixa permitida pela regra (${Number(rule.minTemperature)}°C).`);
+      throw Errors.validation(`Temperatura abaixo da faixa permitida pela regra (a partir de ${formatTemperatureLimit(Number(rule.minTemperature))}). ${TEMPERATURE_OUT_OF_RANGE_GUIDANCE}`);
     }
     if (rule.maxTemperature !== null && storageTemperature > Number(rule.maxTemperature)) {
-      throw Errors.validation(`Temperatura acima da faixa permitida pela regra (${Number(rule.maxTemperature)}°C).`);
+      throw Errors.validation(`Temperatura acima da faixa permitida pela regra (até ${formatTemperatureLimit(Number(rule.maxTemperature))}). ${TEMPERATURE_OUT_OF_RANGE_GUIDANCE}`);
     }
   }
   return storageTemperature;
