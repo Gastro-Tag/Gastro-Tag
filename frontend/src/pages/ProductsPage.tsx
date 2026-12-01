@@ -120,7 +120,7 @@ export function ProductsPage() {
     <div className="space-y-6">
 
       {showLabelHint && !loading && products.length > 0 && (
-        <p role="status" className="notice rounded-2xl border-brand-300 bg-brand-50 px-4 py-3 text-sm font-bold text-charcoal-800">
+        <p role="status" className="notice rounded-2xl bg-brand-50 px-4 py-3 text-sm font-bold text-charcoal-800">
           Escolha o produto e toque em Etiquetar.
         </p>
       )}

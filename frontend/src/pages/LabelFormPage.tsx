@@ -261,7 +261,7 @@ export function LabelFormPage() {
             </div>
 
             {expiredLots.length > 0 && (
-              <div className="flex items-start gap-2.5 p-3.5 rounded-xl border border-rose-200 bg-rose-50 text-xs font-medium text-rose-800">
+              <div className="flex items-start gap-2.5 p-3.5 rounded-xl bg-rose-50 text-xs font-medium text-rose-800">
                 <AlertTriangle className="h-4 w-4 shrink-0 mt-0.5" />
                 <span>
                   {expiredLots.map((lot) => `Lote ${lot.code} venceu em ${formatBR(lot.expiryDate)}`).join('; ')}. Não use: descarte.
@@ -423,7 +423,7 @@ export function LabelFormPage() {
             </Field>
 
             {form.storageType === 'AMBIENTE' ? (
-              <p className="notice notice-dot px-3.5 py-2.5 text-xs font-semibold text-slate-800">
+              <p className="notice px-3.5 py-2.5 text-xs font-semibold">
                 Temperatura ambiente: a etiqueta sai sem temperatura.
               </p>
             ) : (
@@ -567,9 +567,9 @@ export function LabelFormPage() {
           </div>
 
           {expiryWarning && preview && (
-            <div id="aviso-validade-digitada" role="alert" className="p-3.5 notice text-xs text-slate-800">
+            <div id="aviso-validade-digitada" role="alert" className="p-3.5 notice text-xs">
               <div className="flex items-start gap-2.5">
-                <AlertTriangle className="h-4 w-4 text-amber-600 shrink-0 mt-0.5" />
+                <AlertTriangle className="notice-ico" />
                 <span><strong>Confira a validade digitada.</strong> {expiryWarningText(expiryWarning, preview.originalExpiryDate)}</span>
               </div>
               {expiryPending ? (
@@ -618,7 +618,7 @@ export function LabelFormPage() {
           {previewError && (
             <div role="alert" className={previewErrorCode === RULE_REQUIRED_CODE
               ? 'notice-error p-4 text-sm font-bold'
-              : 'p-4 rounded-xl border border-rose-200 bg-rose-50 text-rose-700 text-xs font-medium'}>
+              : 'p-4 rounded-xl bg-rose-50 text-rose-700 text-xs font-medium'}>
               <p>{previewError}</p>
               <button type="button" className="btn btn-outline btn-sm mt-3" onClick={() => setPreviewTry((n) => n + 1)}>
                 Tentar de novo
@@ -641,8 +641,8 @@ export function LabelFormPage() {
           </div>
 
           {previewMatchesForm && preview && !preview.rule.validated && (
-            <div role="alert" className="flex items-start gap-2.5 p-3.5 notice text-xs text-slate-800">
-              <AlertTriangle className="h-4 w-4 text-amber-600 shrink-0 mt-0.5" />
+            <div role="alert" className="flex items-start gap-2.5 p-3.5 notice text-xs">
+              <AlertTriangle className="notice-ico" />
               <span>
                 <strong>Prazo do cadastro do produto, sem regra validada.</strong> A etiqueta sairá com este aviso.
                 Um administrador pode cadastrar a regra em Regras de validade.
@@ -651,8 +651,8 @@ export function LabelFormPage() {
           )}
 
           {previewMatchesForm && preview?.cappedByOriginalExpiry && (
-            <div className="flex items-start gap-2.5 p-3.5 notice text-xs text-slate-800">
-              <AlertTriangle className="h-4 w-4 text-amber-600 shrink-0 mt-0.5" />
+            <div className="flex items-start gap-2.5 p-3.5 notice text-xs">
+              <AlertTriangle className="notice-ico" />
               <span>
                 <strong>Limite pela validade original:</strong> O prazo calculado foi limitado pela data de validade original do fabricante ({formatBR(preview.originalExpiryDate)}).
               </span>

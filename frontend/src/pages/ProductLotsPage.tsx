@@ -167,7 +167,7 @@ export function ProductLotsPage() {
       {loadError && retry}
 
       {lots.some((lot) => lot.needsReview) && (
-        <div className="notice notice-dot p-4 text-xs font-medium text-slate-800">
+        <div className="notice p-4 text-xs font-medium">
           <strong>SEM-LOTE</strong> veio da validade antiga do produto. Corrija o código e a validade conforme o estoque
           ou encerre o lote. Até lá, ele nunca vem marcado na etiqueta.
         </div>

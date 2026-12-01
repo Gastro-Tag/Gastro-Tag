@@ -64,7 +64,7 @@ export function DueTodayPanel() {
         <InlineLoader text="Carregando descarte do dia…" />
       ) : error && !data ? (
         <div role="alert" className="notice-error flex flex-wrap items-center gap-3 p-3 text-sm font-semibold">
-          <AlertTriangle className="h-4 w-4 shrink-0 text-rose-600" />
+          <AlertTriangle className="notice-ico notice-ico-rose" />
           <span className="min-w-0 flex-1">{error}</span>
           <button type="button" className="btn btn-outline btn-sm" onClick={() => void reload()}>Tentar de novo</button>
         </div>

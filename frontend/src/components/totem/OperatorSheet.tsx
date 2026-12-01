@@ -106,7 +106,7 @@ export function OperatorSheet() {
               className={cn(
                 'flex min-h-[64px] touch-manipulation items-center gap-3 rounded-2xl border px-4 py-2 text-left text-lg font-bold sm:min-h-20 sm:px-5 sm:text-xl',
                 'transition-transform active:scale-95',
-                handlerToken && item.name === operator ? 'border-brand-500 bg-brand-50 text-brand-700' : 'border-slate-300 bg-white text-charcoal-800',
+                handlerToken && item.name === operator ? 'border-brand-500 bg-brand-50 text-brand-700' : 'border-slate-200 bg-white text-charcoal-800',
               )}
             >
               <ShieldCheck className="h-6 w-6 shrink-0 text-emerald-600" />
@@ -125,7 +125,7 @@ export function OperatorSheet() {
               className={cn(
                 'flex min-h-[64px] touch-manipulation items-center gap-3 rounded-2xl border px-4 py-2 text-left text-lg font-bold sm:min-h-20 sm:px-5 sm:text-xl',
                 'transition-transform active:scale-95',
-                name === operator && !handlerToken ? 'border-brand-500 bg-brand-50 text-brand-700' : 'border-slate-300 bg-white text-charcoal-800',
+                name === operator && !handlerToken ? 'border-brand-500 bg-brand-50 text-brand-700' : 'border-slate-200 bg-white text-charcoal-800',
               )}
             >
               <User className="h-6 w-6 shrink-0 text-slate-400" />
@@ -136,7 +136,7 @@ export function OperatorSheet() {
           <button
             type="button"
             onClick={() => { touched.current = true; setTyping(true); }}
-            className="flex min-h-[64px] touch-manipulation items-center justify-center gap-2 rounded-2xl border border-dashed border-slate-400 bg-white text-lg font-bold text-slate-600 active:scale-95 sm:min-h-20 sm:text-xl"
+            className="flex min-h-[64px] touch-manipulation items-center justify-center gap-2 rounded-2xl bg-slate-100 active:bg-slate-200 text-lg font-bold text-slate-600 active:scale-95 sm:min-h-20 sm:text-xl"
           >
             <Plus className="h-6 w-6" /> Outro nome
           </button>

@@ -77,7 +77,7 @@ export function LabelCard({ label, onReprint, onSplit, onCloseLabel, onSearchCod
                 </span>
               </span>
             ) : (
-              <span className={cn('badge before:hidden', outcomeCls)}>
+              <span className={cn('badge', outcomeCls)}>
                 <CheckCircle2 className="h-3 w-3 shrink-0" />
                 <span>{outcomeText(label) || 'Encerrada'}</span>
               </span>
@@ -98,7 +98,7 @@ export function LabelCard({ label, onReprint, onSplit, onCloseLabel, onSearchCod
               </span>
             )}
             {label.handlerVerified && (
-              <span className="badge badge-valid before:hidden" title="O responsável confirmou o PIN no totem">
+              <span className="badge badge-valid" title="O responsável confirmou o PIN no totem">
                 <ShieldCheck className="h-3 w-3 shrink-0" /> Operador confirmado
               </span>
             )}

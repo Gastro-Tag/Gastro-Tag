@@ -117,8 +117,8 @@ export function ContingencyPage() {
         <p className="page-subtitle">Etiquetas de papel usadas quando a rede caiu</p>
       </div>
 
-      <div role="note" className="flex items-start gap-3 rounded-2xl notice p-4 text-sm text-slate-800">
-        <FileText className="mt-0.5 h-5 w-5 shrink-0 text-amber-600" aria-hidden="true" />
+      <div role="note" className="flex items-start gap-3 rounded-2xl notice p-4 text-sm">
+        <FileText className="notice-ico" aria-hidden="true" />
         <p>
           <strong>Isto não imprime etiqueta.</strong> Aqui você lança no sistema o que a cozinha abriu com etiqueta de papel
           quando a rede caiu. O que ainda está em uso deve ganhar etiqueta do sistema assim que possível.
@@ -326,7 +326,7 @@ function PaperRecordForm({ products, productsError, onRetryProducts, linkedOutag
       <h2 id="form-title" className="section-label">Lançar etiqueta de papel</h2>
 
       {outageId && (
-        <div className="mb-4 flex flex-wrap items-center gap-2 notice notice-dot notice-dot-sky p-3 text-sm">
+        <div className="mb-4 flex flex-wrap items-center gap-2 notice notice-info p-3 text-sm">
           <span>Ligado à queda {linkedOutage ? `de ${formatDateTimeBR(linkedOutage.startedAt)} (${outageDurationText(linkedOutage.durationMs)})` : 'selecionada'}.</span>
           <button type="button" className="btn btn-ghost btn-sm" onClick={onUnlink}><Link2Off className="h-4 w-4" aria-hidden="true" /> Desligar</button>
         </div>
@@ -436,7 +436,7 @@ function PaperRecordForm({ products, productsError, onRetryProducts, linkedOutag
           </div>
         )}
 
-        {error && <p role="alert" className="sm:col-span-2 rounded-xl border border-rose-200 bg-rose-50 p-3 text-xs font-semibold text-rose-700">{error}</p>}
+        {error && <p role="alert" className="sm:col-span-2 rounded-xl bg-rose-50 p-3 text-xs font-semibold text-rose-700">{error}</p>}
 
         <div className="sm:col-span-2 flex flex-col-reverse gap-2 sm:flex-row sm:justify-end">
           <button type="button" className="btn btn-outline" disabled={busy !== null} onClick={() => void calculate()}>
@@ -509,7 +509,7 @@ function CloseRecordDialog({ record, initialOutcome, onCancel, onClosed }: {
           <label htmlFor="pb-close-note" className="mb-1.5 block text-xs font-bold uppercase tracking-wider text-slate-600">Observação {needsNote ? '(obrigatória)' : '(opcional)'}</label>
           <textarea id="pb-close-note" className="input min-h-[72px]" rows={2} maxLength={300} value={note} onChange={(e) => setNote(e.target.value)} />
         </div>
-        {error && <p role="alert" className="rounded-xl border border-rose-200 bg-rose-50 p-3 text-xs font-semibold text-rose-700">{error}</p>}
+        {error && <p role="alert" className="rounded-xl bg-rose-50 p-3 text-xs font-semibold text-rose-700">{error}</p>}
         <div className="flex flex-col-reverse gap-2 pt-1 sm:flex-row sm:justify-end">
           <button type="button" className="btn btn-outline" onClick={onCancel} disabled={submitting}>Cancelar</button>
           <button type="submit" className={outcome === 'USADO' ? 'btn btn-primary' : 'btn btn-danger'} disabled={!canSubmit}>

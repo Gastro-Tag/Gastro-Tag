@@ -88,7 +88,7 @@ function TotemShell() {
   const date = new Intl.DateTimeFormat('pt-BR', { weekday: 'long', day: 'numeric', month: 'long' }).format(now);
 
   return (
-    <div className="totem-root flex h-[100dvh] flex-col bg-[#F3F4F6] text-charcoal-800">
+    <div className="totem-root flex h-[100dvh] flex-col bg-white text-charcoal-800">
       <header className="flex h-16 shrink-0 items-center justify-between gap-3 border-b border-slate-200 bg-white px-3 shadow-sm sm:h-20 sm:gap-4 sm:px-5 [@media(max-height:500px)]:h-14">
         <div
           role="button"
@@ -125,10 +125,10 @@ function TotemShell() {
           onClick={openOperatorSheet}
           aria-label={operator && needsConfirm ? `Responsável: ${operator}. Toque para confirmar ou trocar.` : undefined}
           className={cn(
-            'flex h-12 min-w-0 max-w-[55%] touch-manipulation items-center gap-2 rounded-2xl border px-3 text-base font-bold active:scale-95 sm:h-14 sm:max-w-[45%] sm:gap-3 sm:px-5 sm:text-lg',
+            'flex h-12 min-w-0 max-w-[55%] touch-manipulation items-center gap-2 rounded-2xl px-3 text-base font-bold active:scale-95 sm:h-14 sm:max-w-[45%] sm:gap-3 sm:px-5 sm:text-lg',
             operator
-              ? 'border-slate-300 bg-white text-charcoal-800'
-              : 'border-brand-500 bg-white text-brand-700',
+              ? 'bg-slate-100 text-charcoal-800 active:bg-slate-200'
+              : 'bg-brand-50 text-brand-700 active:bg-brand-100',
           )}
         >
           {operator && handlerToken
@@ -140,21 +140,21 @@ function TotemShell() {
       </header>
 
       {offline && (
-        <div role="status" className="flex shrink-0 items-center gap-2 border-b border-slate-200 bg-white px-4 py-2 text-base font-bold text-slate-800 sm:text-lg">
-          <WifiOff className="h-5 w-5 shrink-0 text-amber-600" aria-hidden="true" />
+        <div role="status" className="flex shrink-0 items-center gap-3 bg-amber-50 px-4 py-2 text-base font-bold text-amber-900 sm:text-lg">
+          <WifiOff className="h-9 w-9 shrink-0 rounded-md bg-amber-600 p-2 text-white" aria-hidden="true" />
           <span className="min-w-0 flex-1">Sem rede: use a etiqueta de papel</span>
         </div>
       )}
 
       {noticeMs !== null && (
-        <div role="status" className="flex shrink-0 items-start gap-3 border-b border-slate-200 bg-white px-4 py-3 text-slate-800">
-          <WifiOff className="mt-1 h-7 w-7 shrink-0 text-amber-600" aria-hidden="true" />
+        <div role="status" className="flex shrink-0 items-start gap-3 bg-amber-50 px-4 py-3 text-amber-900">
+          <WifiOff className="h-9 w-9 shrink-0 rounded-md bg-amber-600 p-2 text-white" aria-hidden="true" />
           <p className="min-w-0 flex-1 text-lg font-bold leading-snug sm:text-xl">{outageNoticeText(noticeMs)}</p>
           <button
             type="button"
             onClick={dismissOutage}
             aria-label="Dispensar aviso"
-            className="flex h-12 w-12 shrink-0 touch-manipulation items-center justify-center rounded-xl border border-slate-400 bg-white active:scale-95"
+            className="flex h-12 w-12 shrink-0 touch-manipulation items-center justify-center rounded-xl bg-white active:bg-slate-100 active:scale-95"
           >
             <X className="h-6 w-6" aria-hidden="true" />
           </button>
@@ -218,7 +218,7 @@ function LabelTemplateChooser() {
         onClick={useKitchenDefault}
         className={cn(
           'flex min-h-[3.5rem] w-full touch-manipulation items-center gap-3 rounded-xl border px-3 py-2 text-left text-base font-bold active:scale-[0.99]',
-          source !== 'device' ? 'border-brand-500 bg-brand-50' : 'border-slate-300 bg-white',
+          source !== 'device' ? 'border-brand-500 bg-brand-50' : 'border-slate-200 bg-white',
         )}
       >
         <span className="min-w-0 flex-1">Padrão da cozinha</span>
@@ -235,7 +235,7 @@ function LabelTemplateChooser() {
             onClick={() => choose(template.id)}
             className={cn(
               'flex min-h-[3.5rem] w-full touch-manipulation items-center gap-3 rounded-xl border px-3 py-2 text-left text-base font-bold active:scale-[0.99]',
-              selected ? 'border-brand-500 bg-brand-50' : 'border-slate-300 bg-white',
+              selected ? 'border-brand-500 bg-brand-50' : 'border-slate-200 bg-white',
             )}
           >
             <span className="min-w-0 flex-1">{template.name}</span>

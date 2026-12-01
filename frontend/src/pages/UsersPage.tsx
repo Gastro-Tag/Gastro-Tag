@@ -297,7 +297,7 @@ function PseudonymizeDialog({ user, onClose, onDone }: {
         </div>
 
         {error && (
-          <p role="alert" className="rounded-xl border border-rose-200 bg-rose-50 px-3 py-2 text-sm font-semibold text-rose-700">{error}</p>
+          <p role="alert" className="rounded-xl bg-rose-50 px-3 py-2 text-sm font-semibold text-rose-700">{error}</p>
         )}
 
         <div>
@@ -372,7 +372,7 @@ function UserDialog({ dialog, isSelf, onClose, onSaved }: {
         <h2 className="text-base font-bold text-charcoal-800">{title}</h2>
 
         {error && (
-          <p role="alert" className="rounded-xl border border-rose-200 bg-rose-50 px-3 py-2 text-sm font-semibold text-rose-700">{error}</p>
+          <p role="alert" className="rounded-xl bg-rose-50 px-3 py-2 text-sm font-semibold text-rose-700">{error}</p>
         )}
 
         {showProfile && (

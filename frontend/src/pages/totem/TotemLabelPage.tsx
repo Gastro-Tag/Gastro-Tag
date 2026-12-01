@@ -325,7 +325,7 @@ export function TotemLabelPage() {
       <div className="flex items-start gap-3 sm:gap-4">
         <button
           type="button" aria-label="Voltar" onClick={() => navigate('/totem')}
-          className="flex h-14 w-14 shrink-0 touch-manipulation items-center justify-center rounded-2xl border border-slate-400 bg-white active:scale-95 sm:h-20 sm:w-20"
+          className="flex h-14 w-14 shrink-0 touch-manipulation items-center justify-center rounded-2xl bg-slate-100 active:bg-slate-200 active:scale-95 sm:h-20 sm:w-20"
         >
           <ArrowLeft className="h-7 w-7 sm:h-9 sm:w-9" />
         </button>
@@ -338,7 +338,7 @@ export function TotemLabelPage() {
         <button
           type="button" aria-label="Dividir uma etiqueta"
           onClick={() => navigate(`/totem/etiqueta/${product.id}/dividir`)}
-          className="flex h-14 shrink-0 touch-manipulation items-center justify-center gap-2 rounded-2xl border border-slate-400 bg-white px-3 text-base font-bold text-slate-700 active:scale-95 sm:h-20 sm:px-5 sm:text-xl"
+          className="flex h-14 shrink-0 touch-manipulation items-center justify-center gap-2 rounded-2xl bg-slate-100 active:bg-slate-200 px-3 text-base font-bold text-slate-700 active:scale-95 sm:h-20 sm:px-5 sm:text-xl"
         >
           <Scissors className="h-6 w-6 sm:h-8 sm:w-8" />
           <span className="hidden sm:inline">Dividir uma etiqueta</span>
@@ -347,8 +347,8 @@ export function TotemLabelPage() {
       </div>
 
       {expiredLots.length > 0 && (
-        <div role="alert" className="flex items-start gap-3 rounded-2xl border border-rose-200 bg-rose-50 p-3 text-base font-bold text-rose-800 sm:p-4 sm:text-lg">
-          <AlertTriangle className="mt-0.5 h-6 w-6 shrink-0" />
+        <div role="alert" className="flex items-start gap-3 rounded-2xl bg-rose-50 p-3 text-base font-bold text-rose-800 sm:p-4 sm:text-lg">
+          <AlertTriangle className="h-9 w-9 shrink-0 rounded-md bg-rose-600 p-2 text-white" />
           <span className="min-w-0 break-words">
             {expiredLots.map((item) => `Lote ${item.code} venceu em ${formatBR(item.expiryDate)}`).join('; ')}. Não use: descarte.
           </span>
@@ -395,15 +395,15 @@ export function TotemLabelPage() {
       </div>
 
       {selectedPreview?.status === 'error' && selectedPreview.code === RULE_REQUIRED_CODE && (
-        <div role="alert" className="flex items-start gap-3 rounded-2xl border border-rose-300 bg-rose-50 p-4 text-xl font-extrabold leading-snug text-rose-800 sm:p-5 sm:text-2xl">
+        <div role="alert" className="flex items-start gap-3 rounded-2xl bg-rose-50 p-4 text-xl font-extrabold leading-snug text-rose-800 sm:p-5 sm:text-2xl">
           <AlertTriangle className="mt-1 h-8 w-8 shrink-0" aria-hidden="true" />
           <span className="min-w-0 break-words">{selectedPreview.message}</span>
         </div>
       )}
 
       {selectedPreview?.status === 'ok' && selectedPreview.data.cappedByOriginalExpiry && (
-        <div className="flex items-start gap-3 rounded-2xl border border-slate-200 bg-white p-3 text-base font-semibold text-slate-800 sm:p-4 sm:text-lg">
-          <AlertTriangle className="mt-0.5 h-6 w-6 shrink-0 text-amber-600" />
+        <div className="flex items-start gap-3 rounded-2xl bg-amber-50 p-3 text-base font-semibold text-amber-900 sm:p-4 sm:text-lg">
+          <AlertTriangle className="h-9 w-9 shrink-0 rounded-md bg-amber-600 p-2 text-white" />
           <span className="min-w-0">
             Data limitada pela validade original do fabricante ({formatBR(selectedPreview.data.originalExpiryDate)}).
           </span>
@@ -411,9 +411,9 @@ export function TotemLabelPage() {
       )}
 
       {expiryWarning && (
-        <div role="alert" className="rounded-2xl border border-slate-200 bg-white p-4 sm:p-5">
-          <div className="flex items-start gap-3 text-xl font-extrabold leading-snug text-slate-800 sm:text-2xl">
-            <AlertTriangle className="mt-1 h-8 w-8 shrink-0 text-amber-600" aria-hidden="true" />
+        <div role="alert" className="rounded-2xl bg-amber-50 p-4 sm:p-5">
+          <div className="flex items-start gap-3 text-xl font-extrabold leading-snug text-amber-900 sm:text-2xl">
+            <AlertTriangle className="h-11 w-11 shrink-0 rounded-md bg-amber-600 p-2.5 text-white" aria-hidden="true" />
             <span className="min-w-0 break-words">{expiryWarningText(expiryWarning, typedExpiry)}</span>
           </div>
           {expiryPending ? (
@@ -431,8 +431,8 @@ export function TotemLabelPage() {
       )}
 
       {selectedPreview?.status === 'ok' && !selectedPreview.data.rule.validated && (
-        <div role="alert" className="flex items-start gap-3 rounded-2xl border border-slate-200 bg-white p-3 text-base font-semibold text-slate-800 sm:p-4 sm:text-lg">
-          <AlertTriangle className="mt-0.5 h-6 w-6 shrink-0 text-amber-600" />
+        <div role="alert" className="flex items-start gap-3 rounded-2xl bg-amber-50 p-3 text-base font-semibold text-amber-900 sm:p-4 sm:text-lg">
+          <AlertTriangle className="h-9 w-9 shrink-0 rounded-md bg-amber-600 p-2 text-white" />
           <span className="min-w-0">Prazo do cadastro do produto, sem regra validada.</span>
         </div>
       )}
@@ -471,13 +471,13 @@ export function TotemLabelPage() {
       </div>
 
       {submitError && (
-        <div role="alert" className="flex items-start gap-3 rounded-2xl border border-rose-200 bg-rose-50 p-3 text-base font-bold text-rose-800 sm:p-4 sm:text-lg">
-          <AlertTriangle className="mt-0.5 h-6 w-6 shrink-0" />
+        <div role="alert" className="flex items-start gap-3 rounded-2xl bg-rose-50 p-3 text-base font-bold text-rose-800 sm:p-4 sm:text-lg">
+          <AlertTriangle className="h-9 w-9 shrink-0 rounded-md bg-rose-600 p-2 text-white" />
           <span className="min-w-0 break-words">{submitError}</span>
         </div>
       )}
 
-      <div className="sticky bottom-0 -mx-3 mt-auto bg-gradient-to-t from-[#F3F4F6] via-[#F3F4F6] to-transparent px-3 pb-3 pt-3 sm:-mx-5 sm:px-5 sm:pb-5 sm:pt-4">
+      <div className="sticky bottom-0 -mx-3 mt-auto bg-gradient-to-t from-white via-white to-transparent px-3 pb-3 pt-3 sm:-mx-5 sm:px-5 sm:pb-5 sm:pt-4">
         {bannerText && <div className="mb-2"><PreviewErrorBanner message={bannerText} /></div>}
         <LabelTemplateStatus large className="mb-2 [@media(max-height:500px)]:mb-1" />
         <button
@@ -602,14 +602,13 @@ function SourceButton({ selected, title, subtitle, badge, onClick }: {
       aria-pressed={selected}
       className={cn(
         'flex min-h-[72px] min-w-0 touch-manipulation items-center gap-3 rounded-2xl border px-3 py-2 text-left active:scale-[0.98] sm:min-h-[88px] sm:gap-4 sm:px-5 sm:py-3',
-        selected ? 'border-brand-500 bg-brand-50' : 'border-slate-300 bg-white',
+        selected ? 'border-brand-500 bg-brand-50' : 'border-slate-200 bg-white',
       )}
     >
       <CalendarDays className={cn('h-7 w-7 shrink-0 sm:h-8 sm:w-8', selected ? 'text-brand-600' : 'text-slate-500')} />
       <span className="min-w-0 flex-1">
         {badge && (
-          <span className="mb-1 flex items-center gap-1.5 text-sm font-bold uppercase tracking-wide text-amber-700 sm:text-base">
-            <span aria-hidden="true" className="h-2.5 w-2.5 shrink-0 rounded-full bg-amber-500" />
+          <span className="mb-1 inline-block rounded-md bg-amber-50 px-2 py-0.5 text-sm font-bold uppercase tracking-wide text-amber-800 sm:text-base">
             {badge}
           </span>
         )}
@@ -633,7 +632,7 @@ function StorageCard({ type, temp, suggested, selected, state, waiting, onSelect
       aria-pressed={selected}
       className={cn(
         'relative flex min-h-[150px] min-w-0 touch-manipulation flex-col justify-between rounded-3xl border p-4 text-left shadow-card transition-transform active:scale-[0.98] sm:min-h-[210px] sm:p-6',
-        selected ? 'border-brand-500 bg-brand-50' : 'border-slate-300 bg-white',
+        selected ? 'border-brand-500 bg-brand-50' : 'border-slate-200 bg-white',
       )}
     >
       {selected && (
@@ -683,7 +682,7 @@ function StorageCard({ type, temp, suggested, selected, state, waiting, onSelect
 /** Faixa vermelha logo acima do botão fixo do rodapé: o erro da prévia (ex.: temperatura fora da regra) não pode passar despercebido. */
 export function PreviewErrorBanner({ message }: { message: string }) {
   return (
-    <div role="alert" className="flex items-start gap-3 rounded-2xl border border-rose-600 bg-rose-600 p-4 text-lg font-extrabold leading-snug text-white sm:p-5 sm:text-2xl">
+    <div role="alert" className="flex items-start gap-3 rounded-2xl bg-rose-600 p-4 text-lg font-extrabold leading-snug text-white sm:p-5 sm:text-2xl">
       <AlertTriangle className="mt-0.5 h-7 w-7 shrink-0 sm:h-9 sm:w-9" aria-hidden="true" />
       <span className="min-w-0 break-words">{message}</span>
     </div>
@@ -700,7 +699,7 @@ export function TempButton({ suggested, confirmed, range, onClick }: {
       onClick={onClick}
       className={cn(
         'flex min-h-[72px] min-w-0 touch-manipulation items-center gap-3 rounded-2xl border bg-white px-4 py-2 text-left active:scale-[0.98] sm:min-h-[84px] sm:gap-4 sm:px-5 sm:py-3',
-        isConfirmed ? 'border-slate-300' : 'border-dashed border-amber-500',
+        isConfirmed ? 'border-slate-200' : 'border-dashed border-amber-500',
       )}
     >
       <span className={cn('shrink-0', isConfirmed ? 'text-emerald-600' : 'text-amber-600')}>
@@ -731,7 +730,7 @@ export function FieldButton({ icon, label, value, onClick, warn }: {
       onClick={onClick}
       className={cn(
         'flex min-h-[72px] min-w-0 touch-manipulation items-center gap-3 rounded-2xl border bg-white px-4 py-2 text-left active:scale-[0.98] sm:min-h-[84px] sm:gap-4 sm:px-5 sm:py-3',
-        warn ? 'border-dashed border-brand-500' : 'border-slate-300',
+        warn ? 'border-dashed border-brand-500' : 'border-slate-200',
       )}
     >
       <span className={cn('shrink-0', warn ? 'text-brand-600' : 'text-slate-500')}>{icon}</span>

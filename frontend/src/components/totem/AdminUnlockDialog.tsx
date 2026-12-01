@@ -38,7 +38,7 @@ export function AdminUnlockDialog({ onUnlock, onCancel }: { onUnlock: () => void
         </div>
 
         {error && (
-          <p role="alert" className="rounded-xl border border-rose-200 bg-rose-50 px-4 py-2.5 text-base font-bold text-rose-700">
+          <p role="alert" className="rounded-xl bg-rose-50 px-4 py-2.5 text-base font-bold text-rose-700">
             {error}
           </p>
         )}
