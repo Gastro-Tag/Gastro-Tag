@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import {
+  ACTION_PENDING_LABEL, CORRECTIVE_ACTIONS, CORRECTIVE_ACTION_LABEL, correctiveActionLabel, correctiveQuestionText, isActionPending, normalizeCorrectiveNote, pendingTodayText, withoutActionText, isBeforeActionFeature, recordedActionText,
   countMissingToday, equipmentRangeText, isReadingOutOfRange, missingToday, outOfRangeConfirmText, outOfRangeMessage,
   parseReading, readingInitialValue, validateEquipmentForm,
 } from './equipment';
@@ -77,5 +78,52 @@ describe('validateEquipmentForm', () => {
   it('recusa mínima maior que a máxima', () => {
     expect(validateEquipmentForm({ ...base, min: '6', max: '5' }).ok).toBe(false);
     expect(validateEquipmentForm({ ...base, min: '5', max: '5' }).ok).toBe(true);
+  });
+});
+
+describe('ação corretiva', () => {
+  it('tem os 4 rótulos pt-BR na ordem do contrato', () => {
+    expect(CORRECTIVE_ACTIONS.map((a) => CORRECTIVE_ACTION_LABEL[a])).toEqual([
+      'Ajustei o termostato', 'Transferi os itens', 'Descartei os itens', 'Chamei a manutenção',
+    ]);
+    expect(correctiveActionLabel('TRANSFERI_ITENS')).toBe('Transferi os itens');
+    expect(correctiveActionLabel(null)).toBeNull();
+    expect(correctiveActionLabel('NOVA')).toBe('NOVA');
+    expect(ACTION_PENDING_LABEL).toBe('Ação pendente');
+  });
+  it('pendente só se fora da faixa e sem ação', () => {
+    expect(isActionPending({ outOfRange: true, correctiveAction: null })).toBe(true);
+    expect(isActionPending({ outOfRange: true })).toBe(true);
+    expect(isActionPending({ outOfRange: true, correctiveAction: 'DESCARTEI_ITENS' })).toBe(false);
+    expect(isActionPending({ outOfRange: false, correctiveAction: null })).toBe(false);
+  });
+  it('leitura de antes do recurso não é pendente', () => {
+    expect(isActionPending({ outOfRange: true, correctiveAction: null, correctiveActionExpected: false })).toBe(false);
+    expect(isActionPending({ outOfRange: true, correctiveAction: null, correctiveActionExpected: true })).toBe(true);
+    expect(isBeforeActionFeature({ outOfRange: true, correctiveAction: null, correctiveActionExpected: false })).toBe(true);
+    expect(isBeforeActionFeature({ outOfRange: true, correctiveAction: null })).toBe(false);
+  });
+  it('avisa quando a ação devolvida não é a tocada', () => {
+    expect(recordedActionText('TRANSFERI_ITENS', 'TRANSFERI_ITENS')).toBe('Transferi os itens');
+    expect(recordedActionText('TRANSFERI_ITENS', 'DESCARTEI_ITENS')).toBe('Transferi os itens (registrada antes)');
+    expect(recordedActionText('TRANSFERI_ITENS')).toBe('Transferi os itens');
+  });
+  it('monta a pergunta do totem', () => {
+    expect(correctiveQuestionText(7.5, 2, 5)).toBe('7,5 °C está fora da faixa (2 a 5 °C). O que você fez?');
+    expect(correctiveQuestionText(-10, -25, -18)).toBe('−10 °C está fora da faixa (−25 a −18 °C). O que você fez?');
+  });
+  it('normaliza a observação', () => {
+    expect(normalizeCorrectiveNote('  ')).toEqual({ ok: true, value: undefined });
+    expect(normalizeCorrectiveNote(' porta aberta ')).toEqual({ ok: true, value: 'porta aberta' });
+    expect(normalizeCorrectiveNote('a'.repeat(200))).toEqual({ ok: true, value: 'a'.repeat(200) });
+    expect(normalizeCorrectiveNote('a'.repeat(201)).ok).toBe(false);
+  });
+  it('textos de contador', () => {
+    expect(withoutActionText(0)).toBeNull();
+    expect(withoutActionText(undefined)).toBeNull();
+    expect(withoutActionText(3)).toBe('3 sem ação');
+    expect(pendingTodayText(1)).toBe('1 leitura sem ação, registre no painel');
+    expect(pendingTodayText(2)).toBe('2 leituras sem ação, registre no painel');
+    expect(pendingTodayText(0)).toBeNull();
   });
 });

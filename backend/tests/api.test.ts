@@ -4185,6 +4185,218 @@ describe('temperatura dos equipamentos', () => {
     const history = await getReadings({ equipmentId: equipment.id });
     expect(history.body.data.map((row: { id: string }) => row.id)).toEqual([reading.body.data.id]);
   });
+
+  describe('ação corretiva', () => {
+    const postAction = (readingId: string, body: object = {}, token = operatorAuth) =>
+      request(app).post(`/api/equipment/readings/${readingId}/corrective-action`).set('Authorization', token)
+        .send({ correctiveAction: 'AJUSTEI_TERMOSTATO', responsibleName: 'Cozinheira da tarde', ...body });
+    const emptyAction = { correctiveAction: null, correctiveNote: null, correctiveActionAt: null, correctiveActionByName: null };
+    /** A conta que registrou a ação fica só no banco; a resposta não a expõe. */
+    const storedActionUser = async (id: string) =>
+      (await prisma.temperatureReading.findUniqueOrThrow({ where: { id } })).correctiveActionUserId;
+
+    it('stores an out-of-range reading without action as pending, never refusing it', async () => {
+      await setEnabled(true).expect(200);
+      const equipment = await createEquipment({ minTemperature: 0, maxTemperature: 5 });
+      const res = await postReading(equipment.id, { temperature: 9 });
+      expect(res.status).toBe(201);
+      expect(res.body.data).toMatchObject({ outOfRange: true, ...emptyAction, correctiveActionExpected: true });
+      expect(res.body.data).not.toHaveProperty('correctiveActionUserId');
+      const inside = await postReading(equipment.id, { temperature: 3 });
+      expect(inside.body.data).toMatchObject({ outOfRange: false, ...emptyAction });
+    });
+
+    it('stores the action sent with an out-of-range reading, with the reading time and responsible', async () => {
+      await setEnabled(true).expect(200);
+      const equipment = await createEquipment({ minTemperature: 0, maxTemperature: 5 });
+      const res = await postReading(equipment.id, {
+        temperature: 8, correctiveAction: 'TRANSFERI_ITENS', correctiveNote: '  para a câmara 2  ',
+      });
+      expect(res.status).toBe(201);
+      expect(res.body.data).toMatchObject({
+        outOfRange: true, correctiveAction: 'TRANSFERI_ITENS', correctiveNote: 'para a câmara 2',
+        correctiveActionByName: 'Cozinheira da manhã',
+      });
+      expect(res.body.data.correctiveActionAt).toBe(res.body.data.readAt);
+      expect(await storedActionUser(res.body.data.id)).toBe(operatorId);
+
+      // Nota vazia vira null; enum inválido e nota sem ação são recusados como formato inválido.
+      const blank = await postReading(equipment.id, { temperature: 8, correctiveAction: 'CHAMEI_MANUTENCAO', correctiveNote: '   ' });
+      expect(blank.status).toBe(201);
+      expect(blank.body.data).toMatchObject({ correctiveAction: 'CHAMEI_MANUTENCAO', correctiveNote: null });
+      const badEnum = await postReading(equipment.id, { temperature: 8, correctiveAction: 'REZEI' });
+      expect(badEnum.status).toBe(422);
+      expect(badEnum.body.error.message).toContain('Ação corretiva inválida');
+      expect((await postReading(equipment.id, { temperature: 8, correctiveNote: 'sem ação' })).status).toBe(422);
+      expect((await postReading(equipment.id, {
+        temperature: 8, correctiveAction: 'DESCARTEI_ITENS', correctiveNote: 'x'.repeat(201),
+      })).status).toBe(422);
+    });
+
+    it('ignores the action on a reading inside the range', async () => {
+      await setEnabled(true).expect(200);
+      const equipment = await createEquipment({ minTemperature: 0, maxTemperature: 5 });
+      const res = await postReading(equipment.id, { temperature: 4, correctiveAction: 'AJUSTEI_TERMOSTATO', correctiveNote: 'nada' });
+      expect(res.status).toBe(201);
+      expect(res.body.data).toMatchObject({ outOfRange: false, ...emptyAction });
+      expect(await storedActionUser(res.body.data.id)).toBeNull();
+    });
+
+    it('returns the original reading on an idempotent resend, even with another action', async () => {
+      await setEnabled(true).expect(200);
+      const equipment = await createEquipment({ minTemperature: 0, maxTemperature: 5 });
+      const requestId = randomUUID();
+      const first = await postReading(equipment.id, { requestId, temperature: 9 });
+      expect(first.status).toBe(201);
+      const resent = await postReading(equipment.id, { requestId, temperature: 9, correctiveAction: 'DESCARTEI_ITENS' });
+      expect(resent.status).toBe(200);
+      expect(resent.body.data).toMatchObject({ id: first.body.data.id, ...emptyAction });
+      expect(await prisma.temperatureReading.count({ where: { equipmentId: equipment.id } })).toBe(1);
+    });
+
+    it('records a later action: 200, idempotent 200, 409, 422 in range, 404, HANDLER_INVALID', async () => {
+      await setEnabled(true).expect(200);
+      const equipment = await createEquipment({ minTemperature: 0, maxTemperature: 5 });
+      const pending = await postReading(equipment.id, { temperature: 9 });
+      const readingId = pending.body.data.id as string;
+
+      const invalid = await postAction(readingId, { handlerToken: 'nao-e-um-token' });
+      expect(invalid.status).toBe(401);
+      expect(invalid.body.error.code).toBe('HANDLER_INVALID');
+      // Operador sem token e sem nome: recusado (só o ADMIN usa o nome da conta).
+      const noName = await postAction(readingId, { responsibleName: undefined });
+      expect(noName.status).toBe(422);
+      expect(noName.body.error.message).toBe('Informe o nome do responsável.');
+      expect((await postAction(readingId, { correctiveAction: 'OUTRA' })).status).toBe(422);
+      expect((await postAction(readingId, { correctiveAction: undefined })).status).toBe(422);
+      expect((await postAction(readingId, { extra: true })).status).toBe(422);
+      expect((await postAction('nao-e-id')).status).toBe(422);
+      expect((await request(app).post(`/api/equipment/readings/${readingId}/corrective-action`)
+        .send({ correctiveAction: 'AJUSTEI_TERMOSTATO', responsibleName: 'Sem login' })).status).toBe(401);
+
+      // Não depende do registro ligado: a pendência antiga pode ser fechada com o módulo desligado.
+      await setEnabled(false).expect(200);
+      const done = await postAction(readingId, { correctiveNote: 'baixei para 2' });
+      expect(done.status).toBe(200);
+      expect(done.body.data).toMatchObject({
+        id: readingId, correctiveAction: 'AJUSTEI_TERMOSTATO', correctiveNote: 'baixei para 2',
+        correctiveActionByName: 'Cozinheira da tarde',
+        responsibleName: 'Cozinheira da manhã', temperature: 9, outOfRange: true,
+      });
+      expect(await storedActionUser(readingId)).toBe(operatorId);
+      expect(Date.parse(done.body.data.correctiveActionAt)).not.toBeNaN();
+
+      // Mesma ação e nota: 200 com a leitura como está (mesmo com token inválido, nada muda).
+      const again = await postAction(readingId, { correctiveNote: 'baixei para 2', handlerToken: 'nao-e-um-token' });
+      expect(again.status).toBe(200);
+      expect(again.body.data.correctiveActionAt).toBe(done.body.data.correctiveActionAt);
+      // Outra ação, ou a mesma com outra nota: 409.
+      const other = await postAction(readingId, { correctiveAction: 'CHAMEI_MANUTENCAO' });
+      expect(other.status).toBe(409);
+      expect(other.body.error.code).toBe('CORRECTIVE_ACTION_EXISTS');
+      expect((await postAction(readingId, { correctiveNote: 'outra nota' })).status).toBe(409);
+      expect((await postAction(readingId)).status).toBe(409); // sem nota ≠ com nota
+      // Operador sem nome nem token: a ordem do contrato vem antes (200 repetição, 409 outra ação).
+      expect((await postAction(readingId, { correctiveNote: 'baixei para 2', responsibleName: undefined })).status).toBe(200);
+      expect((await postAction(readingId, { correctiveAction: 'CHAMEI_MANUTENCAO', responsibleName: undefined })).status).toBe(409);
+
+      await setEnabled(true).expect(200);
+      const inside = await postReading(equipment.id, { temperature: 3 });
+      const inRange = await postAction(inside.body.data.id);
+      expect(inRange.status).toBe(422);
+      expect(inRange.body.error.code).toBe('READING_IN_RANGE');
+      const missing = await postAction(randomUUID());
+      expect(missing.status).toBe(404);
+      // Sem nome nem token, o 404 e o 422 dentro da faixa ainda vêm primeiro.
+      expect((await postAction(randomUUID(), { responsibleName: undefined })).status).toBe(404);
+      expect((await postAction(inside.body.data.id, { responsibleName: undefined })).body.error.code).toBe('READING_IN_RANGE');
+    });
+
+    it('uses the PIN operator or, for an ADMIN without a name, the account name', async () => {
+      await setEnabled(true).expect(200);
+      const equipment = await createEquipment({ minTemperature: 0, maxTemperature: 5 });
+      const verified = await request(app).post('/api/totem/operators/verify').set('Authorization', operatorAuth)
+        .set('X-Forwarded-For', '198.51.100.143').send({ userId: pinUserId, pin: '2468' });
+      expect(verified.status).toBe(200);
+      const first = await postReading(equipment.id, { temperature: 9 });
+      const withToken = await postAction(first.body.data.id, { handlerToken: verified.body.data.handlerToken, responsibleName: 'Ignorado' });
+      expect(withToken.status).toBe(200);
+      expect(withToken.body.data.correctiveActionByName).toBe(pinUserName);
+
+      const second = await postReading(equipment.id, { temperature: 9 });
+      const byAdmin = await postAction(second.body.data.id, { correctiveAction: 'DESCARTEI_ITENS', responsibleName: undefined }, asAdmin());
+      expect(byAdmin.status).toBe(200);
+      expect(byAdmin.body.data).toMatchObject({
+        correctiveAction: 'DESCARTEI_ITENS', correctiveNote: null,
+        correctiveActionByName: 'Teste de integração',
+      });
+      expect(await storedActionUser(second.body.data.id)).toBe(userId);
+    });
+
+    it('does not overwrite an action registered by a concurrent request', async () => {
+      await setEnabled(true).expect(200);
+      const equipment = await createEquipment({ minTemperature: 0, maxTemperature: 5 });
+      const pending = await postReading(equipment.id, { temperature: 9 });
+      const results = await Promise.all([
+        postAction(pending.body.data.id, { correctiveAction: 'AJUSTEI_TERMOSTATO' }),
+        postAction(pending.body.data.id, { correctiveAction: 'CHAMEI_MANUTENCAO' }),
+      ]);
+      expect(results.map((res) => res.status).sort()).toEqual([200, 409]);
+      const winner = results.find((res) => res.status === 200)!;
+      const stored = await prisma.temperatureReading.findUniqueOrThrow({ where: { id: pending.body.data.id } });
+      expect(stored.correctiveAction).toBe(winner.body.data.correctiveAction);
+    });
+
+    it('does not count readings older than the feature as pending, but still accepts an action for them', async () => {
+      await setEnabled(true).expect(200);
+      const equipment = await createEquipment({ minTemperature: 0, maxTemperature: 5 });
+      const legacy = await postReading(equipment.id, { temperature: 9 });
+      expect(legacy.body.data.correctiveActionExpected).toBe(true);
+      // Simula uma leitura anterior à migração (o banco grava false nas antigas).
+      await prisma.temperatureReading.update({ where: { id: legacy.body.data.id }, data: { correctiveActionExpected: false } });
+
+      const board = await getToday();
+      const item = board.body.data.find((row: { id: string }) => row.id === equipment.id);
+      expect(item).toMatchObject({ outOfRangeToday: 1, pendingActionToday: 0 });
+      expect(item.lastReading).toMatchObject({ outOfRange: true, correctiveAction: null, correctiveActionExpected: false });
+      const period = await getReadings({ equipmentId: equipment.id });
+      expect(period.body.meta).toMatchObject({ total: 1, outOfRange: 1, withoutAction: 0 });
+      expect(period.body.data[0]).toMatchObject({ correctiveActionExpected: false, correctiveAction: null });
+
+      const done = await postAction(legacy.body.data.id, { correctiveAction: 'AJUSTEI_TERMOSTATO', responsibleName: undefined }, asAdmin());
+      expect(done.status).toBe(200);
+      expect(done.body.data).toMatchObject({ correctiveAction: 'AJUSTEI_TERMOSTATO', correctiveActionExpected: false });
+    });
+
+    it('counts pending actions in today and in the period meta', async () => {
+      await setEnabled(true).expect(200);
+      const equipment = await createEquipment({ minTemperature: 0, maxTemperature: 5 });
+      const old = await postReading(equipment.id, { temperature: 9 }); // pendente, mas de ontem
+      await moveReading(old.body.data.id, 1);
+      await postReading(equipment.id, { temperature: 9 }).expect(201); // pendente hoje
+      await postReading(equipment.id, { temperature: 9, correctiveAction: 'AJUSTEI_TERMOSTATO' }).expect(201);
+      const later = await postReading(equipment.id, { temperature: 10 });
+      await postReading(equipment.id, { temperature: 3, correctiveAction: 'AJUSTEI_TERMOSTATO' }).expect(201); // dentro: ignorada
+      await postAction(later.body.data.id, { correctiveAction: 'TRANSFERI_ITENS' }).expect(200);
+      const last = await postReading(equipment.id, { temperature: 11, correctiveAction: 'CHAMEI_MANUTENCAO', correctiveNote: 'técnico às 15h' });
+
+      const board = await getToday();
+      const item = board.body.data.find((row: { id: string }) => row.id === equipment.id);
+      expect(item).toMatchObject({ readingsToday: 5, outOfRangeToday: 4, pendingActionToday: 1 });
+      expect(item.lastReading).toMatchObject({
+        temperature: 11, outOfRange: true, correctiveAction: 'CHAMEI_MANUTENCAO', correctiveNote: 'técnico às 15h',
+        correctiveActionByName: 'Cozinheira da manhã', correctiveActionAt: last.body.data.readAt,
+      });
+
+      const period = await getReadings({ equipmentId: equipment.id, from: daysFromToday(-1), to: today() });
+      expect(period.body.meta).toMatchObject({ total: 6, outOfRange: 5, withoutAction: 2 });
+      const onlyToday = await getReadings({ equipmentId: equipment.id, from: today(), to: today() });
+      expect(onlyToday.body.meta).toMatchObject({ total: 5, outOfRange: 4, withoutAction: 1 });
+      const row = period.body.data.find((reading: { id: string }) => reading.id === later.body.data.id);
+      expect(row).toMatchObject({ correctiveAction: 'TRANSFERI_ITENS', correctiveActionByName: 'Cozinheira da tarde' });
+      expect(typeof row.correctiveActionAt).toBe('string');
+    });
+  });
 });
 
 describe('armazenamento em temperatura ambiente', () => {

@@ -3,7 +3,7 @@ import { AlertTriangle, Pencil, Plus, Power, Thermometer } from 'lucide-react';
 import { equipmentApi, settingsApi } from '@/services';
 import { extractError } from '@/services/api';
 import type {
-  AppSettings, Equipment, EquipmentReadingRow, EquipmentReadingsMeta, EquipmentToday, TemperatureStorageType,
+  AppSettings, CorrectiveAction, Equipment, EquipmentReadingRow, EquipmentReadingsMeta, EquipmentToday, TemperatureStorageType,
 } from '@/types';
 import { ConfirmDialog } from '@/components/ui/ConfirmDialog';
 import { LoadError } from '@/components/ui/LoadError';
@@ -13,7 +13,9 @@ import { useToastContext } from '@/components/ui/Toast';
 import { shiftDate, useKitchenInfo } from '@/hooks/useKitchenInfo';
 import { formatDateTimeBR } from '@/utils/date';
 import {
-  EQUIPMENT_STORAGE_LABEL, NO_READING_TODAY, equipmentRangeText, missingToday, validateEquipmentForm,
+  ACTION_PENDING_LABEL, CORRECTIVE_ACTIONS, CORRECTIVE_ACTION_LABEL, CORRECTIVE_NOTE_MAX, EQUIPMENT_STORAGE_LABEL, NO_READING_TODAY,
+  correctiveActionLabel, equipmentRangeText, isActionPending, isBeforeActionFeature, missingToday, normalizeCorrectiveNote, pendingTodayText,
+  validateEquipmentForm, withoutActionText,
 } from '@/utils/equipment';
 import { formatTemperatureShort } from '@/utils/temperature';
 import { cn } from '@/utils/cn';
@@ -193,7 +195,7 @@ export function EquipmentPage() {
         )}
       </section>
 
-      <History equipment={equipment ?? []} kitchenToday={kitchen?.kitchenToday ?? null} />
+      <History equipment={equipment ?? []} kitchenToday={kitchen?.kitchenToday ?? null} onActionSaved={() => void loadToday()} />
 
       {editing && (
         <EquipmentFormModal
@@ -260,6 +262,21 @@ function TodayBoard({ items, error, onRetry }: { items: EquipmentToday[] | null;
                     ) : (
                       !missingToday(item) && <span className="text-slate-600">—</span>
                     )}
+                    {item.lastReading?.outOfRange && item.lastReading.correctiveAction && (
+                      <div className="mt-0.5 text-xs text-slate-700">
+                        Ação: <strong>{correctiveActionLabel(item.lastReading.correctiveAction)}</strong>
+                        {item.lastReading.correctiveActionByName ? ` · ${item.lastReading.correctiveActionByName}` : ''}
+                      </div>
+                    )}
+                    {pendingTodayText(item.pendingActionToday) && (
+                      <span className="mt-1 badge badge-expired font-bold">
+                        <AlertTriangle className="h-3.5 w-3.5" aria-hidden="true" /> {ACTION_PENDING_LABEL}
+                        <span className="font-semibold">· {pendingTodayText(item.pendingActionToday)}</span>
+                      </span>
+                    )}
+                    {item.pendingActionToday === undefined && item.lastReading && isActionPending(item.lastReading) && (
+                      <span className="mt-1 badge badge-expired font-bold">{ACTION_PENDING_LABEL}</span>
+                    )}
                   </td>
                   <td className="py-2 pr-3 text-right font-bold">{item.readingsToday}</td>
                   <td className="py-2 text-right">
@@ -278,7 +295,9 @@ function TodayBoard({ items, error, onRetry }: { items: EquipmentToday[] | null;
 }
 
 // ── Histórico ────────────────────────────────────────────
-function History({ equipment, kitchenToday }: { equipment: Equipment[]; kitchenToday: string | null }) {
+function History({ equipment, kitchenToday, onActionSaved }: { equipment: Equipment[]; kitchenToday: string | null; onActionSaved: () => void }) {
+  const { toast } = useToastContext();
+  const [registering, setRegistering] = useState<EquipmentReadingRow | null>(null);
   const [from, setFrom] = useState('');
   const [to, setTo] = useState('');
   const [equipmentId, setEquipmentId] = useState('');
@@ -356,19 +375,23 @@ function History({ equipment, kitchenToday }: { equipment: Equipment[]; kitchenT
                 {meta.outOfRange} fora da faixa
               </span>
             )}
+            {withoutActionText(meta.withoutAction) && (
+              <span className="ml-2 badge badge-expiring font-bold">{withoutActionText(meta.withoutAction)}</span>
+            )}
           </p>
           {rows.length === 0 ? (
             <p className="mt-2 rounded-xl border border-dashed border-slate-300 p-6 text-center text-sm text-slate-500">Nenhuma leitura neste período.</p>
           ) : (
             <div className="mt-2 overflow-x-auto">
-              <table className="w-full min-w-[720px] text-left text-sm">
+              <table className="w-full min-w-[900px] text-left text-sm">
                 <thead className="text-xs font-bold uppercase text-slate-500">
                   <tr>
                     <th className="py-2 pr-3">Data e hora</th>
                     <th className="py-2 pr-3">Equipamento</th>
                     <th className="py-2 pr-3">Temperatura</th>
                     <th className="py-2 pr-3">Faixa no momento</th>
-                    <th className="py-2">Responsável</th>
+                    <th className="py-2 pr-3">Responsável</th>
+                    <th className="py-2">Ação corretiva</th>
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-slate-100">
@@ -387,7 +410,36 @@ function History({ equipment, kitchenToday }: { equipment: Equipment[]; kitchenT
                         {row.outOfRange && <span className="ml-2 rounded-full bg-rose-600 px-2 py-0.5 text-xs font-bold text-white">Fora da faixa</span>}
                       </td>
                       <td className="py-2 pr-3 text-slate-600">{equipmentRangeText(row.minTemperature, row.maxTemperature)}</td>
-                      <td className="py-2 text-slate-600">{row.responsibleName ?? '—'}</td>
+                      <td className="py-2 pr-3 text-slate-600">{row.responsibleName ?? '—'}</td>
+                      <td className="py-2 text-slate-700">
+                        {row.correctiveAction ? (
+                          <div>
+                            <div className="font-semibold">{correctiveActionLabel(row.correctiveAction)}</div>
+                            {row.correctiveNote && <div className="break-words text-xs text-slate-600">{row.correctiveNote}</div>}
+                            {(row.correctiveActionByName || row.correctiveActionAt) && (
+                              <div className="text-xs text-slate-500">
+                                {[row.correctiveActionByName, row.correctiveActionAt ? formatDateTimeBR(row.correctiveActionAt) : null].filter(Boolean).join(' · ')}
+                              </div>
+                            )}
+                          </div>
+                        ) : isActionPending(row) ? (
+                          <div className="flex flex-wrap items-center gap-2">
+                            <span className="badge badge-expired font-bold">Pendente</span>
+                            <button type="button" className="btn btn-outline btn-sm" aria-label={`Registrar ação da leitura de ${formatDateTimeBR(row.readAt)}`} onClick={() => setRegistering(row)}>
+                              Registrar ação
+                            </button>
+                          </div>
+                        ) : isBeforeActionFeature(row) ? (
+                          <div className="flex flex-wrap items-center gap-2">
+                            <span className="text-slate-500" title="Antes do registro de ação">—<span className="ml-1 text-xs">Antes do registro de ação</span></span>
+                            <button type="button" className="btn btn-ghost btn-sm text-xs text-slate-500" aria-label={`Registrar ação da leitura de ${formatDateTimeBR(row.readAt)}`} onClick={() => setRegistering(row)}>
+                              Registrar ação
+                            </button>
+                          </div>
+                        ) : (
+                          <span className="text-slate-400">—</span>
+                        )}
+                      </td>
                     </tr>
                   ))}
                 </tbody>
@@ -396,7 +448,91 @@ function History({ equipment, kitchenToday }: { equipment: Equipment[]; kitchenT
           )}
         </>
       )}
+
+      {registering && (
+        <CorrectiveActionModal
+          reading={registering}
+          onClose={() => setRegistering(null)}
+          onSaved={() => {
+            setRegistering(null);
+            toast('Ação corretiva registrada.', 'success');
+            if (!periodInvalid) void load({ from, to, equipmentId });
+            onActionSaved();
+          }}
+        />
+      )}
     </section>
+  );
+}
+
+// ── Registrar ação corretiva ─────────────────────────────
+function CorrectiveActionModal({ reading, onClose, onSaved }: {
+  reading: EquipmentReadingRow; onClose: () => void; onSaved: () => void;
+}) {
+  const [action, setAction] = useState<CorrectiveAction | null>(null);
+  const [note, setNote] = useState('');
+  const [error, setError] = useState('');
+  const [busy, setBusy] = useState(false);
+
+  async function save() {
+    if (busy) return;
+    if (!action) { setError('Escolha a ação que foi feita.'); return; }
+    const normalized = normalizeCorrectiveNote(note);
+    if (!normalized.ok) { setError(normalized.error); return; }
+    setBusy(true);
+    setError('');
+    try {
+      // Sem responsável: no painel o servidor usa o nome da conta (ADMIN).
+      await equipmentApi.addCorrectiveAction(reading.id, {
+        correctiveAction: action,
+        ...(normalized.value ? { correctiveNote: normalized.value } : {}),
+      });
+      onSaved();
+    } catch (err) {
+      setError(extractError(err));
+      setBusy(false);
+    }
+  }
+
+  return (
+    <Modal title="Registrar ação" onClose={onClose} busy={busy} widthClass="max-w-lg">
+      <form className="space-y-4" noValidate onSubmit={(event) => { event.preventDefault(); void save(); }}>
+        <p className="text-sm text-slate-700">
+          {reading.equipmentName ?? reading.equipment?.name ?? 'Equipamento'}: <strong>{formatTemperatureShort(reading.temperature)}</strong>
+          {' '}(faixa {equipmentRangeText(reading.minTemperature, reading.maxTemperature)}) em {formatDateTimeBR(reading.readAt)}.
+        </p>
+        <fieldset>
+          <legend className="mb-2 text-xs font-bold text-slate-500">O que foi feito?</legend>
+          <div className="grid gap-2 sm:grid-cols-2">
+            {CORRECTIVE_ACTIONS.map((item) => (
+              <label
+                key={item}
+                className={cn(
+                  'flex min-h-[44px] cursor-pointer items-center gap-2 rounded-xl border px-3 py-2 text-sm font-semibold',
+                  action === item ? 'border-brand-500 bg-brand-50 text-charcoal-800' : 'border-slate-200 text-slate-700',
+                )}
+              >
+                <input type="radio" name="corrective-action" className="h-4 w-4" checked={action === item} disabled={busy} onChange={() => setAction(item)} />
+                {CORRECTIVE_ACTION_LABEL[item]}
+              </label>
+            ))}
+          </div>
+        </fieldset>
+        <div>
+          <label htmlFor="corr-note" className="mb-1 block text-xs font-bold text-slate-500">Observação (opcional)</label>
+          <textarea id="corr-note" className="input min-h-[80px]" maxLength={CORRECTIVE_NOTE_MAX} value={note} disabled={busy} onChange={(e) => setNote(e.target.value)} />
+          <p className="mt-1 text-right text-xs text-slate-500">{note.length}/{CORRECTIVE_NOTE_MAX}</p>
+        </div>
+        <p className="text-xs text-slate-500">O registro fica no nome da sua conta, com a data e a hora de agora.</p>
+        {error && <p role="alert" className="rounded-xl bg-rose-50 px-3 py-2 text-sm font-semibold text-rose-700">{error}</p>}
+        <div className="flex justify-end gap-2">
+          <button type="button" className="btn btn-outline" disabled={busy} onClick={onClose}>Cancelar</button>
+          <button type="submit" className="btn btn-primary" disabled={busy}>
+            {busy ? <Spinner size="sm" className="text-white" /> : <span>Registrar</span>}
+          </button>
+        </div>
+      </form>
+    </Modal>
   );
 }
 

@@ -1,19 +1,21 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
+import axios from 'axios';
 import { useNavigate } from 'react-router';
 import {
   AlertTriangle, ArrowLeft, CheckCircle2, RefreshCw, Refrigerator, Snowflake, Thermometer, X,
 } from 'lucide-react';
 import { equipmentApi } from '@/services';
-import { extractError } from '@/services/api';
-import type { EquipmentToday } from '@/types';
+import { extractError, extractErrorCode } from '@/services/api';
+import type { CorrectiveAction, EquipmentToday } from '@/types';
 import { Spinner } from '@/components/ui/Spinner';
 import { KeyboardSheet } from '@/components/totem/KeyboardSheet';
 import { Centered } from '@/pages/totem/TotemLabelPage';
 import { useTotemStore } from '@/store/totemStore';
 import { formatDateTimeBR } from '@/utils/date';
 import {
-  NO_READING_TODAY, READING_INVALID_MESSAGE, equipmentRangeText, isReadingOutOfRange, missingToday, outOfRangeConfirmText,
-  outOfRangeMessage, parseReading, readingInitialValue,
+  CORRECTIVE_ACTIONS, CORRECTIVE_ACTION_LABEL, NO_READING_TODAY, READING_INVALID_MESSAGE, correctiveQuestionText,
+  equipmentRangeText, isReadingOutOfRange, missingToday, outOfRangeMessage, parseReading, pendingTodayText, recordedActionText,
+  readingInitialValue,
 } from '@/utils/equipment';
 import { isHandlerInvalid } from '@/utils/handler';
 import { useConfirmOperator } from '@/hooks/useConfirmOperator';
@@ -22,7 +24,8 @@ import { getHandlerToken, getOperator } from '@/utils/totem';
 import { formatTemperatureShort } from '@/utils/temperature';
 import { cn } from '@/utils/cn';
 
-type Notice = { text: string; tone: 'ok' | 'error' | 'alert' };
+/** `pending`: leitura fora da faixa gravada sem ação (corrida); o aviso oferece as 4 ações. */
+type Notice = { text: string; tone: 'ok' | 'error' | 'alert'; pending?: { readingId: string; error: string } };
 
 /** "Temperaturas": uma leitura medida por equipamento. Registro separado da etiqueta; nunca sugere valor. */
 export function TotemEquipmentPage() {
@@ -41,6 +44,7 @@ export function TotemEquipmentPage() {
   const [confirmOut, setConfirmOut] = useState<{ temperature: number; error: string } | null>(null);
   const [requests] = useState(() => createRequestKeeper('gastrotag:requestId:totem-equipment'));
   const [sending, setSending] = useState(false);
+  const [sendingAction, setSendingAction] = useState<CorrectiveAction | null>(null);
   const lock = useRef(false);
 
   const load = useCallback(async () => {
@@ -89,22 +93,23 @@ export function TotemEquipmentPage() {
     return guard(() => send(temperature));
   }
 
-  async function confirmOutOfRange() {
+  async function confirmOutOfRange(action: CorrectiveAction) {
     if (!confirmOut) return;
     const { temperature } = confirmOut;
     // A pergunta do responsável vem DEPOIS da leitura fora da faixa e acima dela (z-70): sem folhas escondidas.
     await guard(async () => {
-      const error = await send(temperature);
+      const error = await send(temperature, action);
       if (error) setConfirmOut((current) => (current ? { ...current, error } : current));
     });
   }
 
-  async function send(temperature: number): Promise<string | void> {
+  async function send(temperature: number, correctiveAction?: CorrectiveAction): Promise<string | void> {
     if (lock.current || !selected) return;
     const responsible = getOperator();
     if (!responsible) { setConfirmOut(null); syncOperator(); openOperatorSheet(); return 'Informe o responsável antes de registrar.'; }
     lock.current = true;
     setSending(true);
+    setSendingAction(correctiveAction ?? null);
     const equipment = selected;
     try {
       // Com PIN confirmado, o servidor usa o operador do token; sem ele, o nome do turno.
@@ -113,15 +118,30 @@ export function TotemEquipmentPage() {
       const { data } = await equipmentApi.addReading(equipment.id, {
         temperature,
         ...who,
+        ...(correctiveAction ? { correctiveAction } : {}),
         requestId: requests.idFor({ equipmentId: equipment.id, temperature, ...who }),
       });
       requests.reset();
       const reading = data.data;
       setConfirmOut(null);
       setSelected(null);
-      setNotice(reading.outOfRange
-        ? { tone: 'alert', text: `${equipment.name}: ${formatTemperatureShort(reading.temperature)}. ${outOfRangeMessage(reading.minTemperature, reading.maxTemperature)}` }
-        : { tone: 'ok', text: `${equipment.name}: ${formatTemperatureShort(reading.temperature)} registrada.` });
+      const done = `${equipment.name}: ${formatTemperatureShort(reading.temperature)}`;
+      if (!reading.outOfRange) {
+        setNotice({ tone: 'ok', text: `${done} registrada.` });
+      } else if (reading.correctiveAction) {
+        // O servidor manda a ação gravada (num reenvio pode ser a de antes, não a tocada agora).
+        setNotice({
+          tone: 'alert',
+          text: `${done}. ${outOfRangeMessage(reading.minTemperature, reading.maxTemperature)}. Ação registrada: ${recordedActionText(reading.correctiveAction, correctiveAction)}.`,
+        });
+      } else {
+        // Corrida: a faixa mudou entre a tela e o servidor (ou a ação não veio). A leitura existe; pergunta a ação no aviso.
+        setNotice({
+          tone: 'alert',
+          text: `${done}. ${outOfRangeMessage(reading.minTemperature, reading.maxTemperature)}. O que você fez?`,
+          pending: { readingId: reading.id, error: '' },
+        });
+      }
       void load();
     } catch (err) {
       if (isHandlerInvalid(err)) {
@@ -138,7 +158,50 @@ export function TotemEquipmentPage() {
     } finally {
       lock.current = false;
       setSending(false);
+      setSendingAction(null);
     }
+  }
+
+  /** Registra a ação de uma leitura já gravada fora da faixa (aviso vermelho). Fechar sem escolher deixa pendente no painel. */
+  async function pickPendingAction(action: CorrectiveAction) {
+    const pending = notice?.pending;
+    if (!pending) return;
+    await guard(async () => {
+      if (lock.current) return;
+      const responsible = getOperator();
+      if (!responsible) { syncOperator(); openOperatorSheet(); return; }
+      lock.current = true;
+      setSending(true);
+      setSendingAction(action);
+      try {
+        const token = getHandlerToken();
+        const who = token ? { handlerToken: token } : { responsibleName: responsible };
+        await equipmentApi.addCorrectiveAction(pending.readingId, { correctiveAction: action, ...who });
+        setNotice({ tone: 'ok', text: `Ação registrada: ${CORRECTIVE_ACTION_LABEL[action]}.` });
+        void load();
+      } catch (err) {
+        const message = extractError(err);
+        if (isHandlerInvalid(err)) {
+          // Mantém o aviso com a mensagem e reabre a folha do responsável (invalidateOperator).
+          invalidateOperator();
+          setNotice((current) => (current?.pending ? { ...current, pending: { ...current.pending, error: message } } : current));
+          return;
+        }
+        const code = extractErrorCode(err);
+        if (code === 'CORRECTIVE_ACTION_EXISTS' || code === 'READING_IN_RANGE' || (axios.isAxiosError(err) && err.response?.status === 404)) {
+          // Nada mais a fazer nesta leitura: fecha o pendente, sem botões que nunca dão certo.
+          setNotice({ tone: 'error', text: code === 'CORRECTIVE_ACTION_EXISTS' ? 'Ação já registrada para esta leitura.' : message });
+          void load();
+          return;
+        }
+        // Rede e outros erros: o aviso continua, com a mensagem, para tentar de novo.
+        setNotice((current) => (current?.pending ? { ...current, pending: { ...current.pending, error: message } } : current));
+      } finally {
+        lock.current = false;
+        setSending(false);
+        setSendingAction(null);
+      }
+    });
   }
 
   const header = (
@@ -198,8 +261,19 @@ export function TotemEquipmentPage() {
           {notice.tone === 'ok'
             ? <CheckCircle2 className="h-9 w-9 shrink-0 rounded-md bg-emerald-600 p-2 text-white" />
             : <AlertTriangle className={cn('shrink-0', notice.tone === 'alert' ? 'mt-0.5 h-8 w-8 sm:h-10 sm:w-10' : 'h-9 w-9 rounded-lg bg-rose-600 p-2 text-white')} />}
-          <span className="min-w-0 flex-1 break-words">{notice.text}</span>
-          <button type="button" aria-label="Fechar aviso" onClick={() => setNotice(null)} className="p-1"><X className="h-6 w-6" /></button>
+          <div className="min-w-0 flex-1">
+            <span className="break-words">{notice.text}</span>
+            {notice.pending && (
+              <div className="mt-4">
+                {notice.pending.error && (
+                  <p role="alert" className="mb-3 rounded-xl bg-white px-3 py-2 text-base font-bold text-rose-700">{notice.pending.error}</p>
+                )}
+                <ActionButtons disabled={sending} busyAction={sendingAction} onPick={(action) => void pickPendingAction(action)} tone="onRed" />
+                <p className="mt-3 text-base font-bold text-rose-50">Se fechar sem escolher, a ação fica pendente no painel.</p>
+              </div>
+            )}
+          </div>
+          <button type="button" aria-label="Fechar aviso" onClick={() => setNotice(null)} disabled={sending} className="p-1"><X className="h-6 w-6" /></button>
         </div>
       )}
 
@@ -245,23 +319,47 @@ export function TotemEquipmentPage() {
             <div className="flex items-start gap-3">
               <AlertTriangle className="mt-1 h-9 w-9 shrink-0 text-rose-600" aria-hidden="true" />
               <p className="min-w-0 flex-1 break-words text-2xl font-extrabold leading-snug text-rose-800 sm:text-3xl">
-                {outOfRangeConfirmText(confirmOut.temperature, selected.minTemperature, selected.maxTemperature)}
+                {correctiveQuestionText(confirmOut.temperature, selected.minTemperature, selected.maxTemperature)}
               </p>
             </div>
             {confirmOut.error && (
               <p role="alert" className="mt-3 rounded-xl bg-rose-50 px-3 py-2 text-base font-bold text-rose-700">{confirmOut.error}</p>
             )}
-            <div className="mt-5 flex gap-3">
-              <button type="button" onClick={() => setConfirmOut(null)} disabled={sending} className="btn btn-outline h-16 flex-1 touch-manipulation text-lg font-extrabold sm:h-20 sm:text-xl">
-                Corrigir
-              </button>
-              <button type="button" onClick={() => void confirmOutOfRange()} disabled={sending} className="btn btn-accent h-16 flex-[2] touch-manipulation text-lg font-extrabold sm:h-20 sm:text-xl">
-                {sending ? <Spinner size="md" className="text-white" /> : 'Confirmar leitura'}
-              </button>
+            <p className="mt-2 text-base font-medium text-slate-600">Escolha a ação para gravar a leitura.</p>
+            <div className="mt-4">
+              <ActionButtons disabled={sending} busyAction={sendingAction} onPick={(action) => void confirmOutOfRange(action)} tone="onWhite" />
             </div>
+            <button type="button" onClick={() => setConfirmOut(null)} disabled={sending} className="btn btn-outline mt-3 h-16 w-full touch-manipulation text-lg font-extrabold sm:h-20 sm:text-xl">
+              Corrigir leitura
+            </button>
           </div>
         </div>
       )}
+    </div>
+  );
+}
+
+/** As 4 ações corretivas em botões grandes (2 colunas no tablet, 1 no celular). */
+function ActionButtons({ onPick, disabled, busyAction = null, tone }: {
+  onPick: (action: CorrectiveAction) => void; disabled: boolean; busyAction?: CorrectiveAction | null; tone: 'onWhite' | 'onRed';
+}) {
+  return (
+    <div aria-busy={disabled} className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+      {CORRECTIVE_ACTIONS.map((action) => (
+        <button
+          key={action}
+          type="button"
+          onClick={() => onPick(action)}
+          disabled={disabled}
+          className={cn(
+            'flex min-h-[64px] touch-manipulation items-center justify-center rounded-2xl px-3 py-3 text-center text-lg font-extrabold transition-transform active:scale-95 disabled:opacity-60 sm:min-h-[80px] sm:text-xl',
+            tone === 'onWhite' ? 'btn-accent btn' : 'bg-white text-rose-800 active:bg-rose-50',
+          )}
+        >
+          {busyAction === action && <Spinner size="sm" className={cn('mr-2', tone === 'onWhite' ? 'text-white' : 'text-rose-800')} />}
+          {CORRECTIVE_ACTION_LABEL[action]}
+        </button>
+      ))}
     </div>
   );
 }
@@ -296,6 +394,11 @@ function EquipmentCard({ item, onPress }: { item: EquipmentToday; onPress: () =>
             Última: <span className="text-2xl font-extrabold">{formatTemperatureShort(last.temperature)}</span>
             {' · '}{formatDateTimeBR(last.readAt)}{last.responsibleName ? ` · ${last.responsibleName}` : ''}
             {last.outOfRange ? ' · fora da faixa' : ''}
+          </span>
+        )}
+        {pendingTodayText(item.pendingActionToday) && (
+          <span className="rounded-md bg-rose-50 px-2.5 py-1 text-base font-bold text-rose-700">
+            Ação pendente: {pendingTodayText(item.pendingActionToday)}
           </span>
         )}
         {!missing && item.outOfRangeToday > 0 && (

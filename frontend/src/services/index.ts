@@ -8,7 +8,7 @@ import type {
   DashboardStats,
   ContingencyOutage, ContingencyOutagesResponse, ContingencyRecordDTO, ContingencyPreview, ContingencyRecord, ContingencyCloseDTO,
   DueLabelsResult, KitchenInfo, LabelMetrics, LabelMetricsParams, LabelReport, LabelExportParams, TotemOperator, VerifyOperatorResult,
-  Equipment, EquipmentInput, EquipmentReading, EquipmentReadingDTO, EquipmentReadingRow, EquipmentReadingsMeta, EquipmentToday,
+  CorrectiveActionDTO, Equipment, EquipmentInput, EquipmentReading, EquipmentReadingDTO, EquipmentReadingRow, EquipmentReadingsMeta, EquipmentToday,
 } from '@/types';
 import type { LabelTemplateId } from '@/utils/labelTemplates';
 import { exportFilename } from '@/utils/titular';
@@ -267,6 +267,10 @@ export const equipmentApi = {
   /** 201 na criação, 200 no reenvio com o mesmo `requestId`. */
   addReading: (id: string, data: EquipmentReadingDTO) =>
     api.post<ApiResponse<EquipmentReading>>(`/equipment/${id}/readings`, data),
+
+  /** Registra a ação de uma leitura fora da faixa já gravada. 200 se a mesma ação já estava; 409 `CORRECTIVE_ACTION_EXISTS` se era outra. */
+  addCorrectiveAction: (readingId: string, data: CorrectiveActionDTO) =>
+    api.post<ApiResponse<EquipmentReading>>(`/equipment/readings/${readingId}/corrective-action`, data),
 
   today: () =>
     api.get<ApiResponse<EquipmentToday[]>>('/equipment/today'),
