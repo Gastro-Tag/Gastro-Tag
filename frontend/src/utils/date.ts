@@ -61,3 +61,15 @@ export function daysBetween(fromIso: string, toIso: string): number {
   const [ty, tm, td] = toIso.slice(0, 10).split('-').map(Number);
   return Math.round((Date.UTC(ty, tm - 1, td) - Date.UTC(fy, fm - 1, fd)) / 86_400_000);
 }
+
+const WEEKDAYS_SHORT = ['DOM', 'SEG', 'TER', 'QUA', 'QUI', 'SEX', 'SÁB'] as const;
+
+/** Dia da semana (3 letras maiúsculas) de uma data YYYY-MM-DD, calendário UTC, sem depender do fuso do aparelho. Vazio se inválida. */
+export function weekdayShort(iso: string): string {
+  const match = /^(\d{4})-(\d{2})-(\d{2})/.exec(iso ?? '');
+  if (!match) return '';
+  const [y, m, d] = [Number(match[1]), Number(match[2]), Number(match[3])];
+  const date = new Date(Date.UTC(y, m - 1, d));
+  if (date.getUTCFullYear() !== y || date.getUTCMonth() !== m - 1 || date.getUTCDate() !== d) return '';
+  return WEEKDAYS_SHORT[date.getUTCDay()];
+}

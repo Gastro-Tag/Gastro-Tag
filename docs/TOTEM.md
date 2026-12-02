@@ -91,6 +91,30 @@ Sem `--kiosk-printing` o Chrome mostra o diálogo de impressão e exige um toque
 
 **Saída do totem:** segure o logo por ~1,5 s e confirme com e-mail e senha de um administrador para abrir o menu (painel ou encerrar sessão). O menu fecha sozinho após 60 s sem toque. O painel continua na sessão do totem: para gerenciar produtos e usuários, encerre a sessão e entre com a conta de administrador.
 
+## Configurar a impressora
+
+Ajustes no diálogo de impressão do navegador. A mesma ajuda aparece em "Como configurar a impressora", no painel (Regras › Ajustes da cozinha) e no menu do administrador do totem, e muda conforme o modelo que vale no aparelho.
+
+**Modelos térmicos (100×60, 60×40, 50×30):**
+
+- **Papel do driver:** o mesmo tamanho do rolo de etiquetas (por exemplo, 60 × 40 mm).
+- **Margens:** "Nenhuma".
+- **Escala:** 100% ou "Padrão" (não use "Ajustar à página").
+- **Cabeçalhos e rodapés:** desligados.
+- Deixe a impressora de etiquetas como **impressora padrão** do aparelho.
+- No totem, o Chrome aberto com `--kiosk-printing` imprime sem mostrar o diálogo.
+
+**Folha A4 / comum (9 cm):**
+
+- **Papel:** A4 (ou o papel comum da impressora).
+- **Margens:** "Padrão".
+- **Escala:** 100% ou "Padrão" (não use "Ajustar à página").
+- **Cabeçalhos e rodapés:** desligados.
+
+O botão **Imprimir teste** (nos dois lugares acima) imprime uma etiqueta fictícia ("TESTE — NÃO USAR") no modelo que vale no aparelho; o modelo e a origem dele aparecem ao lado ("Sai no modelo: ..."). A data da etiqueta de teste é o dia da cozinha (fuso America/Manaus) mais 2. A impressão de teste não grava nada e não chama o servidor para imprimir (a tela só lê o padrão da cozinha, como já faz). Ainda não houve teste em impressora térmica física: confira a etiqueta de teste em papel antes de usar.
+
+Em todos os modelos, ao lado da data de descarte (no 60×40, na linha do "Descartar em") sai um bloco preto com o dia da semana do descarte (DOM, SEG, TER, QUA, QUI, SEX, SÁB). Ele é desenhado como imagem e sai mesmo com "gráficos de fundo" desligado.
+
 ## Limitações conhecidas
 
 - O PIN é opcional: sem ele, o responsável é só um **nome digitado**, sem prova de quem operou. O PIN confirma o operador, mas não é autenticação forte (4 a 6 dígitos, com limite de tentativas).

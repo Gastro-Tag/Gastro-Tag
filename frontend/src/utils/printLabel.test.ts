@@ -1,7 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import type { Label } from '@/types';
-import { PRINTING_CLASS, compactLabel, fullLabel, printLabel } from './printLabel';
-import { getLabelTemplate } from './labelTemplates';
+import { PRINTING_CLASS, boxFits, buildTestLabel, compactLabel, discardLineFits, fullLabel, printLabel, printTestLabel, weekdayBlock } from './printLabel';
+import { getLabelTemplate, saveLabelTemplateId, clearLabelTemplateId } from './labelTemplates';
 
 const base = {
   id: '1', shortCode: 'AB12CD', productId: 'p', userId: 'u', lot: 'L1', openedAt: '2026-11-17',
@@ -169,5 +169,114 @@ describe('Refrigerado e Congelado seguem iguais nos 4 modelos', () => {
   it('50x30: "Refrig. 4,0 °C" e "Congel. -18,0 °C"', () => {
     expect(compactLabel(base, t('t50x30'), '/logo.png')).toContain('<div><dd>Refrig. 4,0 °C</dd></div>');
     expect(compactLabel(congelado, t('t50x30'), '/logo.png')).toContain('<div><dd>Congel. -18,0 °C</dd></div>');
+  });
+});
+
+describe('dia da semana do descarte', () => {
+  // base.discardAt = 2026-11-20 (sexta-feira)
+  const all = () => [fullLabel(base, '/logo.png'), ...['t100x60', 't60x40', 't50x30'].map((id) => compactLabel(base, t(id), '/logo.png'))];
+
+  it('aparece nos 4 modelos, em SVG, ao lado da data', () => {
+    for (const html of all()) {
+      expect(html).toContain('<strong>20/11/2026</strong>');
+      expect(html).toContain('<svg class="pt-wd print-wd"');
+      expect(html).toContain('>SEX</text>');
+    }
+  });
+  it('o preto e o texto branco são SVG (conteúdo), não background CSS', () => {
+    const block = weekdayBlock('2026-11-20');
+    expect(block).toContain('<rect width="30" height="20" rx="1.5" fill="#000"/>');
+    expect(block).toContain('fill="#fff"');
+    expect(block).not.toContain('background');
+    expect(block).not.toContain('style=');
+  });
+  it('mostra o dia do descarte, não o da abertura', () => {
+    const html = compactLabel({ ...base, openedAt: '2026-11-17', discardAt: '2026-11-21' } as Label, t('t60x40'), '/logo.png');
+    expect(html).toContain('>SÁB</text>');
+    expect(html).not.toContain('>TER</text>');
+  });
+  it('data inválida não gera bloco e a etiqueta continua saindo', () => {
+    expect(weekdayBlock('xx')).toBe('');
+    expect(compactLabel({ ...base, discardAt: 'xx' } as Label, t('t50x30'), '/logo.png')).not.toContain('<svg');
+  });
+  it('mantém a escala e o piso da data (--pt-scale / --pt-ds)', () => {
+    expect(compactLabel(base, t('t50x30'), '/logo.png', { scale: 0.6, dateScale: 14 / 16 })).toContain('--pt-scale:0.6;--pt-ds:0.875');
+  });
+});
+
+describe('Imprimir teste', () => {
+  beforeEach(() => {
+    document.body.innerHTML = '<div id="root"></div><div id="print-root"></div>';
+    vi.restoreAllMocks();
+    clearLabelTemplateId();
+  });
+
+  it('monta a etiqueta fictícia com descarte em hoje + 2', () => {
+    const label = buildTestLabel(new Date(Date.UTC(2026, 11, 2, 15, 0)));
+    expect(label.openedAt).toBe('2026-12-02');
+    expect(label.discardAt).toBe('2026-12-04');
+    expect(label.productName).toBe('TESTE — NÃO USAR');
+    expect(label.lot).toBe('TESTE');
+    expect(label.shortCode).toBe('TESTE');
+    expect(label.responsibleName).toBe('Teste de impressão');
+    expect(label.ruleId).toBeNull();
+  });
+  it('virada de mês e ano', () => {
+    expect(buildTestLabel(new Date(Date.UTC(2026, 11, 30, 15))).discardAt).toBe('2027-01-01');
+  });
+  it('usa o dia da cozinha (America/Manaus), não o do aparelho', () => {
+    // 02:00 UTC de 03/12 ainda é 02/12 em Manaus (UTC-4)
+    expect(buildTestLabel(new Date(Date.UTC(2026, 11, 3, 2, 0))).openedAt).toBe('2026-12-02');
+    expect(buildTestLabel(new Date(Date.UTC(2026, 11, 3, 5, 0))).openedAt).toBe('2026-12-03');
+  });
+  it('imprime no modelo vigente e não chama a API', () => {
+    const fetchSpy = vi.spyOn(globalThis, 'fetch').mockImplementation(() => Promise.reject(new Error('rede')));
+    const xhrSpy = vi.spyOn(XMLHttpRequest.prototype, 'open');
+    const printSpy = vi.spyOn(window, 'print').mockImplementation(() => {});
+    saveLabelTemplateId('t60x40');
+    printTestLabel();
+    const html = document.getElementById('print-root')!.innerHTML;
+    expect(printSpy).toHaveBeenCalledTimes(1);
+    expect(html).toContain('print-t60x40');
+        expect(html).toContain('NÃO USAR');
+    expect(fetchSpy).not.toHaveBeenCalled();
+    expect(xhrSpy).not.toHaveBeenCalled();
+    window.dispatchEvent(new Event('afterprint'));
+    clearLabelTemplateId();
+  });
+  it('sem modelo escolhido sai em A4', () => {
+    vi.spyOn(window, 'print').mockImplementation(() => {});
+    printTestLabel();
+    expect(document.getElementById('print-root')!.innerHTML).toContain('print-label');
+    expect(document.getElementById('print-root')!.innerHTML).not.toContain('print-thermal');
+    window.dispatchEvent(new Event('afterprint'));
+  });
+});
+
+describe('60x40: bloco na linha do "Descartar em"', () => {
+  it('a data fica sozinha na linha própria e o bloco no topo', () => {
+    const html = compactLabel(base, t('t60x40'), '/logo.png');
+    expect(html).toContain('<div class="pt-dtop"><span>Descartar em</span><svg');
+    expect(html).toContain('<div class="pt-dline"><strong>20/11/2026</strong></div>');
+  });
+});
+
+describe('checagem de largura da linha do descarte', () => {
+  it('boxFits respeita o padding da faixa', () => {
+    expect(boxFits({ left: 10, right: 190 }, { left: 0, right: 200 }, 10, 10)).toBe(true);
+    expect(boxFits({ left: 6, right: 212 }, { left: 0, right: 204 }, 8, 8)).toBe(false);
+    expect(boxFits({ left: 8, right: 197 }, { left: 0, right: 204 }, 8, 8)).toBe(false);
+  });
+  it('discardLineFits compara os retângulos da linha e da faixa', () => {
+    document.body.innerHTML = compactLabel(base, t('t60x40'), '/logo.png');
+    const band = document.querySelector('.pt-discard') as HTMLElement;
+    const line = document.querySelector('.pt-dline') as HTMLElement;
+    band.style.paddingLeft = '8px'; band.style.paddingRight = '8px';
+    const rect = (left: number, right: number) => () => ({ left, right }) as DOMRect;
+    band.getBoundingClientRect = rect(0, 204);
+    line.getBoundingClientRect = rect(8, 196);
+    expect(discardLineFits(document.querySelector('article') as HTMLElement)).toBe(true);
+    line.getBoundingClientRect = rect(4, 208);
+    expect(discardLineFits(document.querySelector('article') as HTMLElement)).toBe(false);
   });
 });

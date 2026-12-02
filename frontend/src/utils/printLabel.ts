@@ -1,5 +1,5 @@
 import type { Label, RuleSourceType } from '@/types';
-import { formatBR } from './date';
+import { formatBR, weekdayShort } from './date';
 import { getLabelTemplate, loadLabelTemplateId, type LabelTemplate } from './labelTemplates';
 
 export function esc(value: unknown): string {
@@ -82,6 +82,18 @@ function fractionLine(label: Label, short: boolean): string {
   return `Fracionado de ${esc(code)}${day}`;
 }
 
+/**
+ * Bloco preto com o dia da semana do descarte. É SVG inline (conteúdo), não `background`: com "gráficos de fundo"
+ * desligado no navegador o preto ainda sai e o texto branco continua legível. Vazio se a data for inválida.
+ */
+export function weekdayBlock(discardAt: string): string {
+  const day = weekdayShort(discardAt);
+  if (!day) return '';
+  return `<svg class="pt-wd print-wd" viewBox="0 0 30 20" role="img" aria-label="${esc(day)}" xmlns="http://www.w3.org/2000/svg">`
+    + `<rect width="30" height="20" rx="1.5" fill="#000"/>`
+    + `<text x="15" y="14" text-anchor="middle" font-family="Arial, sans-serif" font-weight="700" font-size="11" fill="#fff">${esc(day)}</text></svg>`;
+}
+
 function storageLabel(label: Label): string {
   if (label.storageType === 'AMBIENTE') return 'Ambiente';
   return label.storageType === 'REFRIGERADO' ? 'Refrigerado' : 'Congelado';
@@ -121,7 +133,7 @@ export function fullLabel(label: Label, logo: string): string {
         </dl>
         <div class="print-discard">
           <span>Descartar em</span>
-          <strong>${esc(formatBR(label.discardAt))}</strong>
+          <div class="pt-dline"><strong>${esc(formatBR(label.discardAt))}</strong>${weekdayBlock(label.discardAt)}</div>
         </div>
         <p class="print-rule">Prazo aplicado: ${esc(label.shelfLifeDays ?? '—')} dias. Fonte: ${esc(source)}.</p>
         ${label.parent ? `<p class="print-cap">${fractionLine(label, false)}</p>` : ''}
@@ -168,7 +180,11 @@ export function compactLabel(label: Label, template: LabelTemplate, logo: string
   const fraction = parentCap + (!minimal && label.parent ? `<p class="pt-cap">${fractionLine(label, !full)}</p>` : '');
   const open = `class="print-label print-thermal print-${template.id}${grow ? ' pt-grow' : ''}" style="--pt-scale:${scale};--pt-ds:${dateScale}"`;
   const title = `<h1 style="font-size:max(6pt, calc(${nameSize}pt * var(--pt-scale, 1)))">${esc(name)}</h1>`;
-  const discard = `<div class="pt-discard"><span>Descartar em</span><strong>${esc(formatBR(label.discardAt))}</strong></div>`;
+  const dateHtml = `<strong>${esc(formatBR(label.discardAt))}</strong>`;
+  // 60×40: a data (22 pt) ocupa a largura toda; o bloco do dia vai na linha do "Descartar em". Nos demais, ao lado da data.
+  const discard = template.variant === 'short'
+    ? `<div class="pt-discard"><div class="pt-dtop"><span>Descartar em</span>${weekdayBlock(label.discardAt)}</div><div class="pt-dline">${dateHtml}</div></div>`
+    : `<div class="pt-discard"><span>Descartar em</span><div class="pt-dline">${dateHtml}${weekdayBlock(label.discardAt)}</div></div>`;
   if (!full) {
     const temp = esc(label.storageTemp);
     // 50×30: armazenamento e validade do fabricante dividem uma linha de duas colunas.
@@ -221,6 +237,25 @@ export function compactLabel(label: Label, template: LabelTemplate, logo: string
     </article>`;
 }
 
+/** Retângulos mínimos para a checagem de largura (testável sem layout real). */
+interface Box { left: number; right: number }
+
+/** O conteúdo cabe na área útil (sem o padding) da faixa? Tolerância de 0,5 px. */
+export function boxFits(inner: Box, outer: Box, paddingLeft: number, paddingRight: number): boolean {
+  return inner.left >= outer.left + paddingLeft - 0.5 && inner.right <= outer.right - paddingRight + 0.5;
+}
+
+/** A linha data + dia da semana cabe dentro da faixa do descarte? (O excesso ficaria escondido no padding do article.) */
+export function discardLineFits(article: HTMLElement): boolean {
+  const band = article.querySelector<HTMLElement>('.pt-discard');
+  const line = article.querySelector<HTMLElement>('.pt-dline');
+  if (!band || !line) return true;
+  const style = getComputedStyle(band);
+  const a = band.getBoundingClientRect();
+  const b = line.getBoundingClientRect();
+  return boxFits(b, a, parseFloat(style.paddingLeft) || 0, parseFloat(style.paddingRight) || 0);
+}
+
 interface CompactFit { options: CompactOptions }
 
 // Mede a etiqueta térmica fora da tela e reduz a escala da fonte até caber na altura.
@@ -241,7 +276,7 @@ function fitCompact(label: Label, template: LabelTemplate, logo: string): Compac
       stage.innerHTML = compactLabel(label, template, logo, { scale, storage, dateScale });
       const article = stage.firstElementChild as HTMLElement;
       article.style.height = 'auto';
-      if (article.getBoundingClientRect().height <= maxHeight + 0.5 && article.scrollWidth <= article.clientWidth + 1) return scale;
+      if (article.getBoundingClientRect().height <= maxHeight + 0.5 && article.scrollWidth <= article.clientWidth + 1 && discardLineFits(article)) return scale;
     }
     return null;
   };
@@ -306,4 +341,31 @@ export function printLabel(labelOrLabels: Label | Label[], logoUrl: string | nul
     cleanup();
     throw error;
   }
+}
+
+const TEST_DAYS_AHEAD = 2;
+
+// Dia da cozinha (mesmo fuso do formatDateTimeBR): en-CA formata como YYYY-MM-DD.
+const KITCHEN_DAY = new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Manaus', year: 'numeric', month: '2-digit', day: '2-digit' });
+
+function kitchenToday(now: Date): string {
+  return KITCHEN_DAY.format(now);
+}
+
+/** Etiqueta fictícia só para testar a impressora; nunca vai à API. A data é o dia da cozinha (America/Manaus). */
+export function buildTestLabel(now: Date = new Date()): Label {
+  const today = kitchenToday(now);
+  const discard = new Date(Date.UTC(Number(today.slice(0, 4)), Number(today.slice(5, 7)) - 1, Number(today.slice(8, 10)) + TEST_DAYS_AHEAD))
+    .toISOString().slice(0, 10);
+  return {
+    id: 'teste', shortCode: 'TESTE', productId: 'teste', userId: 'teste', lot: 'TESTE',
+    openedAt: today, discardAt: discard, storageType: 'REFRIGERADO', storageTemp: '4,0 °C',
+    productName: 'TESTE — NÃO USAR', productBrand: 'Etiqueta de teste', responsibleName: 'Teste de impressão',
+    shelfLifeDays: TEST_DAYS_AHEAD, ruleId: null, rule: null, printCount: 0, createdAt: today, status: 'ATIVA',
+  } as unknown as Label;
+}
+
+/** Imprime a etiqueta de teste no modelo vigente (exceção do aparelho > padrão da cozinha > A4). Sem chamada à API. */
+export function printTestLabel(): void {
+  printLabel(buildTestLabel(), null);
 }

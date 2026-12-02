@@ -19,6 +19,7 @@ import { useToastContext } from '@/components/ui/Toast';
 import { formatBR, formatDateTimeBR } from '@/utils/date';
 import { formatTemperatureRange } from '@/utils/temperature';
 import { cn } from '@/utils/cn';
+import { PrintTestPanel } from '@/components/labels/PrintTestPanel';
 import { LABEL_TEMPLATES, setKitchenLabelTemplate, type LabelTemplateId } from '@/utils/labelTemplates';
 import { EXPIRY_MONTHS_MAX, EXPIRY_MONTHS_MIN, parseExpiryMonths, toastAvisoValidade } from '@/utils/expiryWarning';
 import { RULES_TABS, nextRulesTab, parseRulesTab, showBlockingBadge, type RulesTab } from '@/utils/rulesTabs';
@@ -614,6 +615,7 @@ function KitchenTemplateCard({ settings, busy, onSave }: {
           );
         })}
       </div>
+      <PrintTestPanel className="mt-4 border-t border-slate-100 pt-3" />
     </section>
   );
 }

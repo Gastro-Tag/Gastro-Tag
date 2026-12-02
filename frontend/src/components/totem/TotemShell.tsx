@@ -6,6 +6,7 @@ import { useTotemStore } from '@/store/totemStore';
 import { useIdle } from '@/hooks/useIdle';
 import { useOutageTracker } from '@/hooks/useOutageTracker';
 import { outageNoticeText } from '@/utils/outage';
+import { PrintTestPanel } from '@/components/labels/PrintTestPanel';
 import { useKitchenTemplateSync, useLabelTemplate } from '@/hooks/useLabelTemplate';
 import { LABEL_TEMPLATES, LABEL_TEMPLATE_NOT_CHOSEN_TEXT, getLabelTemplate } from '@/utils/labelTemplates';
 import { cn } from '@/utils/cn';
@@ -178,6 +179,7 @@ function TotemShell() {
             <p className="mb-5 mt-1 text-base text-slate-500">Área do administrador.</p>
             <div className="flex flex-col gap-3">
               <LabelTemplateChooser />
+              <PrintTestPanel large className="rounded-2xl border border-slate-200 p-3" />
               <button
                 type="button"
                 className="btn btn-primary h-14 text-lg sm:h-16"
