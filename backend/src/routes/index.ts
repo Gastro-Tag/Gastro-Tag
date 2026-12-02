@@ -150,6 +150,8 @@ router.post('/equipment', authenticate, requireAdmin, EquipmentController.create
 router.put('/equipment/:id', authenticate, requireAdmin, EquipmentController.update);
 router.delete('/equipment/:id', authenticate, requireAdmin, EquipmentController.remove);
 router.post('/equipment/:id/readings', authenticate, EquipmentController.createReading);
+// Qualquer conta (o totem roda logado); não depende do registro estar ligado.
+router.post('/equipment/readings/:readingId/corrective-action', authenticate, EquipmentController.recordCorrectiveAction);
 
 router.get('/dashboard/stats', authenticate, DashboardController.getStats);
 

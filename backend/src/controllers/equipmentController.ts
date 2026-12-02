@@ -53,17 +53,43 @@ const listSchema = z.object({
   all: z.enum(['true', 'false'], { error: 'Use all=true ou all=false.' }).optional(),
 });
 
+// Mesmo limite do nome na leitura: quem registra a ação pode ser o mesmo nome digitado no totem.
+const responsibleNameSchema = z.string({ error: 'Informe o nome do responsável.' }).trim()
+  .min(2, 'Informe o nome do responsável (mínimo 2 caracteres).').max(100, 'O nome deve ter no máximo 100 caracteres.')
+  .refine(noNul, 'Nome inválido.');
+const handlerTokenSchema = z.string().min(1).max(2000);
+
+const correctiveActionSchema = z.enum(['AJUSTEI_TERMOSTATO', 'TRANSFERI_ITENS', 'DESCARTEI_ITENS', 'CHAMEI_MANUTENCAO'], {
+  error: 'Ação corretiva inválida. Escolha uma das opções.',
+});
+// Nota da ação: 1..200 depois do trim; vazia vira null.
+const correctiveNoteSchema = z.string({ error: 'A observação da ação deve ser texto.' }).trim()
+  .max(200, 'A observação da ação deve ter no máximo 200 caracteres.')
+  .refine(noNul, 'Observação da ação inválida.').nullable().optional().transform((value) => value || null);
+
 const readingSchema = z.strictObject({
   temperature: temperature('A temperatura'),
   // Sem token do operador (PIN), o nome digitado é obrigatório; com token, o nome vem dele.
-  responsibleName: z.string({ error: 'Informe o nome do responsável.' }).trim()
-    .min(2, 'Informe o nome do responsável (mínimo 2 caracteres).').max(100, 'O nome deve ter no máximo 100 caracteres.')
-    .refine(noNul, 'Nome inválido.').optional(),
-  handlerToken: z.string().min(1).max(2000).optional(),
+  responsibleName: responsibleNameSchema.optional(),
+  handlerToken: handlerTokenSchema.optional(),
   note: z.string({ error: 'A observação deve ser texto.' }).trim().max(200, 'A observação deve ter no máximo 200 caracteres.')
     .refine(noNul, 'Observação inválida.').optional().transform((value) => value || undefined),
   requestId: z.string().uuid('Identificador do envio inválido.').optional(),
-}).refine((data) => Boolean(data.responsibleName || data.handlerToken), { message: 'Informe o nome do responsável.' });
+  // Ação corretiva opcional: o servidor só grava se a leitura sair fora da faixa; ausente = pendente.
+  correctiveAction: correctiveActionSchema.optional(),
+  correctiveNote: correctiveNoteSchema,
+}).refine((data) => Boolean(data.responsibleName || data.handlerToken), { message: 'Informe o nome do responsável.' })
+  .refine((data) => data.correctiveNote === null || data.correctiveAction !== undefined, {
+    message: 'Escolha a ação corretiva para enviar a observação.',
+  });
+
+const correctiveBodySchema = z.strictObject({
+  correctiveAction: correctiveActionSchema,
+  correctiveNote: correctiveNoteSchema,
+  handlerToken: handlerTokenSchema.optional(),
+  responsibleName: responsibleNameSchema.optional(),
+});
+const readingIdSchema = z.string().uuid('Leitura inválida.');
 
 const readingsQuerySchema = z.object({
   from: dateSchema.optional(),
@@ -109,6 +135,25 @@ export const EquipmentController = {
       },
     );
     res.status(replayed ? 200 : 201).json({ success: true, data: reading });
+  },
+
+  async recordCorrectiveAction(req: Request, res: Response) {
+    const readingId = readingIdSchema.parse(req.params.readingId);
+    const { handlerToken, responsibleName, ...data } = correctiveBodySchema.parse(req.body);
+    const user = req.user!;
+    const reading = await EquipmentService.recordCorrectiveAction(
+      { ...data, readingId, userId: user.sub },
+      // Só roda depois de 404, 422 dentro da faixa, repetição (200) e outra ação (409).
+      async () => {
+        // Sem token nem nome: só o ADMIN (painel), e o responsável é o nome da conta.
+        if (!handlerToken && !responsibleName && user.role !== 'ADMIN') {
+          throw Errors.validation('Informe o nome do responsável.');
+        }
+        const handler = await OperatorService.resolve(handlerToken, user.sid);
+        return { responsibleName: handler?.name ?? responsibleName ?? user.name, handlerId: handler?.id ?? null };
+      },
+    );
+    res.json({ success: true, data: reading });
   },
 
   async today(_req: Request, res: Response) {

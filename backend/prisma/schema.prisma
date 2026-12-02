@@ -30,6 +30,7 @@ model User {
   outagesReported     ConnectivityOutage[] @relation("OutageReportedBy")
   temperatureReadings TemperatureReading[] @relation("ReadingUser")
   handledReadings     TemperatureReading[] @relation("ReadingHandler")
+  correctiveActions   TemperatureReading[] @relation("ReadingCorrectiveActionUser")
 
   @@map("users")
 }
@@ -347,6 +348,14 @@ model Equipment {
   @@map("equipment")
 }
 
+/// O que a cozinha fez com uma leitura fora da faixa.
+enum CorrectiveAction {
+  AJUSTEI_TERMOSTATO
+  TRANSFERI_ITENS
+  DESCARTEI_ITENS
+  CHAMEI_MANUTENCAO
+}
+
 // Leitura de temperatura. Guarda a faixa da época: editar o equipamento não muda leituras antigas.
 model TemperatureReading {
   id              String   @id @default(uuid())
@@ -364,9 +373,19 @@ model TemperatureReading {
   note            String?
   requestId       String?  @map("request_id") // repetir o envio devolve a mesma leitura
 
-  equipment Equipment @relation(fields: [equipmentId], references: [id], onDelete: Restrict)
-  handler   User?     @relation("ReadingHandler", fields: [handlerId], references: [id], onDelete: Restrict)
-  user      User      @relation("ReadingUser", fields: [userId], references: [id], onDelete: Restrict)
+  // Ação corretiva (só em leitura fora da faixa). Nula: pendente; leituras anteriores à migração ficam nulas.
+  correctiveAction       CorrectiveAction? @map("corrective_action")
+  correctiveNote         String?           @map("corrective_note") // até 200 caracteres (validado na API)
+  correctiveActionAt     DateTime?         @map("corrective_action_at")
+  correctiveActionByName String?           @map("corrective_action_by_name") // cópia do nome, como responsibleName
+  correctiveActionUserId String?           @map("corrective_action_user_id") // conta logada que registrou a ação
+  // false nas leituras anteriores à migração: fora da faixa sem ação não conta como pendente.
+  correctiveActionExpected Boolean         @default(true) @map("corrective_action_expected")
+
+  equipment            Equipment @relation(fields: [equipmentId], references: [id], onDelete: Restrict)
+  handler              User?     @relation("ReadingHandler", fields: [handlerId], references: [id], onDelete: Restrict)
+  user                 User      @relation("ReadingUser", fields: [userId], references: [id], onDelete: Restrict)
+  correctiveActionUser User?     @relation("ReadingCorrectiveActionUser", fields: [correctiveActionUserId], references: [id], onDelete: Restrict)
 
   @@unique([userId, requestId])
   @@index([equipmentId, readAt])

@@ -1,4 +1,4 @@
-import { Prisma, StorageType } from '@prisma/client';
+import { CorrectiveAction, Prisma, StorageType } from '@prisma/client';
 import { prisma } from '../prisma/client';
 import { AppError, Errors } from '../utils/errors';
 import { addDays, daysBetween, kitchenToday } from '../utils/dateUtils';
@@ -32,6 +32,17 @@ export interface ReadingInput {
   temperature: number;
   note?: string;
   requestId?: string;
+  /** Só vale em leitura fora da faixa (calculada aqui); dentro da faixa é ignorada. */
+  correctiveAction?: CorrectiveAction;
+  correctiveNote?: string | null;
+}
+
+export interface CorrectiveActionInput {
+  readingId: string;
+  /** Conta logada que registra a ação. */
+  userId: string;
+  correctiveAction: CorrectiveAction;
+  correctiveNote: string | null;
 }
 
 /** Chamado só depois de descartar o reenvio: o token do operador não é conferido num reenvio. */
@@ -45,6 +56,12 @@ export interface ReadingFilters {
 
 const disabled = () => new AppError(
   'O registro de temperatura dos equipamentos está desligado.', 422, 'EQUIPMENT_TEMPERATURE_DISABLED',
+);
+const readingInRange = () => new AppError(
+  'Esta leitura está dentro da faixa: não precisa de ação corretiva.', 422, 'READING_IN_RANGE',
+);
+const actionExists = () => new AppError(
+  'Esta leitura já tem outra ação corretiva registrada.', 409, 'CORRECTIVE_ACTION_EXISTS',
 );
 const inactive = () => Errors.conflict('Este equipamento está desativado.');
 const duplicateName = () => Errors.conflict('Já existe um equipamento ativo com este nome.');
@@ -60,7 +77,8 @@ function serializeEquipment(row: EquipmentRow) {
 }
 
 function serializeReading(row: ReadingRow & { equipment?: { name: string; active: boolean } }) {
-  const { equipment, ...reading } = row;
+  // correctiveActionUserId fica só no banco (auditoria); a resposta traz o nome copiado.
+  const { equipment, correctiveActionUserId: _actionUserId, ...reading } = row;
   return {
     ...reading,
     temperature: num(reading.temperature),
@@ -72,6 +90,13 @@ function serializeReading(row: ReadingRow & { equipment?: { name: string; active
     ...(equipment ? { equipmentCurrentName: equipment.name, equipmentActive: equipment.active } : {}),
   };
 }
+
+/** Fora da faixa, sem ação e de quando a ação já era pedida (leituras anteriores ao recurso não contam). */
+const pendingAction = { outOfRange: true, correctiveActionExpected: true, correctiveAction: null } as const;
+
+/** Mesma ação e mesma nota: repetir o registro devolve a leitura como está. */
+const sameAction = (row: Pick<ReadingRow, 'correctiveAction' | 'correctiveNote'>, data: CorrectiveActionInput) =>
+  row.correctiveAction === data.correctiveAction && (row.correctiveNote ?? null) === data.correctiveNote;
 
 /** Nome único entre os ativos, sem diferenciar maiúsculas. A trava evita dois iguais em envios simultâneos. */
 async function assertNameFree(tx: Prisma.TransactionClient, name: string, exceptId?: string) {
@@ -156,15 +181,25 @@ export const EquipmentService = {
     const min = num(equipment.minTemperature);
     const max = num(equipment.maxTemperature);
     const readAt = new Date();
+    const outOfRange = data.temperature < min || data.temperature > max;
+    const responsibleName = responsible.responsibleName.trim();
+    // Ação só em leitura fora da faixa. Dentro da faixa (a faixa pode ter mudado entre a tela e o servidor)
+    // a ação e a nota são ignoradas. Fora sem ação: gravada pendente, nunca recusada.
+    const action = outOfRange && data.correctiveAction ? data.correctiveAction : null;
     try {
       const reading = await prisma.temperatureReading.create({
         data: {
           equipmentId: equipment.id, equipmentName: equipment.name, temperature: data.temperature,
           minTemperature: equipment.minTemperature, maxTemperature: equipment.maxTemperature,
-          outOfRange: data.temperature < min || data.temperature > max,
+          outOfRange,
           readAt, kitchenDate: kitchenToday(readAt),
-          responsibleName: responsible.responsibleName.trim(), handlerId: responsible.handlerId,
+          responsibleName, handlerId: responsible.handlerId,
           userId: data.userId, note: data.note ?? null, requestId: data.requestId ?? null,
+          correctiveAction: action,
+          correctiveNote: action ? data.correctiveNote ?? null : null,
+          correctiveActionAt: action ? readAt : null,
+          correctiveActionByName: action ? responsibleName : null,
+          correctiveActionUserId: action ? data.userId : null,
         },
         include: { equipment: { select: { name: true, active: true } } },
       });
@@ -180,6 +215,36 @@ export const EquipmentService = {
   },
 
   /**
+   * Registra a ação corretiva de uma leitura fora da faixa que ficou pendente. Não depende do registro
+   * estar ligado (pendência antiga pode ser fechada com o módulo desligado). Repetir com a mesma ação e
+   * nota devolve a leitura como está (antes de conferir o responsável); outra ação → 409.
+   */
+  async recordCorrectiveAction(data: CorrectiveActionInput, resolveResponsible: ResolveResponsible) {
+    const include = { equipment: { select: { name: true, active: true } } } as const;
+    const reading = await prisma.temperatureReading.findUnique({ where: { id: data.readingId }, include });
+    if (!reading) throw Errors.notFound('Leitura');
+    if (!reading.outOfRange) throw readingInRange();
+    if (reading.correctiveAction !== null) {
+      if (sameAction(reading, data)) return serializeReading(reading);
+      throw actionExists();
+    }
+    const responsible = await resolveResponsible();
+
+    // Condicional: dois registros simultâneos não se sobrescrevem; o segundo vê o primeiro.
+    const updated = await prisma.temperatureReading.updateMany({
+      where: { id: reading.id, outOfRange: true, correctiveAction: null },
+      data: {
+        correctiveAction: data.correctiveAction, correctiveNote: data.correctiveNote,
+        correctiveActionAt: new Date(), correctiveActionByName: responsible.responsibleName.trim(),
+        correctiveActionUserId: data.userId,
+      },
+    });
+    const current = await prisma.temperatureReading.findUniqueOrThrow({ where: { id: reading.id }, include });
+    if (updated.count === 0 && !sameAction(current, data)) throw actionExists();
+    return serializeReading(current);
+  },
+
+  /**
    * Situação de hoje (dia da cozinha) de cada equipamento ativo. Funciona com o registro desligado,
    * para o ADMIN preparar; quem decide mostrar é o frontend.
    */
@@ -189,7 +254,11 @@ export const EquipmentService = {
     const readings = equipment.length === 0 ? [] : await prisma.temperatureReading.findMany({
       where: { kitchenDate: today, equipmentId: { in: equipment.map((item) => item.id) } },
       orderBy: { readAt: 'desc' },
-      select: { equipmentId: true, temperature: true, readAt: true, responsibleName: true, outOfRange: true },
+      select: {
+        equipmentId: true, temperature: true, readAt: true, responsibleName: true, outOfRange: true,
+        correctiveAction: true, correctiveNote: true, correctiveActionAt: true, correctiveActionByName: true,
+        correctiveActionExpected: true,
+      },
     });
     return {
       data: equipment.map((item) => {
@@ -199,10 +268,18 @@ export const EquipmentService = {
           id: item.id, name: item.name, storageType: item.storageType,
           minTemperature: num(item.minTemperature), maxTemperature: num(item.maxTemperature),
           lastReading: last
-            ? { temperature: num(last.temperature), readAt: last.readAt, responsibleName: last.responsibleName, outOfRange: last.outOfRange }
+            ? {
+              temperature: num(last.temperature), readAt: last.readAt, responsibleName: last.responsibleName, outOfRange: last.outOfRange,
+              correctiveAction: last.correctiveAction, correctiveNote: last.correctiveNote,
+              correctiveActionAt: last.correctiveActionAt, correctiveActionByName: last.correctiveActionByName,
+              correctiveActionExpected: last.correctiveActionExpected,
+            }
             : null,
           readingsToday: own.length,
           outOfRangeToday: own.filter((reading) => reading.outOfRange).length,
+          // Leituras de hoje fora da faixa ainda sem ação corretiva (as anteriores ao recurso não contam).
+          pendingActionToday: own.filter((reading) =>
+            reading.outOfRange && reading.correctiveActionExpected && reading.correctiveAction === null).length,
         };
       }),
       meta: { kitchenToday: dateOnly(today) },
@@ -223,9 +300,10 @@ export const EquipmentService = {
       kitchenDate: { gte: fromDate, lte: toDate },
       ...(filters.equipmentId ? { equipmentId: filters.equipmentId } : {}),
     };
-    const [total, outOfRange, rows] = await Promise.all([
+    const [total, outOfRange, withoutAction, rows] = await Promise.all([
       prisma.temperatureReading.count({ where }),
       prisma.temperatureReading.count({ where: { ...where, outOfRange: true } }),
+      prisma.temperatureReading.count({ where: { ...where, ...pendingAction } }),
       prisma.temperatureReading.findMany({
         where, orderBy: [{ readAt: 'desc' }, { id: 'desc' }], take: READINGS_MAX_ROWS,
         include: { equipment: { select: { name: true, active: true } } },
@@ -233,8 +311,8 @@ export const EquipmentService = {
     ]);
     return {
       data: rows.map(serializeReading),
-      // total e outOfRange contam o período inteiro; truncated avisa que a lista parou no limite.
-      meta: { from: dateOnly(fromDate), to: dateOnly(toDate), total, outOfRange, limit: READINGS_MAX_ROWS, truncated: total > READINGS_MAX_ROWS },
+      // total, outOfRange e withoutAction contam o período inteiro; truncated avisa que a lista parou no limite.
+      meta: { from: dateOnly(fromDate), to: dateOnly(toDate), total, outOfRange, withoutAction, limit: READINGS_MAX_ROWS, truncated: total > READINGS_MAX_ROWS },
     };
   },
 };

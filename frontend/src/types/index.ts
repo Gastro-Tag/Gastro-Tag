@@ -665,15 +665,37 @@ export interface EquipmentInput {
   maxTemperature: number;
 }
 
+/** Ação corretiva registrada para uma leitura fora da faixa. */
+export type CorrectiveAction = 'AJUSTEI_TERMOSTATO' | 'TRANSFERI_ITENS' | 'DESCARTEI_ITENS' | 'CHAMEI_MANUTENCAO';
+
 export interface EquipmentReadingDTO {
   temperature:      number;
   responsibleName?: string;
   handlerToken?:    string;
   note?:            string;
   requestId?:       string;
+  correctiveAction?: CorrectiveAction;
+  correctiveNote?:   string;
 }
 
-export interface EquipmentReading {
+/** POST /equipment/readings/:id/corrective-action (ADMIN no painel pode omitir o responsável). */
+export interface CorrectiveActionDTO {
+  correctiveAction:  CorrectiveAction;
+  correctiveNote?:   string;
+  handlerToken?:     string;
+  responsibleName?:  string;
+}
+
+export interface CorrectiveActionInfo {
+  correctiveAction:       CorrectiveAction | null;
+  correctiveNote:         string | null;
+  correctiveActionAt:     string | null;
+  correctiveActionByName: string | null;
+  /** false = leitura de antes do recurso (nunca houve ação a esperar); ausente vale true. */
+  correctiveActionExpected?: boolean;
+}
+
+export interface EquipmentReading extends CorrectiveActionInfo {
   id:              string;
   equipmentId:     string;
   temperature:     number;
@@ -698,6 +720,8 @@ export interface EquipmentReadingRow extends EquipmentReading {
 export interface EquipmentReadingsMeta {
   total:      number;
   outOfRange: number;
+  /** Fora da faixa sem ação corretiva no período inteiro. */
+  withoutAction?: number;
 }
 
 export interface EquipmentToday {
@@ -706,12 +730,15 @@ export interface EquipmentToday {
   storageType:    TemperatureStorageType;
   minTemperature: number;
   maxTemperature: number;
-  lastReading: {
+  lastReading: ({
+    id?:             string;
     temperature:     number;
     readAt:          string;
     responsibleName: string | null;
     outOfRange:      boolean;
-  } | null;
+  } & Partial<CorrectiveActionInfo>) | null;
   readingsToday:    number;
   outOfRangeToday:  number;
+  /** Leituras do dia fora da faixa sem ação corretiva. */
+  pendingActionToday?: number;
 }
