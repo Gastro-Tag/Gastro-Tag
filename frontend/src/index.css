@@ -168,6 +168,14 @@
   print-color-adjust: exact; -webkit-print-color-adjust: exact;
 }
 .pt-discard strong { line-height: 1; }
+/* Data + dia da semana lado a lado. O bloco é SVG inline (sai mesmo sem "gráficos de fundo"); a altura acompanha a data. */
+.pt-dline, .print-discard .pt-dline { display: flex; align-items: center; justify-content: center; gap: 1.5mm; }
+.pt-wd { display: block; flex: none; }
+.print-label:not(.print-thermal) .pt-wd { height: 14pt; width: 21pt; }
+.print-t100x60 .pt-wd { height: max(6pt, calc(18pt * var(--pt-scale, 1))); width: max(9pt, calc(27pt * var(--pt-scale, 1))); }
+.print-t60x40 .pt-wd { height: 11pt; width: 16.5pt; }
+.pt-dtop { display: flex; align-items: center; justify-content: center; gap: 1.5mm; }
+.print-t50x30 .pt-wd { height: calc(12pt * var(--pt-ds, 1)); width: calc(18pt * var(--pt-ds, 1)); }
 .pt-grid { display: grid; grid-template-columns: 1fr 1fr; }
 .pt-grid > div { min-width: 0; display: flex; flex-wrap: wrap; column-gap: 1mm; }
 .pt-grid dt { color: #555; font-weight: 700; text-transform: uppercase; }
