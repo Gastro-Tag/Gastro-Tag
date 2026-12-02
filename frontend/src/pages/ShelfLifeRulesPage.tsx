@@ -282,8 +282,10 @@ export function ShelfLifeRulesPage() {
       <div className="flex items-start gap-2.5 rounded-xl border border-slate-200 bg-white p-3.5 text-xs leading-relaxed text-slate-600">
         <Info className="mt-0.5 h-4 w-4 shrink-0 text-slate-400" />
         <span>
-          O GastroTag não é um catálogo regulatório e não afirma conformidade sanitária. Os prazos valem pela fonte e
-          pelo responsável pela validação que você informar em cada regra.
+          O GastroTag não é um catálogo regulatório e não afirma conformidade sanitária. Todos os modelos de etiqueta
+          imprimem o produto, a data de abertura e a data de descarte, os campos que a RDC 216/2004 pede para o
+          ingrediente aberto (item 4.8.6). Os prazos valem pela fonte e pelo responsável pela validação que você
+          informar em cada regra.
         </span>
       </div>
 
