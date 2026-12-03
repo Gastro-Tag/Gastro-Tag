@@ -11,7 +11,7 @@ import { AdminBootstrapService } from '../src/services/adminBootstrapService';
 import { resetMigrationCutoffsForTests } from '../src/services/labelService';
 import { UserService } from '../src/services/userService';
 import { logger } from '../src/utils/logger';
-import { addMonths, generateShortCode, kitchenToday } from '../src/utils/dateUtils';
+import { addDays, addMonths, generateShortCode, kitchenDayStartInstant, kitchenToday } from '../src/utils/dateUtils';
 import { DEFAULT_CATEGORIES, categoryKey } from '../src/domain/categories';
 
 // Sorteio do código curto observável: o teste força um código que já existe (colisão).
@@ -1783,12 +1783,42 @@ describe('etapa G1: operador com PIN, limite de abertura, descarte do dia, CSV e
       expect(freshSplit.status).toBe(401);
       expect(freshSplit.body.error.code).toBe('HANDLER_INVALID');
     });
+
+    it('answers a repeated close as is even after the handler token became invalid', async () => {
+      const { handlerToken } = (await verify({ userId: pinUserId, pin: '2468' }, asOperator, '198.51.100.8')).body.data;
+      const label = await newLabel();
+      const closeBody = { outcome: 'DESCARTADO', discardReason: 'PRAZO_VENCIDO', handlerToken };
+      const closeLabel = (id: string, body: object) => request(app).post(`/api/labels/${id}/close`)
+        .set('Authorization', asOperator).send(body);
+      const first = await closeLabel(label.id, closeBody);
+      expect(first.status).toBe(200);
+      expect(first.body.data.closedByName).toBe(pinUserName);
+
+      // PIN trocado: o token deixa de valer, mas o reenvio do mesmo encerramento responde como está (sem pedir PIN).
+      await setPin(pinUserId, '1357').expect(200);
+      const resent = await closeLabel(label.id, closeBody);
+      expect(resent.status).toBe(200);
+      expect(resent.body.data).toMatchObject({ status: 'ENCERRADA', outcome: 'DESCARTADO', closedByName: pinUserName });
+      expect(resent.body.data.closedAt).toBe(first.body.data.closedAt);
+      // Outro destino continua sendo conflito, não pedido de PIN.
+      expect((await closeLabel(label.id, { outcome: 'USADO', handlerToken })).status).toBe(409);
+
+      // Etiqueta ainda ativa com o token antigo continua recusada, e nada é gravado.
+      const other = await newLabel();
+      const refused = await closeLabel(other.id, closeBody);
+      expect(refused.status).toBe(401);
+      expect(refused.body.error.code).toBe('HANDLER_INVALID');
+      expect((await prisma.label.findUniqueOrThrow({ where: { id: other.id } })).status).toBe('ATIVA');
+    });
   });
 
   describe('limite da data de abertura', () => {
     it('reports the kitchen date and the backdate limit in /auth/me', async () => {
       const me = await request(app).get('/api/auth/me').set('Authorization', asOperator).expect(200);
-      expect(me.body.data.sub).toBe(operatorId);
+      // Mesmo formato do usuário no login; nada do token (sid, type, sub).
+      expect(Object.keys(me.body.data).sort()).toEqual(['email', 'id', 'name', 'role']);
+      expect(me.body.data.id).toBe(operatorId);
+      expect(me.body.data.role).toBe('OPERATOR');
       expect(me.body.meta).toEqual({
         kitchenToday: today(), maxBackdateDays: 2, requireValidatedRule: false, labelTemplate: null,
         equipmentTemperatureEnabled: false, kitchenName: null,
@@ -5214,5 +5244,154 @@ describe('guarda dos registros: nenhuma rota apaga etiqueta, leitura, Plano B ou
     expect(await prisma.shelfLifeRule.findUnique({ where: { id: rule.body.data.id } })).toMatchObject({ active: false });
     expect(await prisma.equipment.findUnique({ where: { id: equipment.body.data.id } })).toMatchObject({ active: false });
     expect(await prisma.product.findUnique({ where: { id: product.id } })).toMatchObject({ active: false });
+  });
+});
+
+describe('refinamento: mensagens, byte NUL, lote e números do dashboard', () => {
+  const asAdmin = () => `Bearer ${accessToken}`;
+  const tag = suffix.slice(0, 8);
+  let productId = '';
+  const NUL = String.fromCharCode(0);
+
+  const labelBody = (body: object = {}) => ({
+    productId, lot: 'LOT-REF', originalExpiryDate: daysFromToday(60), openedAt: today(),
+    responsibleName: 'Refino', storageType: 'REFRIGERADO', storageTemperature: 4, ...body,
+  });
+  const postLabel = (body: object = {}) =>
+    request(app).post('/api/labels').set('Authorization', asAdmin()).send(labelBody(body));
+  const newLabel = async () => {
+    const res = await postLabel();
+    expect(res.status).toBe(201);
+    return res.body.data as { id: string };
+  };
+  const stats = async () =>
+    (await request(app).get('/api/dashboard/stats').set('Authorization', asAdmin()).expect(200)).body.data;
+
+  beforeAll(async () => {
+    // Prazos fictícios, só para o teste.
+    const product = await request(app).post('/api/products').set('Authorization', asAdmin()).send({
+      name: `Produto refino ${tag}`, brand: 'Teste', daysValidRefrigerated: 5, daysValidFrozen: 30,
+    });
+    expect(product.status).toBe(201);
+    productId = product.body.data.id;
+    productIds.push(productId);
+  });
+
+  it('says "não encontrada" for a label, a rule and a reading', async () => {
+    const missing = randomUUID();
+    const label = await request(app).get(`/api/labels/${missing}`).set('Authorization', asAdmin());
+    expect(label.status).toBe(404);
+    expect(label.body.error).toEqual({ message: 'Etiqueta não encontrada.', code: 'NOT_FOUND' });
+    const close = await request(app).post(`/api/labels/${missing}/close`).set('Authorization', asAdmin())
+      .send({ outcome: 'USADO' });
+    expect(close.status).toBe(404);
+    expect(close.body.error.message).toBe('Etiqueta não encontrada.');
+    const rule = await request(app).get(`/api/shelf-life-rules/${missing}/versions`).set('Authorization', asAdmin());
+    expect(rule.status).toBe(404);
+    expect(rule.body.error.message).toBe('Regra não encontrada.');
+    const reading = await request(app).post(`/api/equipment/readings/${missing}/corrective-action`)
+      .set('Authorization', asAdmin()).send({ correctiveAction: 'AJUSTEI_TERMOSTATO', responsibleName: 'Refino' });
+    expect(reading.status).toBe(404);
+    expect(reading.body.error.message).toBe('Leitura não encontrada.');
+    // Masculino continua igual.
+    const product = await request(app).get(`/api/products/${missing}`).set('Authorization', asAdmin());
+    expect(product.body.error.message).toBe('Produto não encontrado.');
+  });
+
+  it('refuses the NUL byte with 422, not 500', async () => {
+    const product = (body: object) => request(app).post('/api/products').set('Authorization', asAdmin()).send({
+      name: `Nul ${tag}`, brand: 'Teste', daysValidRefrigerated: 3, daysValidFrozen: 0, ...body,
+    });
+    for (const field of ['name', 'brand', 'unit', 'notes']) {
+      const res = await product({ [field]: `Texto${NUL}x` });
+      expect(res.status, field).toBe(422);
+    }
+    expect((await request(app).get('/api/products').query({ search: NUL }).set('Authorization', asAdmin())).status).toBe(422);
+    expect((await request(app).get('/api/labels').query({ q: NUL }).set('Authorization', asAdmin())).status).toBe(422);
+
+    expect((await postLabel({ responsibleName: `Ana${NUL}` })).status).toBe(422);
+    const label = await newLabel();
+    const close = await request(app).post(`/api/labels/${label.id}/close`).set('Authorization', asAdmin())
+      .send({ outcome: 'USADO', note: `Obs${NUL}` });
+    expect(close.status).toBe(422);
+    const closeName = await request(app).post(`/api/labels/${label.id}/close`).set('Authorization', asAdmin())
+      .send({ outcome: 'USADO', responsibleName: `Ana${NUL}` });
+    expect(closeName.status).toBe(422);
+    expect((await prisma.label.findUniqueOrThrow({ where: { id: label.id } })).status).toBe('ATIVA');
+
+    const user = await request(app).post('/api/users').set('Authorization', asAdmin()).send({
+      name: `Nome${NUL}`, email: `api-nul-${suffix}@example.test`, password: 'TestPassword123!', role: 'OPERATOR',
+    });
+    expect(user.status).toBe(422);
+  });
+
+  it('trims the product name and brand and names the field in the message', async () => {
+    const post = (body: object) => request(app).post('/api/products').set('Authorization', asAdmin()).send({
+      name: `Trim ${tag}`, brand: 'Teste', daysValidRefrigerated: 3, daysValidFrozen: 0, ...body,
+    });
+    const blank = await post({ name: '  ' });
+    expect(blank.status).toBe(422);
+    expect(blank.body.error.message).toBe('Informe o nome do produto (mínimo 2 caracteres).');
+    expect((await post({ brand: ' ' })).body.error.message).toBe('Informe a marca.');
+    expect((await post({ daysValidRefrigerated: 400 })).body.error.message).toBe('Prazo refrigerado: de 0 a 365 dias.');
+    expect((await post({ daysValidFrozen: 2000 })).body.error.message).toBe('Prazo congelado: de 0 a 1095 dias.');
+
+    const created = await post({ name: `  Leite ${tag} `, brand: ' Marca ' });
+    expect(created.status).toBe(201);
+    productIds.push(created.body.data.id);
+    expect(created.body.data).toMatchObject({ name: `Leite ${tag}`, brand: 'Marca' });
+  });
+
+  it('says what is wrong when both a registered lot and a typed lot are sent', async () => {
+    const lot = await request(app).post(`/api/products/${productId}/lots`).set('Authorization', asAdmin())
+      .send({ code: `REF-${tag}`, expiryDate: daysFromToday(30) });
+    expect(lot.status).toBe(201);
+    const both = await postLabel({ lotId: lot.body.data.id, originalExpiryDate: undefined, lot: 'DIGITADO' });
+    expect(both.status).toBe(422);
+    expect(both.body.error.message).toBe('Com lote cadastrado, não envie o lote digitado.');
+    const none = await postLabel({ lot: undefined });
+    expect(none.status).toBe(422);
+    expect(none.body.error.message).toBe('Informe o lote da embalagem.');
+  });
+
+  it('leaves cancelled labels out of the dashboard and counts the week as 7 days including today', async () => {
+    const before = await stats();
+    const kept = await newLabel();
+    const cancelled = await newLabel();
+    await request(app).post(`/api/labels/${cancelled.id}/close`).set('Authorization', asAdmin())
+      .send({ outcome: 'CANCELADO' }).expect(200);
+    await request(app).post(`/api/labels/${kept.id}/close`).set('Authorization', asAdmin())
+      .send({ outcome: 'USADO' }).expect(200);
+    const after = await stats();
+    expect(after.labels.total - before.labels.total).toBe(1);
+    expect(after.labels.today - before.labels.today).toBe(1);
+    expect(after.labels.thisWeek - before.labels.thisWeek).toBe(1);
+    expect(after.labels.byStorage.REFRIGERADO - before.labels.byStorage.REFRIGERADO).toBe(1);
+
+    // Hoje − 6 entra na semana; hoje − 7 fica fora (mesma janela padrão de "Números da cozinha").
+    const sixDaysAgo = kitchenDayStartInstant(addDays(kitchenToday(), -6));
+    const sevenDaysAgo = kitchenDayStartInstant(addDays(kitchenToday(), -7));
+    const inside = await newLabel();
+    const outside = await newLabel();
+    await prisma.label.update({ where: { id: inside.id }, data: { createdAt: new Date(sixDaysAgo.getTime() + 60_000) } });
+    await prisma.label.update({ where: { id: outside.id }, data: { createdAt: new Date(sevenDaysAgo.getTime() + 60_000) } });
+    const week = await stats();
+    expect(week.labels.total - after.labels.total).toBe(2);
+    expect(week.labels.thisWeek - after.labels.thisWeek).toBe(1);
+    expect(week.labels.today - after.labels.today).toBe(0);
+
+    // Cada produto do ranking traz só as etiquetas não canceladas.
+    for (const top of week.topProducts as { id: string; labelCount: number }[]) {
+      const count = await prisma.label.count({
+        where: { productId: top.id, OR: [{ outcome: null }, { outcome: { not: 'CANCELADO' } }] },
+      });
+      expect(top.labelCount).toBe(count);
+    }
+  });
+
+  it('answers /products/:id without the label rows', async () => {
+    const res = await request(app).get(`/api/products/${productId}`).set('Authorization', asAdmin()).expect(200);
+    expect(res.body.data.labels).toBeUndefined();
+    expect(typeof res.body.data.labelCount).toBe('number');
   });
 });

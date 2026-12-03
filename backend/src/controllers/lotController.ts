@@ -17,7 +17,7 @@ const supplierField = z.string({ error: 'Informe o fornecedor como texto ou null
   .transform((value) => (value === '' ? null : value));
 
 const lotFields = z.strictObject({
-  code: z.string().trim().min(1, 'Informe o código do lote.').max(60).toUpperCase()
+  code: z.string().trim().min(1, 'Informe o código do lote.').max(60, 'O código do lote deve ter no máximo 60 caracteres.').toUpperCase()
     .refine(noNullByte, 'Código de lote inválido.'),
   expiryDate: z.string().refine((value) => {
     try { parseDateOnly(value); return true; } catch { return false; }

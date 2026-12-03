@@ -59,10 +59,14 @@ export const AuthController = {
     // labelTemplate: padrão da cozinha; a exceção do aparelho (se houver) vale antes dele, no navegador.
     // equipmentTemperatureEnabled: o frontend mostra o registro de temperatura dos equipamentos só se ligado.
     // kitchenName: nome da cozinha no topo da etiqueta impressa (A4 e 100×60); null = não configurado.
-    const { requireValidatedRule, labelTemplate, equipmentTemperatureEnabled, kitchenName } = await SettingsService.get();
+    const [user, { requireValidatedRule, labelTemplate, equipmentTemperatureEnabled, kitchenName }] = await Promise.all([
+      AuthService.currentUser(req.user!.sub),
+      SettingsService.get(),
+    ]);
     res.json({
       success: true,
-      data: req.user,
+      // Mesmo formato do usuário no login; nada do token (sid, type) sai daqui.
+      data: user,
       meta: {
         kitchenToday: kitchenToday().toISOString().slice(0, 10), maxBackdateDays: MAX_BACKDATE_DAYS, requireValidatedRule,
         labelTemplate, equipmentTemperatureEnabled, kitchenName,

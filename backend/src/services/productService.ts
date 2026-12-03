@@ -132,11 +132,7 @@ export const ProductService = {
       where: { id, active: true },
       include: {
         lots: activeLots,
-        labels: {
-          orderBy: { createdAt: 'desc' },
-          take: 10,
-          include: { user: { select: { name: true } } },
-        },
+        // Só a contagem: nenhuma tela usa as etiquetas aqui (a lista vem de GET /labels?productId=).
         _count: { select: { labels: true } },
       },
     });

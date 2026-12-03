@@ -7,7 +7,8 @@ const passwordSchema = z.string()
   .max(72, 'Senha deve ter no máximo 72 caracteres.');
 
 const userFields = z.object({
-  name:  z.string().trim().min(2, 'Nome deve ter ao menos 2 caracteres.').max(100),
+  name:  z.string().trim().min(2, 'Nome deve ter ao menos 2 caracteres.').max(100, 'Nome deve ter no máximo 100 caracteres.')
+    .refine((value) => !value.includes('\u0000'), 'Nome inválido.'),
   // Guardado em minúsculas: "Ana@x.com" e "ana@x.com" são a mesma conta.
   // O domínio de quem teve os dados removidos é reservado: um e-mail nele faria a conta parecer removida.
   email: z.string().trim().toLowerCase().email('E-mail inválido.').max(120)

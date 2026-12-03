@@ -35,7 +35,7 @@ const temperatureOrderError = { message: 'A temperatura mínima deve ser menor o
 
 const createSchema = versionFields.extend({
   productId: z.string().uuid().optional(),
-  category: z.string().trim().min(1).max(60).refine(noNullByte, 'Categoria inválida.').optional(),
+  category: z.string().trim().min(1, 'Informe a categoria.').max(60, 'A categoria deve ter no máximo 60 caracteres.').refine(noNullByte, 'Categoria inválida.').optional(),
   // Temperatura ambiente não tem faixa (conferido no serviço, que vale também para as novas versões).
   storageType: z.enum(['REFRIGERADO', 'CONGELADO', 'AMBIENTE']),
 }).refine(temperatureOrder, temperatureOrderError)
