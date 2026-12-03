@@ -16,6 +16,9 @@ import {
   hasTemperature, parseTemperature, suggestedTemperature, temperatureDraft,
 } from '@/utils/temperature';
 import { cn } from '@/utils/cn';
+import { FefoNotice } from '@/components/labels/FefoNotice';
+import { useActiveByProduct } from '@/hooks/useActiveByProduct';
+import { earlierWarning } from '@/utils/fefo';
 
 interface Props {
   parent: Label;
@@ -43,6 +46,9 @@ export function SplitLabelDialog({ parent, onClose, onDone }: Props) {
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState('');
   const [requests] = useState(() => createRequestKeeper('gastrotag:requestId:split-dialog'));
+  // FEFO: avisa se outra etiqueta ativa do produto vence antes desta.
+  const activeLabels = useActiveByProduct(parent.productId, parent.storageType);
+  const fefoText = activeLabels ? earlierWarning(activeLabels.items, parent) : null;
 
   // Ambiente não tem temperatura: o campo some e nada de temperatura é enviado.
   const needsTemp = hasTemperature(storage);
@@ -99,6 +105,8 @@ export function SplitLabelDialog({ parent, onClose, onDone }: Props) {
           {parent.productName ?? parent.product?.name} · Lote {parent.lot} · Descarte da origem {formatBR(parent.discardAt)}.
           Cada filha leva o código próprio e é impressa em 1 cópia.
         </p>
+
+        <FefoNotice text={fefoText} />
 
         <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
           <div>

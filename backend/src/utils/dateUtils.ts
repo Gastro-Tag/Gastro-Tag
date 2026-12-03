@@ -123,16 +123,20 @@ export function kitchenWeekAgo(): Date {
   return kitchenDayStartInstant(today);
 }
 
+/** Alfabeto do código curto: sem 0/O e 1/I, que se confundem no papel. A busca pelo código aceita só ele. */
+export const SHORT_CODE_ALPHABET = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
+export const SHORT_CODE_LENGTH = 8;
+
 /** Gera short code único de 8 chars para etiqueta */
 export function generateShortCode(): string {
-  const chars = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
+  const chars = SHORT_CODE_ALPHABET;
   let code = '';
-  const arr = new Uint8Array(8);
+  const arr = new Uint8Array(SHORT_CODE_LENGTH);
   // Node.js crypto
   // eslint-disable-next-line @typescript-eslint/no-var-requires
   require('crypto').getRandomValues
     ? require('crypto').getRandomValues(arr)
     : arr.forEach((_, i) => (arr[i] = Math.floor(Math.random() * 256)));
-  for (let i = 0; i < 8; i++) code += chars[arr[i] % chars.length];
+  for (let i = 0; i < SHORT_CODE_LENGTH; i++) code += chars[arr[i] % chars.length];
   return code;
 }

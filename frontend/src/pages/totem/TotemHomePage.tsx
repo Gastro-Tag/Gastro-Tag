@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { useNavigate } from 'react-router';
 import {
-  AlarmClock, AlertTriangle, CheckCircle2, History, PackageOpen, Printer,
+  AlarmClock, AlertTriangle, CheckCircle2, Hash, History, PackageOpen, Printer,
   Refrigerator, RefreshCw, Search, Snowflake, Tag, Thermometer, X,
 } from 'lucide-react';
 import { labelApi, productApi } from '@/services';
@@ -9,6 +9,7 @@ import { extractError } from '@/services/api';
 import type { Label, Product } from '@/types';
 import { Spinner } from '@/components/ui/Spinner';
 import { KeyboardSheet } from '@/components/totem/KeyboardSheet';
+import { CodeLookupSheet } from '@/components/totem/CodeLookupSheet';
 import { useDueLabels } from '@/hooks/useDueLabels';
 import { useEquipmentSummary } from '@/hooks/useEquipmentSummary';
 import { formatBR, formatDateTimeBR } from '@/utils/date';
@@ -38,6 +39,9 @@ export function TotemHomePage() {
   const [error, setError] = useState('');
   const [search, setSearch] = useState('');
   const [searchOpen, setSearchOpen] = useState(false);
+  const [codeOpen, setCodeOpen] = useState(false);
+  // Muda depois de encerrar pela folha do código: "Últimas etiquetas" recarrega.
+  const [recentKey, setRecentKey] = useState(0);
   const [category, setCategory] = useState('');
   const [notice, setNotice] = useState<Notice | null>(null);
   // Contagem do atalho "Para descartar" (vencidas + hoje); falha de rede não atrapalha a tela.
@@ -64,7 +68,7 @@ export function TotemHomePage() {
   // Inatividade: o shell avisa e a tela volta ao estado inicial.
   useEffect(() => {
     const reset = () => {
-      setTab('nova'); setSearch(''); setSearchOpen(false); setCategory(''); setNotice(null);
+      setTab('nova'); setSearch(''); setSearchOpen(false); setCodeOpen(false); setCategory(''); setNotice(null);
     };
     window.addEventListener('totem:idle', reset);
     return () => window.removeEventListener('totem:idle', reset);
@@ -112,7 +116,7 @@ export function TotemHomePage() {
       {/* Fixo no topo só quando a tela tem altura de sobra; em telas baixas rola junto com a lista. */}
       <div className="sticky top-0 z-10 border-b border-slate-200 bg-white/95 px-3 pb-3 pt-3 backdrop-blur sm:px-5 sm:pt-4 [@media(max-height:700px)]:static">
         <div className="mx-auto w-full max-w-[1600px]">
-        <div className={cn('grid grid-cols-2 gap-2 sm:gap-3', equipment.enabled ? 'sm:grid-cols-4' : 'sm:grid-cols-3')}>
+        <div className={cn('grid grid-cols-2 gap-2 sm:gap-3', equipment.enabled ? 'sm:grid-cols-3 lg:grid-cols-5' : 'sm:grid-cols-2 lg:grid-cols-4')}>
           <TabButton active={tab === 'nova'} icon={<Tag className="h-5 w-5 shrink-0 sm:h-6 sm:w-6" />} onClick={() => setTab('nova')}>
             Nova etiqueta
           </TabButton>
@@ -124,7 +128,6 @@ export function TotemHomePage() {
             onClick={() => navigate('/totem/descartar')}
             className={cn(
               'flex h-14 min-w-0 touch-manipulation items-center justify-center gap-2 rounded-2xl px-2 text-base font-extrabold leading-tight text-slate-800 transition-colors active:scale-[0.99] sm:col-span-1 sm:h-16 sm:gap-3 sm:text-xl',
-              !equipment.enabled && 'col-span-2',
               dueCount ? (dueExpired ? 'bg-rose-50 active:bg-rose-100' : 'bg-amber-50 active:bg-amber-100') : 'bg-slate-100 active:bg-slate-200',
             )}
           >
@@ -139,12 +142,20 @@ export function TotemHomePage() {
               </span>
             )}
           </button>
+          <button
+            type="button"
+            onClick={() => setCodeOpen(true)}
+            className="flex h-14 min-w-0 touch-manipulation items-center justify-center gap-2 rounded-2xl bg-slate-100 px-2 text-base font-extrabold leading-tight text-slate-800 transition-colors active:scale-[0.99] active:bg-slate-200 sm:col-span-1 sm:h-16 sm:gap-3 sm:text-xl"
+          >
+            <Hash className="h-5 w-5 shrink-0 sm:h-6 sm:w-6" />
+            Código
+          </button>
           {equipment.enabled && (
             <button
               type="button"
               onClick={() => navigate('/totem/temperaturas')}
               className={cn(
-                'flex h-14 min-w-0 touch-manipulation items-center justify-center gap-2 rounded-2xl px-2 text-base font-extrabold leading-tight text-slate-800 transition-colors active:scale-[0.99] sm:col-span-1 sm:h-16 sm:gap-3 sm:text-xl',
+                'col-span-2 flex h-14 min-w-0 touch-manipulation items-center justify-center gap-2 rounded-2xl px-2 text-base font-extrabold leading-tight text-slate-800 transition-colors active:scale-[0.99] sm:col-span-1 sm:h-16 sm:gap-3 sm:text-xl',
                 equipment.missing ? 'bg-amber-50 active:bg-amber-100' : 'bg-slate-100 active:bg-slate-200',
               )}
             >
@@ -252,9 +263,11 @@ export function TotemHomePage() {
             </div>
           )
         ) : (
-          <RecentLabels onNotice={setNotice} />
+          <RecentLabels key={recentKey} onNotice={setNotice} />
         )}
       </div>
+
+      {codeOpen && <CodeLookupSheet onClose={() => setCodeOpen(false)} onClosedLabel={() => { void due.reload(); setRecentKey((n) => n + 1); }} />}
 
       {searchOpen && (
         <KeyboardSheet

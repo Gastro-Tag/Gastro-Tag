@@ -1,6 +1,6 @@
 import { api } from './api';
 import type {
-  ApiResponse, PaginatedResponse, AuthTokens, User, ManagedUser, CreateUserDTO,
+  ApiResponse, StorageType, PaginatedResponse, AuthTokens, User, ManagedUser, CreateUserDTO,
   Product, ProductLot, CreateProductDTO, ProductFilters,
   Label, CreateLabelDTO, LabelPreview, LabelPreviewDTO,
   CloseLabelDTO, CloseLabelResult, SplitPreview, SplitPreviewDTO, SplitLabelDTO, SplitResult, LabelListParams,
@@ -12,6 +12,7 @@ import type {
 } from '@/types';
 import type { LabelTemplateId } from '@/utils/labelTemplates';
 import { exportFilename } from '@/utils/titular';
+import type { ActiveLabelSummary } from '@/utils/fefo';
 
 // ── Auth ────────────────────────────────────────────────
 export const authApi = {
@@ -141,6 +142,14 @@ export const labelApi = {
 
   getById: (id: string) =>
     api.get<ApiResponse<Label>>(`/labels/${id}`),
+
+  /** Acha a etiqueta pelo código curto (qualquer situação). 404 se não existir; 422 se o formato for inválido. */
+  byCode: (code: string) =>
+    api.get<ApiResponse<Label>>(`/labels/by-code/${encodeURIComponent(code)}`),
+
+  /** Etiquetas ATIVAS do produto (até 20, descarte mais próximo primeiro) para o aviso FEFO. */
+  activeByProduct: (productId: string, storageType?: StorageType) =>
+    api.get<ApiResponse<ActiveLabelSummary[]> & { meta?: { total: number } }>(`/labels/active-by-product/${encodeURIComponent(productId)}`, { params: storageType ? { storageType } : undefined }),
 
   create: (data: CreateLabelDTO) =>
     api.post<ApiResponse<Label>>('/labels', data),

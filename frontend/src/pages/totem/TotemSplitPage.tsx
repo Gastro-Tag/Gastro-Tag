@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { useNavigate, useParams } from 'react-router';
+import { useLocation, useNavigate, useParams } from 'react-router';
 import {
   AlertTriangle, ArrowLeft, Check, CheckCircle2, Minus, Plus, Printer, Scissors, Thermometer, User,
 } from 'lucide-react';
@@ -25,6 +25,9 @@ import { useIdleDraft } from '@/hooks/useIdleDraft';
 import { useFooterHeight } from '@/hooks/useFooterHeight';
 import { diasText } from '@/utils/vencimento';
 import { cn } from '@/utils/cn';
+import { FefoNotice } from '@/components/labels/FefoNotice';
+import { useActiveByProduct } from '@/hooks/useActiveByProduct';
+import { earlierWarning } from '@/utils/fefo';
 import { LabelTemplateStatus } from '@/components/labels/LabelTemplateStatus';
 
 const SUCCESS_SECONDS = 10;
@@ -43,6 +46,8 @@ export function TotemSplitPage() {
   const navigate = useNavigate();
   const { operator, openOperatorSheet, syncOperator, invalidateOperator } = useTotemStore();
   const { guard, sheet: confirmSheet } = useConfirmOperator();
+  // Vindo da busca pelo código, a etiqueta já vem escolhida (se ainda estiver na lista).
+  const wantedParentId = useRef((useLocation().state as { parentId?: string } | null)?.parentId ?? null);
 
   const [product, setProduct] = useState<Product | null>(null);
   const [labels, setLabels] = useState<Label[] | null>(null);
@@ -50,6 +55,9 @@ export function TotemSplitPage() {
   const [reload, setReload] = useState(0);
   const [truncated, setTruncated] = useState(false);
   const [parent, setParent] = useState<Label | null>(null);
+  const [wantedMissing, setWantedMissing] = useState(false);
+  // Aviso FEFO: só informa; se o GET falhar, nada aparece.
+  const activeLabels = useActiveByProduct(parent ? productId : null, parent?.storageType);
   const [count, setCount] = useState(2);
   const [storage, setStorage] = useState<StorageType>('REFRIGERADO');
   // Só vale a temperatura confirmada NESTA divisão; a sugestão nunca é gravada sozinha.
@@ -84,6 +92,13 @@ export function TotemSplitPage() {
       .catch((err) => { if (active) setLoadError(extractError(err)); });
     return () => { active = false; };
   }, [productId, reload]);
+
+  useEffect(() => {
+    if (!wantedParentId.current || !product || !labels) return;
+    const wanted = labels.find((item) => item.id === wantedParentId.current);
+    wantedParentId.current = null;
+    if (wanted) choose(wanted); else setWantedMissing(true);
+  }, [product, labels]); // eslint-disable-line react-hooks/exhaustive-deps
 
   useEffect(() => {
     if (!operator) openOperatorSheet();
@@ -265,6 +280,9 @@ export function TotemSplitPage() {
     return (
       <div className="mx-auto flex min-h-full w-full max-w-5xl flex-col gap-3 p-3 sm:gap-5 sm:p-5">
         {header}
+        {wantedMissing && (
+          <p role="alert" className="rounded-2xl bg-amber-50 p-3 text-base font-semibold text-amber-900">Etiqueta não está entre as disponíveis para dividir.</p>
+        )}
         <h2 className="text-lg font-extrabold text-slate-600 sm:text-xl">Qual etiqueta será dividida?</h2>
         {truncated && (
           <p role="alert" className="rounded-2xl bg-amber-50 p-3 text-base font-semibold text-amber-900">
@@ -397,6 +415,8 @@ export function TotemSplitPage() {
       {preview.status === 'ok' && !preview.data.rule.validated && (
         <Warn>Prazo do cadastro do produto, sem regra validada.</Warn>
       )}
+
+      {activeLabels && <FefoNotice large text={earlierWarning(activeLabels.items, parent)} />}
 
       <div className={cn('grid grid-cols-1 gap-2 sm:gap-3', needsTemp && 'sm:grid-cols-2')}>
         {hasTemperature(storage) && <TempButton suggested={DEFAULT_TEMP[storage]} confirmed={confirmedTemp} range={range} onClick={() => setSheet(true)} />}

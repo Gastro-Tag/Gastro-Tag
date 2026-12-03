@@ -4916,6 +4916,159 @@ describe('armazenamento em temperatura ambiente', () => {
   });
 });
 
+describe('busca pelo código e etiquetas ativas do produto (aviso FEFO)', () => {
+  const asAdmin = () => `Bearer ${accessToken}`;
+  let fefoProductId = '';
+  let emptyProductId = '';
+
+  const newLabel = async (body: object = {}) => {
+    const res = await request(app).post('/api/labels').set('Authorization', asAdmin()).send({
+      productId: fefoProductId, lot: 'LOT-FEFO', originalExpiryDate: daysFromToday(60), openedAt: today(),
+      responsibleName: 'Abertura', storageType: 'REFRIGERADO', storageTemperature: 4, ...body,
+    });
+    expect(res.status).toBe(201);
+    return res.body.data as { id: string; shortCode: string; discardAt: string };
+  };
+  const byCode = (code: string, token: string | null = asAdmin()) => {
+    const req = request(app).get(`/api/labels/by-code/${encodeURIComponent(code)}`);
+    return token ? req.set('Authorization', token) : req;
+  };
+  const activeByProduct = (id: string, token: string | null = asAdmin(), query: Record<string, string> = {}) => {
+    const req = request(app).get(`/api/labels/active-by-product/${id}`).query(query);
+    return token ? req.set('Authorization', token) : req;
+  };
+
+  beforeAll(async () => {
+    // Prazos fictícios, só para o teste.
+    const product = await request(app).post('/api/products').set('Authorization', asAdmin()).send({
+      name: `Produto FEFO ${suffix.slice(0, 8)}`, brand: 'Teste', category: `FEFO ${suffix.slice(0, 8)}`,
+      daysValidRefrigerated: 5, daysValidFrozen: 30,
+    });
+    fefoProductId = product.body.data.id;
+    productIds.push(fefoProductId);
+    const empty = await request(app).post('/api/products').set('Authorization', asAdmin()).send({
+      name: `Produto FEFO vazio ${suffix.slice(0, 8)}`, brand: 'Teste', category: `FEFO ${suffix.slice(0, 8)}`,
+      daysValidRefrigerated: 5, daysValidFrozen: 30,
+    });
+    emptyProductId = empty.body.data.id;
+    productIds.push(emptyProductId);
+  });
+
+  it('acha a etiqueta pelo código, com espaços e minúsculas, no mesmo formato de GET /labels/:id', async () => {
+    const label = await newLabel();
+    const byId = await request(app).get(`/api/labels/${label.id}`).set('Authorization', asAdmin());
+    const found = await byCode(`  ${label.shortCode.toLowerCase()} `);
+    expect(found.status).toBe(200);
+    expect(found.body).toEqual(byId.body);
+
+    // Operador também busca (totem).
+    const login = await request(app).post('/api/auth/login').send({ email: operatorEmail, password: 'TestPassword123!' });
+    expect((await byCode(label.shortCode, `Bearer ${login.body.data.accessToken}`)).status).toBe(200);
+    expect((await byCode(label.shortCode, null)).status).toBe(401);
+  });
+
+  it('acha etiqueta encerrada e cancelada', async () => {
+    const used = await newLabel();
+    await request(app).post(`/api/labels/${used.id}/close`).set('Authorization', asAdmin()).send({ outcome: 'USADO' }).expect(200);
+    const usedRes = await byCode(used.shortCode);
+    expect(usedRes.status).toBe(200);
+    expect(usedRes.body.data).toMatchObject({ id: used.id, status: 'ENCERRADA', outcome: 'USADO' });
+
+    const cancelled = await newLabel();
+    await request(app).post(`/api/labels/${cancelled.id}/close`).set('Authorization', asAdmin())
+      .send({ outcome: 'CANCELADO' }).expect(200);
+    const cancelledRes = await byCode(cancelled.shortCode);
+    expect(cancelledRes.status).toBe(200);
+    expect(cancelledRes.body.data).toMatchObject({ id: cancelled.id, outcome: 'CANCELADO' });
+  });
+
+  it('recusa formato inválido com 422 e código inexistente com 404', async () => {
+    for (const code of ['ABC', 'ABCDEFGHJ', 'ABCD0FGH', 'ABCDIFGH', 'ABCD-FGH', 'ABCD FGH', '   ']) {
+      const res = await byCode(code);
+      expect(res.status).toBe(422);
+      expect(res.body.success).toBe(false);
+    }
+    expect((await byCode('abcd1fgh')).body.error.message).toMatch(/^Código inválido/);
+
+    // Código no formato certo que não existe (sorteado até não colidir).
+    let missing = generateShortCode();
+    while (await prisma.label.findUnique({ where: { shortCode: missing } })) missing = generateShortCode();
+    const notFound = await byCode(missing);
+    expect(notFound.status).toBe(404);
+    expect(notFound.body.error.message).toBe('Nenhuma etiqueta com esse código.');
+  });
+
+  it('lista as ativas do produto, a que vence antes primeiro, com expired e total', async () => {
+    expect((await activeByProduct(emptyProductId)).body).toEqual({ success: true, data: [], meta: { total: 0 } });
+
+    // Limpa as do produto criadas nos testes anteriores (encerra as ativas) para contar só estas.
+    await prisma.label.updateMany({ where: { productId: fefoProductId, status: 'ATIVA' }, data: { status: 'ENCERRADA', outcome: 'USADO' } });
+    const later = await newLabel({ storageType: 'CONGELADO', storageTemperature: -18, lot: 'LOT-B' }); // hoje + 29
+    const sooner = await newLabel(); // hoje + 4
+    const expired = await newLabel();
+    // Vencida: descarte antes do hoje da cozinha (só no banco, a API não deixa abrir tão atrás).
+    await prisma.label.update({ where: { id: expired.id }, data: { discardAt: new Date(`${daysFromToday(-1)}T00:00:00.000Z`) } });
+    const closed = await newLabel();
+    await request(app).post(`/api/labels/${closed.id}/close`).set('Authorization', asAdmin()).send({ outcome: 'USADO' }).expect(200);
+
+    const res = await activeByProduct(fefoProductId);
+    expect(res.status).toBe(200);
+    expect(res.body.meta).toEqual({ total: 3 });
+    expect(res.body.data.map((l: { id: string }) => l.id)).toEqual([expired.id, sooner.id, later.id]);
+    expect(res.body.data[0]).toEqual({
+      id: expired.id, shortCode: expired.shortCode, discardAt: daysFromToday(-1), openedAt: today(),
+      storageType: 'REFRIGERADO', lot: 'LOT-FEFO', expired: true,
+    });
+    expect(res.body.data[1]).toMatchObject({ discardAt: daysFromToday(4), expired: false });
+    expect(res.body.data[2]).toMatchObject({ storageType: 'CONGELADO', lot: 'LOT-B', expired: false });
+
+    // Filtro por armazenamento: data e total só daquele armazenamento.
+    const fridge = await activeByProduct(fefoProductId, asAdmin(), { storageType: 'REFRIGERADO' });
+    expect(fridge.status).toBe(200);
+    expect(fridge.body.meta).toEqual({ total: 2 });
+    expect(fridge.body.data.map((l: { id: string }) => l.id)).toEqual([expired.id, sooner.id]);
+    const freezer = await activeByProduct(fefoProductId, asAdmin(), { storageType: 'CONGELADO' });
+    expect(freezer.body.meta).toEqual({ total: 1 });
+    expect(freezer.body.data.map((l: { id: string }) => l.id)).toEqual([later.id]);
+    expect((await activeByProduct(fefoProductId, asAdmin(), { storageType: 'AMBIENTE' })).body)
+      .toEqual({ success: true, data: [], meta: { total: 0 } });
+    const badStorage = await activeByProduct(fefoProductId, asAdmin(), { storageType: 'GELADEIRA' });
+    expect(badStorage.status).toBe(422);
+    expect(badStorage.body.error.message).toMatch(/Armazenamento inválido/);
+    expect((await activeByProduct(fefoProductId, asAdmin(), { status: 'ATIVA' })).status).toBe(422);
+
+    // Produto desativado continua respondendo (pode haver pote aberto dele).
+    await request(app).delete(`/api/products/${fefoProductId}`).set('Authorization', asAdmin());
+    expect((await activeByProduct(fefoProductId)).body.meta).toEqual({ total: 3 });
+  });
+
+  it('limita a 20 itens e mantém o total', async () => {
+    // Carga direta no banco: 21 etiquetas ativas sem passar pela API.
+    const date = (iso: string) => new Date(`${iso}T00:00:00.000Z`);
+    await prisma.label.createMany({
+      data: Array.from({ length: 21 }, () => ({
+        shortCode: generateShortCode(), productId: emptyProductId, userId, lot: 'LOT-MASSA',
+        openedAt: date(today()), discardAt: date(daysFromToday(4)), originalExpiryDate: date(daysFromToday(60)),
+        storageType: 'REFRIGERADO' as const, storageTemp: '4,0 °C', shelfLifeDays: 5,
+        productName: 'Produto FEFO vazio', productBrand: 'Teste', responsibleName: 'Carga',
+      })),
+    });
+
+    const res = await activeByProduct(emptyProductId);
+    expect(res.status).toBe(200);
+    expect(res.body.data).toHaveLength(20);
+    expect(res.body.meta).toEqual({ total: 21 });
+  });
+
+  it('produto inexistente é 404, id inválido 422 e sem login 401', async () => {
+    const missing = await activeByProduct(randomUUID());
+    expect(missing.status).toBe(404);
+    expect(missing.body.error.message).toBe('Produto não encontrado.');
+    expect((await activeByProduct('nao-e-uuid')).status).toBe(422);
+    expect((await activeByProduct(emptyProductId, null)).status).toBe(401);
+  });
+});
+
 describe('reativar equipamento', () => {
   const tag = suffix.slice(0, 8);
   let adminToken = '';

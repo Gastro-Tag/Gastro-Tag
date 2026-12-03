@@ -10,6 +10,9 @@ import type { ExpirySource, LabelPreview, Product, ProductLot, StorageType } fro
 import { useToastContext } from '@/components/ui/Toast';
 import { PageLoader, Spinner } from '@/components/ui/Spinner';
 import { LoadError } from '@/components/ui/LoadError';
+import { FefoNotice } from '@/components/labels/FefoNotice';
+import { useActiveByProduct } from '@/hooks/useActiveByProduct';
+import { newLabelWarning } from '@/utils/fefo';
 import { formatBR } from '@/utils/date';
 import { extractError, extractErrorCode } from '@/services/api';
 import { RULE_REQUIRED_CODE } from '@/utils/semRegra';
@@ -68,6 +71,8 @@ export function LabelFormPage() {
     source: '', lot: '', originalExpiryDate: '',
     responsibleName: '', openedAt: '', storageType: '' as StorageType | '', storageTemp: '',
   });
+  // Aviso FEFO: só informa; se o GET falhar, nada aparece.
+  const activeLabels = useActiveByProduct(productId || null, form.storageType || null);
 
   useEffect(() => {
     if (!productId) { navigate('/products', { replace: true }); return; }
@@ -281,6 +286,8 @@ export function LabelFormPage() {
                 </span>
               </div>
             )}
+
+            {activeLabels && form.storageType && <FefoNotice text={newLabelWarning(activeLabels.items, form.storageType, activeLabels.total)} />}
 
             <Field label="Embalagem em Mãos" required>
               <select

@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { Delete } from 'lucide-react';
 import { cn } from '@/utils/cn';
 
-export type KeyboardLayout = 'text' | 'numeric' | 'date';
+export type KeyboardLayout = 'text' | 'numeric' | 'date' | 'code';
 export type Capitalize = 'words' | 'upper' | 'none';
 
 interface TouchKeyboardProps {
@@ -18,6 +18,13 @@ const ROWS = [
   ['q', 'w', 'e', 'r', 't', 'y', 'u', 'i', 'o', 'p'],
   ['a', 's', 'd', 'f', 'g', 'h', 'j', 'k', 'l', 'ç'],
   ['z', 'x', 'c', 'v', 'b', 'n', 'm', '-', '.', '_'],
+];
+// Código da etiqueta: só o alfabeto de generateShortCode (sem I, O, 0 e 1), então não há tecla errada para tocar.
+export const CODE_ROWS = [
+  ['2', '3', '4', '5', '6', '7', '8', '9'],
+  ['Q', 'W', 'E', 'R', 'T', 'Y', 'U', 'P'],
+  ['A', 'S', 'D', 'F', 'G', 'H', 'J', 'K', 'L'],
+  ['Z', 'X', 'C', 'V', 'B', 'N', 'M'],
 ];
 const ACCENTS = ['á', 'à', 'â', 'ã', 'é', 'ê', 'í', 'ó', 'ô', 'õ', 'ú', 'ü'];
 
@@ -60,6 +67,25 @@ export function TouchKeyboard({
   }
 
   const backspace = () => onChange(value.slice(0, -1));
+
+  if (layout === 'code') {
+    return (
+      <div className="mx-auto flex w-full max-w-4xl flex-col gap-1 sm:gap-2">
+        {CODE_ROWS.map((row, index) => (
+          <div key={index} className="flex gap-1 sm:gap-2">
+            {row.map((char) => (
+              <Key key={char} onPress={() => press(char)}>{char}</Key>
+            ))}
+            {index === CODE_ROWS.length - 1 && (
+              <Key className="flex-[2] bg-slate-100" label="Apagar" onPress={backspace}>
+                <Delete className="h-6 w-6 sm:h-7 sm:w-7" />
+              </Key>
+            )}
+          </div>
+        ))}
+      </div>
+    );
+  }
 
   if (layout === 'numeric' || layout === 'date') {
     const toggleSign = () => onChange(value.startsWith('-') ? value.slice(1) : `-${value}`);

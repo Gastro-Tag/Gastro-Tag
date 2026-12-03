@@ -4,6 +4,7 @@ import { LabelService } from '../services/labelService';
 import { OperatorService } from '../services/operatorService';
 import { parseDateOnly } from '../domain/shelfLife';
 import { LABEL_TEMPERATURE_MAX, LABEL_TEMPERATURE_MIN } from '../domain/temperature';
+import { SHORT_CODE_ALPHABET, SHORT_CODE_LENGTH } from '../utils/dateUtils';
 
 const dateSchema = z.string().refine((value) => {
   try { parseDateOnly(value); return true; } catch { return false; }
@@ -158,6 +159,21 @@ const splitSchema = splitFields.extend({
   requestId: z.string().uuid().optional(),
 }).refine(nameOrHandler, nameOrHandlerError).superRefine(temperatureForStorage(true));
 
+// Código impresso na etiqueta, digitado no totem ou no painel: espaços nas pontas e minúsculas são aceitos.
+const shortCodePattern = new RegExp(`^[${SHORT_CODE_ALPHABET}]{${SHORT_CODE_LENGTH}}$`);
+const byCodeSchema = z.object({
+  code: z.string().trim().toUpperCase()
+    .regex(shortCodePattern, `Código inválido: são ${SHORT_CODE_LENGTH} letras e números, como aparecem na etiqueta.`),
+}).strict();
+
+const activeByProductSchema = z.object({
+  productId: z.string().uuid('Produto inválido.'),
+}).strict();
+// Opcional: só as etiquetas desse armazenamento (geladeira e freezer não se comparam no aviso FEFO).
+const activeByProductQuerySchema = z.object({
+  storageType: z.enum(['REFRIGERADO', 'CONGELADO', 'AMBIENTE'], { error: 'Armazenamento inválido.' }).optional(),
+}).strict();
+
 const actor = (req: Request) => ({ id: req.user!.sub, name: req.user!.name, role: req.user!.role });
 
 /** Operador confirmado com PIN, preso à sessão deste aparelho; token inválido é 401 HANDLER_INVALID. */
@@ -203,6 +219,19 @@ export const LabelController = {
     const data = await LabelService.report(query);
     res.setHeader('Cache-Control', 'no-store');
     res.json({ success: true, data });
+  },
+
+  async getByCode(req: Request, res: Response) {
+    const { code } = byCodeSchema.parse(req.params);
+    const label = await LabelService.getByShortCode(code);
+    res.json({ success: true, data: label });
+  },
+
+  async activeByProduct(req: Request, res: Response) {
+    const { productId } = activeByProductSchema.parse(req.params);
+    const { storageType } = activeByProductQuerySchema.parse(req.query);
+    const result = await LabelService.activeByProduct(productId, storageType);
+    res.json({ success: true, ...result });
   },
 
   async getById(req: Request, res: Response) {

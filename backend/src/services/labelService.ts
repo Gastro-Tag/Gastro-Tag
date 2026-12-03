@@ -2,7 +2,7 @@
   DiscardReason, LabelOutcome, LabelStatus, Prisma, ShelfLifeRule, StorageType, TemperatureSource,
 } from '@prisma/client';
 import { prisma } from '../prisma/client';
-import { Errors } from '../utils/errors';
+import { AppError, Errors } from '../utils/errors';
 import {
   addDays, addMonths, daysBetween, formatDateBR, formatKitchenDateTime, generateShortCode, kitchenDayStartInstant,
   kitchenToday, MAX_BACKDATE_DAYS,
@@ -109,6 +109,23 @@ function serializeLabel<T extends LabelRow>(label: T) {
     ...(rule !== undefined && { rule }),
   };
 }
+
+/** Etiqueta com produto, regra, origem e filhos (detalhe de GET /labels/:id e da busca pelo código). */
+function findDetailed(where: Prisma.LabelWhereUniqueInput) {
+  return prisma.label.findUnique({
+    where,
+    include: {
+      product: true, user: { select: { name: true } }, rule: true, parent: parentSelect,
+      children: {
+        select: { id: true, shortCode: true, status: true, discardAt: true },
+        orderBy: [{ createdAt: 'asc' }, { shortCode: 'asc' }],
+      },
+    },
+  });
+}
+
+// Aviso FEFO: basta a que vence antes e a contagem; 20 cobre a bancada sem pesar.
+const ACTIVE_BY_PRODUCT_LIMIT = 20;
 
 async function findReplay(data: LabelInput) {
   if (!data.requestId) return null;
@@ -986,18 +1003,47 @@ export const LabelService = {
   },
 
   async getById(id: string) {
-    const label = await prisma.label.findUnique({
-      where: { id },
-      include: {
-        product: true, user: { select: { name: true } }, rule: true, parent: parentSelect,
-        children: {
-          select: { id: true, shortCode: true, status: true, discardAt: true },
-          orderBy: [{ createdAt: 'asc' }, { shortCode: 'asc' }],
-        },
-      },
-    });
+    const label = await findDetailed({ id });
     if (!label) throw Errors.notFound('Etiqueta');
     return serializeLabel(label);
+  },
+
+  /** Busca pelo código impresso (pote na mão), em qualquer status. O código já chega normalizado do controller. */
+  async getByShortCode(shortCode: string) {
+    const label = await findDetailed({ shortCode });
+    if (!label) throw new AppError('Nenhuma etiqueta com esse código.', 404, 'NOT_FOUND');
+    return serializeLabel(label);
+  },
+
+  /**
+   * Etiquetas ativas do produto, a que vence antes primeiro (aviso FEFO no painel e no totem; nunca bloqueia nada).
+   * Produto desativado ainda responde: pode haver pote aberto dele na cozinha. Com `storageType`, só esse armazenamento.
+   */
+  async activeByProduct(productId: string, storageType?: StorageType) {
+    const product = await prisma.product.findUnique({ where: { id: productId }, select: { id: true } });
+    if (!product) throw Errors.notFound('Produto');
+    const where: Prisma.LabelWhereInput = { productId, status: 'ATIVA', ...(storageType && { storageType }) };
+    const [total, labels] = await Promise.all([
+      prisma.label.count({ where }),
+      prisma.label.findMany({
+        where, take: ACTIVE_BY_PRODUCT_LIMIT,
+        select: { id: true, shortCode: true, discardAt: true, openedAt: true, storageType: true, lot: true },
+        orderBy: [{ discardAt: 'asc' }, { createdAt: 'asc' }, { shortCode: 'asc' }],
+      }),
+    ]);
+    const today = kitchenToday();
+    return {
+      data: labels.map((label) => ({
+        id: label.id,
+        shortCode: label.shortCode,
+        discardAt: dateOnly(label.discardAt)!,
+        openedAt: dateOnly(label.openedAt)!,
+        storageType: label.storageType,
+        lot: label.lot,
+        expired: label.discardAt < today,
+      })),
+      meta: { total },
+    };
   },
 
   async registerPrint(id: string) {

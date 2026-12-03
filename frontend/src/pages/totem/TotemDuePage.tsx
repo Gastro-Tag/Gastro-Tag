@@ -16,6 +16,9 @@ import { useConfirmOperator } from '@/hooks/useConfirmOperator';
 import { REASON_LABEL } from '@/utils/labelStatus';
 import { STORAGE_LABEL, getHandlerToken, getOperator } from '@/utils/totem';
 import { cn } from '@/utils/cn';
+import { FefoNotice } from '@/components/labels/FefoNotice';
+import { useActiveByProduct } from '@/hooks/useActiveByProduct';
+import { earlierWarning } from '@/utils/fefo';
 import { labelExpiredText } from '@/utils/vencimento';
 
 type Notice = { text: string; tone: 'ok' | 'error' | 'warn' };
@@ -36,6 +39,8 @@ export function TotemDuePage() {
   const lock = useRef(false);
   const dialogRef = useRef<HTMLDivElement>(null);
   const confirmRef = useRef<HTMLButtonElement>(null);
+  // Aviso FEFO na confirmação de "Usei": só informa; se o GET falhar, nada aparece.
+  const activeLabels = useActiveByProduct(pending?.outcome === 'USADO' ? pending.label.productId : null, pending?.label.storageType);
 
   useEffect(() => {
     if (!notice) return;
@@ -246,6 +251,7 @@ export function TotemDuePage() {
                 Responsável: {operator}
               </div>
             </div>
+            {pending.outcome === 'USADO' && activeLabels && <FefoNotice large text={earlierWarning(activeLabels.items, pending.label)} className="mt-3" />}
             <p className="mt-2 text-base font-semibold text-slate-600">Não dá para desfazer depois.</p>
 
             {confirmError && (
