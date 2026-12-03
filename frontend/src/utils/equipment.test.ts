@@ -127,3 +127,18 @@ describe('ação corretiva', () => {
     expect(pendingTodayText(0)).toBeNull();
   });
 });
+
+import { inactiveSectionTitle, splitEquipment } from './equipment';
+
+describe('equipamentos desativados', () => {
+  it('separa ativos e desativados mantendo a ordem', () => {
+    const list = [{ id: 'a', active: true }, { id: 'b', active: false }, { id: 'c', active: true }, { id: 'd', active: false }];
+    const { active, inactive } = splitEquipment(list);
+    expect(active.map((e) => e.id)).toEqual(['a', 'c']);
+    expect(inactive.map((e) => e.id)).toEqual(['b', 'd']);
+  });
+  it('título da seção traz a contagem', () => {
+    expect(inactiveSectionTitle(0)).toBe('Desativados (0)');
+    expect(inactiveSectionTitle(3)).toBe('Desativados (3)');
+  });
+});

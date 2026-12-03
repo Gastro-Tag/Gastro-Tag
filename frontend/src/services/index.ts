@@ -264,6 +264,10 @@ export const equipmentApi = {
   deactivate: (id: string) =>
     api.delete<ApiResponse<Equipment>>(`/equipment/${id}`),
 
+  /** Reativa (ADMIN); já ativo → 200 como está; nome igual ao de um ativo → 409. */
+  reactivate: (id: string) =>
+    api.post<ApiResponse<Equipment>>(`/equipment/${id}/reactivate`),
+
   /** 201 na criação, 200 no reenvio com o mesmo `requestId`. */
   addReading: (id: string, data: EquipmentReadingDTO) =>
     api.post<ApiResponse<EquipmentReading>>(`/equipment/${id}/readings`, data),

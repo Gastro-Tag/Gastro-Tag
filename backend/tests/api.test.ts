@@ -1,8 +1,11 @@
 ﻿import { randomUUID } from 'node:crypto';
+import { readFileSync, readdirSync } from 'node:fs';
+import { join } from 'node:path';
 import request from 'supertest';
 import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 import app from '../src/app';
 import { prisma } from '../src/prisma/client';
+import { Prisma } from '@prisma/client';
 import { AuthService } from '../src/services/authService';
 import { AdminBootstrapService } from '../src/services/adminBootstrapService';
 import { resetMigrationCutoffsForTests } from '../src/services/labelService';
@@ -67,12 +70,15 @@ afterAll(async () => {
   // Temperatura dos equipamentos: leituras apontam para equipamento e usuários (Restrict); apaga antes deles.
   const testUserIds = [userId, operatorId, ...createdUserIds].filter(Boolean);
   await prisma.temperatureReading.deleteMany({
-    where: { OR: [{ equipmentId: { in: equipmentIds } }, { userId: { in: testUserIds } }, { handlerId: { in: testUserIds } }] },
+    where: { OR: [
+      { equipmentId: { in: equipmentIds } }, { userId: { in: testUserIds } }, { handlerId: { in: testUserIds } },
+      { correctiveActionUserId: { in: testUserIds } },
+    ] },
   });
   if (equipmentIds.length) await prisma.equipment.deleteMany({ where: { id: { in: equipmentIds } } });
   // Plano B: registros apontam para produto, regra e usuário (Restrict); apaga antes deles.
   if (productIds.length) await prisma.contingencyRecord.deleteMany({ where: { productId: { in: productIds } } });
-  await prisma.connectivityOutage.deleteMany({ where: { reportedById: { in: [userId, operatorId].filter(Boolean) } } });
+  await prisma.connectivityOutage.deleteMany({ where: { reportedById: { in: testUserIds } } });
   if (productIds.length) {
     // Origem com filhas não pode ser apagada (Restrict): apaga das folhas para a origem.
     for (let round = 0; round < 10; round++) {
@@ -3445,6 +3451,110 @@ describe('dados do titular: exportar e remover dados pessoais', () => {
     expect(body.settingsEdits).toEqual([]);
   });
 
+  it('exports the temperature readings and the contingency (Plano B) rows linked to the account', async () => {
+    const equipment = await prisma.equipment.create({ data: {
+      // Desativado: não aparece no "hoje" dos testes de temperatura.
+      name: `Geladeira titular ${tag}`, storageType: 'REFRIGERADO', minTemperature: 0, maxTemperature: 5, active: false,
+    } });
+    equipmentIds.push(equipment.id);
+    const reading = (data: Partial<Prisma.TemperatureReadingUncheckedCreateInput>) => prisma.temperatureReading.create({ data: {
+      equipmentId: equipment.id, equipmentName: equipment.name, temperature: 3, minTemperature: 0, maxTemperature: 5,
+      outOfRange: false, kitchenDate: kitchenToday(), responsibleName: 'Outra pessoa', userId: operatorId, ...data,
+    } });
+    const recorded = await reading({ userId: titularId, responsibleName: titularName, note: 'Porta aberta' });
+    const asOperator = await reading({ handlerId: titularId, responsibleName: titularName });
+    const withAction = await reading({
+      temperature: 9, outOfRange: true, correctiveAction: 'AJUSTEI_TERMOSTATO', correctiveActionAt: new Date(),
+      correctiveActionByName: titularName, correctiveActionUserId: titularId,
+    });
+    await reading({}); // sem ligação com o titular
+    // Só pelo nome digitado (outra caixa): na leitura e na ação corretiva. A ligada por id não entra aqui.
+    const typedReading = await reading({ responsibleName: titularName.toUpperCase() });
+    const typedAction = await reading({
+      temperature: 8, outOfRange: true, correctiveAction: 'CHAMEI_MANUTENCAO', correctiveActionAt: new Date(),
+      correctiveActionByName: titularName.toLowerCase(), correctiveActionUserId: operatorId,
+    });
+
+    // Prazos fictícios, só para o teste.
+    const product = await prisma.product.create({
+      data: { name: `Titular contingência ${tag}`, brand: 'Teste', daysValidRefrigerated: 3, daysValidFrozen: 30 },
+    });
+    productIds.push(product.id);
+    const contingency = (data: Partial<Prisma.ContingencyRecordUncheckedCreateInput>) => prisma.contingencyRecord.create({ data: {
+      productId: product.id, productName: product.name, productBrand: 'Teste', lot: 'LOT-PAPEL',
+      originalExpiryDate: kitchenToday(), openedAt: new Date(), openedDate: kitchenToday(), storageType: 'REFRIGERADO',
+      shelfLifeDays: 3, discardAt: kitchenToday(), cappedByOriginalExpiry: false, responsibleName: 'Cozinheira do papel',
+      // Encerrados: não entram na lista "em uso" que os testes do Plano B conferem.
+      outcome: 'USADO', closedAt: new Date(), closedByName: 'Outra pessoa',
+      createdById: userId, createdByName: 'Teste de integração', ...data,
+    } });
+    const createdRecord = await contingency({ createdById: titularId, createdByName: titularName });
+    const closedRecord = await contingency({ closedByName: titularName.toUpperCase() });
+    const openedRecord = await contingency({ responsibleName: titularName.toLowerCase() });
+    await contingency({});
+    // Quedas de horas atrás: um aviso recente do mesmo usuário seria tratado como reenvio nos testes do Plano B.
+    const hoursAgo = (hours: number) => new Date(Date.now() - hours * 3_600_000);
+    const reported = await prisma.connectivityOutage.create({ data: {
+      durationMs: 120_000, startedAt: new Date(hoursAgo(3).getTime() - 120_000), reportedAt: hoursAgo(3),
+      reportedById: titularId, reportedByName: titularName,
+    } });
+    // Avisada por outra conta (só desta suíte: os testes do Plano B procuram a queda do operador).
+    const reporter = await prisma.user.create({ data: {
+      name: `Aparelho do totem ${tag}`, email: `api-titular-reporter-${suffix}@example.test`,
+      passwordHash: await AuthService.hashPassword('TestPassword123!'), role: 'OPERATOR',
+    } });
+    createdUserIds.push(reporter.id);
+    const reviewed = await prisma.connectivityOutage.create({ data: {
+      durationMs: 300_000, startedAt: new Date(hoursAgo(3).getTime() - 300_000), reportedAt: hoursAgo(3), reportedById: reporter.id,
+      reportedByName: reporter.name, reviewedAt: new Date(), reviewedByName: titularName,
+    } });
+
+    const res = await exportOf(titularId);
+    expect(res.status).toBe(200);
+    expect(res.text).not.toMatch(/passwordHash|pinHash|tokenHash|previousHash|\$2[aby]\$/);
+    const body = res.body;
+    expect(body.notice).toContain('leituras de temperatura');
+    expect(body.notice).toContain('Plano B');
+    const ids = (list: { items: { id: string }[] }) => list.items.map((item) => item.id);
+
+    const { temperatureReadings: readings } = body;
+    expect(readings.recorded).toMatchObject({ total: 1, truncated: false });
+    expect(ids(readings.recorded)).toEqual([recorded.id]);
+    expect(ids(readings.confirmedAsOperator)).toEqual([asOperator.id]);
+    expect(ids(readings.correctiveActions)).toEqual([withAction.id]);
+    // Campos da leitura, sem ids de contas (podem ser de outra pessoa); números e dia da cozinha serializados.
+    expect(Object.keys(readings.recorded.items[0]).sort()).toEqual([
+      'correctiveAction', 'correctiveActionAt', 'correctiveActionByName', 'correctiveNote', 'equipmentName', 'id',
+      'kitchenDate', 'maxTemperature', 'minTemperature', 'note', 'outOfRange', 'readAt', 'responsibleName', 'temperature',
+    ]);
+    expect(readings.recorded.items[0]).toMatchObject({
+      equipmentName: equipment.name, temperature: 3, minTemperature: 0, maxTemperature: 5, note: 'Porta aberta',
+      kitchenDate: today(), responsibleName: titularName,
+    });
+    expect(readings.correctiveActions.items[0]).toMatchObject({
+      temperature: 9, outOfRange: true, correctiveAction: 'AJUSTEI_TERMOSTATO', correctiveActionByName: titularName,
+    });
+    expect(ids(readings.typedNameMatches).sort()).toEqual([typedReading.id, typedAction.id].sort());
+    expect(Object.keys(readings.typedNameMatches.items[0]).sort()).toEqual(Object.keys(readings.recorded.items[0]).sort());
+    expect(JSON.stringify(readings)).not.toContain(operatorId);
+
+    const plan = body.contingency;
+    expect(ids(plan.recordsCreated)).toEqual([createdRecord.id]);
+    expect(Object.keys(plan.recordsCreated.items[0]).sort()).toEqual([
+      'closedAt', 'createdAt', 'discardAt', 'id', 'lot', 'openedAt', 'openedDate', 'outcome', 'productName', 'storageType',
+    ]);
+    expect(plan.recordsCreated.items[0]).toMatchObject({ discardAt: today(), openedDate: today(), outcome: 'USADO' });
+    expect(ids(plan.outagesReported)).toEqual([reported.id]);
+    expect(Object.keys(plan.outagesReported.items[0]).sort()).toEqual(['durationMs', 'id', 'reportedAt', 'reviewedAt', 'startedAt']);
+    // Encerrar e revisar guardam só o nome: comparado sem diferenciar maiúsculas.
+    expect(ids(plan.nameMatches.recordsClosed)).toEqual([closedRecord.id]);
+    expect(ids(plan.nameMatches.recordsOpened)).toEqual([openedRecord.id]);
+    expect(Object.keys(plan.nameMatches.recordsOpened.items[0]).sort()).toEqual(Object.keys(plan.recordsCreated.items[0]).sort());
+    expect(ids(plan.nameMatches.outagesReviewed)).toEqual([reviewed.id]);
+    expect(JSON.stringify(plan)).not.toContain('Cozinheira do papel');
+    expect(JSON.stringify(plan)).not.toContain(titularName.toLowerCase());
+  });
+
   it('is only for admins and returns 404 for an unknown user', async () => {
     expect((await exportOf(titularId, operatorAuth)).status).toBe(403);
     expect((await pseudonymize(titularId, titularName, operatorAuth)).status).toBe(403);
@@ -3538,6 +3648,13 @@ describe('dados do titular: exportar e remover dados pessoais', () => {
     expect(after.body.user).toMatchObject({ pseudonymized: true, active: false, hasPin: false });
     expect(after.body.labels.typedNameMatches).toEqual({ items: [], total: 0, truncated: false });
     expect(after.body.labels.created.total).toBe(1);
+    // Ligações por id continuam; as por nome (Plano B) não procuram mais.
+    expect(after.body.temperatureReadings.recorded.total).toBe(1);
+    expect(after.body.temperatureReadings.typedNameMatches).toEqual({ items: [], total: 0, truncated: false });
+    expect(after.body.contingency.nameMatches.recordsOpened).toEqual({ items: [], total: 0, truncated: false });
+    expect(after.body.contingency.recordsCreated.total).toBe(1);
+    expect(after.body.contingency.nameMatches.recordsClosed).toEqual({ items: [], total: 0, truncated: false });
+    expect(after.body.contingency.nameMatches.outagesReviewed).toEqual({ items: [], total: 0, truncated: false });
   });
 
   it('refuses to remove the ADMIN_EMAIL account, which the boot would recreate', async () => {
@@ -4714,5 +4831,153 @@ describe('armazenamento em temperatura ambiente', () => {
     });
     expect(contingency.status).toBe(200);
     expect(contingency.body.data).toMatchObject({ storageType: 'AMBIENTE', shelfLifeDays: 90, rule: { id: null, validated: false } });
+  });
+});
+
+describe('reativar equipamento', () => {
+  const tag = suffix.slice(0, 8);
+  let adminToken = '';
+  let operatorAuth = '';
+  const asAdmin = () => `Bearer ${adminToken}`;
+  const reactivate = (id: string, token = asAdmin()) =>
+    request(app).post(`/api/equipment/${id}/reactivate`).set('Authorization', token);
+  const createEquipment = async (name: string) => {
+    const res = await request(app).post('/api/equipment').set('Authorization', asAdmin())
+      .send({ name, storageType: 'REFRIGERADO', minTemperature: 0, maxTemperature: 5 });
+    expect(res.status).toBe(201);
+    equipmentIds.push(res.body.data.id);
+    return res.body.data as { id: string; name: string };
+  };
+
+  beforeAll(async () => {
+    const login = await request(app).post('/api/auth/login').set('X-Forwarded-For', '198.51.100.160')
+      .send({ email, password: 'TestPassword123!' });
+    adminToken = login.body.data.accessToken;
+    const operator = await request(app).post('/api/auth/login').set('X-Forwarded-For', '198.51.100.161')
+      .send({ email: operatorEmail, password: 'TestPassword123!' });
+    operatorAuth = `Bearer ${operator.body.data.accessToken as string}`;
+  });
+
+  it('reactivates an inactive equipment, keeps an active one as is and is only for admins', async () => {
+    const equipment = await createEquipment(`Reativar ${tag}`);
+    expect((await reactivate(equipment.id, operatorAuth)).status).toBe(403);
+    expect((await request(app).post(`/api/equipment/${equipment.id}/reactivate`)).status).toBe(401);
+    expect((await reactivate('nao-e-uuid')).status).toBe(422);
+    expect((await reactivate(randomUUID())).status).toBe(404);
+
+    const active = await reactivate(equipment.id);
+    expect(active.status).toBe(200);
+    expect(active.body.data).toMatchObject({ id: equipment.id, active: true });
+
+    await request(app).delete(`/api/equipment/${equipment.id}`).set('Authorization', asAdmin()).expect(200);
+    const listed = await request(app).get('/api/equipment').set('Authorization', asAdmin());
+    expect(listed.body.data.some((item: { id: string }) => item.id === equipment.id)).toBe(false);
+
+    const res = await reactivate(equipment.id);
+    expect(res.status).toBe(200);
+    expect(res.body.data).toMatchObject({ id: equipment.id, name: equipment.name, active: true, minTemperature: 0, maxTemperature: 5 });
+    const again = await request(app).get('/api/equipment').set('Authorization', asAdmin());
+    expect(again.body.data.some((item: { id: string }) => item.id === equipment.id)).toBe(true);
+  });
+
+  it('refuses to reactivate when an active equipment already has the name (case-insensitive)', async () => {
+    const old = await createEquipment(`Freezer reativar ${tag}`);
+    await request(app).delete(`/api/equipment/${old.id}`).set('Authorization', asAdmin()).expect(200);
+    const replacement = await createEquipment(`FREEZER REATIVAR ${tag}`);
+
+    const res = await reactivate(old.id);
+    expect(res.status).toBe(409);
+    expect(res.body.error.message).toBe('Já existe um equipamento ativo com este nome.');
+    expect((await prisma.equipment.findUniqueOrThrow({ where: { id: old.id } })).active).toBe(false);
+
+    // Desativado o substituto, o antigo volta.
+    await request(app).delete(`/api/equipment/${replacement.id}`).set('Authorization', asAdmin()).expect(200);
+    expect((await reactivate(old.id)).status).toBe(200);
+  });
+
+  it('does not let two simultaneous reactivations leave two active equipment with the same name', async () => {
+    const first = await createEquipment(`Câmara ${tag}`);
+    await request(app).delete(`/api/equipment/${first.id}`).set('Authorization', asAdmin()).expect(200);
+    const second = await createEquipment(`câmara ${tag}`);
+    await request(app).delete(`/api/equipment/${second.id}`).set('Authorization', asAdmin()).expect(200);
+
+    const results = await Promise.all([reactivate(first.id), reactivate(second.id)]);
+    expect(results.map((res) => res.status).sort()).toEqual([200, 409]);
+    const active = await prisma.equipment.count({
+      where: { id: { in: [first.id, second.id] }, active: true },
+    });
+    expect(active).toBe(1);
+  });
+});
+
+describe('guarda dos registros: nenhuma rota apaga etiqueta, leitura, Plano B ou versão de regra', () => {
+  type Layer = {
+    route?: { path: string; methods: Record<string, boolean> };
+    handle?: { stack?: Layer[] };
+  };
+  /** Todas as rotas do app, descendo pelos routers montados (o /api é um deles). */
+  const collectRoutes = (stack: Layer[]): { path: string; methods: string[] }[] => stack.flatMap((layer) => {
+    if (layer.route) return [{ path: layer.route.path, methods: Object.keys(layer.route.methods) }];
+    return layer.handle?.stack ? collectRoutes(layer.handle.stack) : [];
+  });
+  // Express 4 guarda o router em app._router; o 5 em app.router.
+  const appRouter = (app as unknown as { _router?: { stack: Layer[] }; router?: { stack: Layer[] } });
+  const routes = collectRoutes((appRouter._router ?? appRouter.router)!.stack);
+
+  it('only exposes DELETE for products, lots, rules and equipment, and no catch-all method', () => {
+    expect(routes.length).toBeGreaterThan(20); // a varredura achou as rotas de verdade
+    const deletes = routes.filter((route) => route.methods.includes('delete')).map((route) => route.path).sort();
+    expect(deletes).toEqual(['/equipment/:id', '/products/:id', '/products/:id/lots/:lotId', '/shelf-life-rules/:id']);
+    // router.all(...) aceitaria DELETE em qualquer caminho.
+    expect(routes.filter((route) => route.methods.includes('_all'))).toEqual([]);
+    expect(routes.some((route) => /^\/(labels|contingency)/.test(route.path) && route.methods.includes('delete'))).toBe(false);
+    expect(routes.some((route) => /readings/.test(route.path) && route.methods.includes('delete'))).toBe(false);
+  });
+
+  it('has no Prisma delete of labels, readings, Plano B rows or rules in the server code', () => {
+    // Só sessões expiradas são apagadas pelo código (limpeza do login). Varre src/ inteiro.
+    const files = (dir: string): string[] => readdirSync(dir, { withFileTypes: true }).flatMap((entry) =>
+      entry.isDirectory() ? files(join(dir, entry.name)) : entry.name.endsWith('.ts') ? [join(dir, entry.name)] : []);
+    const source = files(join(__dirname, '..', 'src')).map((file) => readFileSync(file, 'utf8')).join('\n');
+    expect(source).toContain('userSession.deleteMany'); // a varredura leu os arquivos de verdade
+    for (const model of ['label', 'temperatureReading', 'contingencyRecord', 'connectivityOutage', 'shelfLifeRule',
+      'product', 'productLot', 'equipment']) {
+      expect(source).not.toMatch(new RegExp(`\\.${model}\\.delete(Many)?\\(`));
+    }
+    expect(source).not.toMatch(/DELETE\s+FROM/i);
+  });
+
+  it('those DELETEs only deactivate: the rows stay in the database', async () => {
+    const login = await request(app).post('/api/auth/login').set('X-Forwarded-For', '198.51.100.170')
+      .send({ email, password: 'TestPassword123!' });
+    const auth = `Bearer ${login.body.data.accessToken as string}`;
+    const tag = suffix.slice(0, 8);
+
+    // Prazos fictícios, só para o teste.
+    const product = await prisma.product.create({
+      data: { name: `Guarda ${tag}`, brand: 'Teste', daysValidRefrigerated: 3, daysValidFrozen: 30 },
+    });
+    productIds.push(product.id);
+    const lot = await request(app).post(`/api/products/${product.id}/lots`).set('Authorization', auth)
+      .send({ code: `GUARDA-${tag}`, expiryDate: daysFromToday(30) });
+    expect(lot.status).toBe(201);
+    const rule = await request(app).post('/api/shelf-life-rules').set('Authorization', auth)
+      .send({ ...ruleBody, shelfLifeDays: 3, storageType: 'REFRIGERADO', productId: product.id });
+    expect(rule.status).toBe(201);
+    ruleIds.push(rule.body.data.id);
+    const equipment = await request(app).post('/api/equipment').set('Authorization', auth)
+      .send({ name: `Guarda ${tag}`, storageType: 'REFRIGERADO', minTemperature: 0, maxTemperature: 5 });
+    expect(equipment.status).toBe(201);
+    equipmentIds.push(equipment.body.data.id);
+
+    await request(app).delete(`/api/products/${product.id}/lots/${lot.body.data.id}`).set('Authorization', auth).expect(200);
+    await request(app).delete(`/api/shelf-life-rules/${rule.body.data.id}`).set('Authorization', auth).expect(200);
+    await request(app).delete(`/api/equipment/${equipment.body.data.id}`).set('Authorization', auth).expect(200);
+    await request(app).delete(`/api/products/${product.id}`).set('Authorization', auth).expect(200);
+
+    expect(await prisma.productLot.findUnique({ where: { id: lot.body.data.id } })).toMatchObject({ active: false });
+    expect(await prisma.shelfLifeRule.findUnique({ where: { id: rule.body.data.id } })).toMatchObject({ active: false });
+    expect(await prisma.equipment.findUnique({ where: { id: equipment.body.data.id } })).toMatchObject({ active: false });
+    expect(await prisma.product.findUnique({ where: { id: product.id } })).toMatchObject({ active: false });
   });
 });
