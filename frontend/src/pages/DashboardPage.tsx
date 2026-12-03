@@ -47,7 +47,7 @@ export function DashboardPage() {
 
   useEffect(() => { void load(); }, [load]);
 
-  // Plano B (ADMIN): quedas de rede ainda não conferidas. Se falhar, o cartão simplesmente não aparece.
+  // Contingência (ADMIN): quedas de rede ainda não conferidas. Se falhar, o cartão simplesmente não aparece.
   const [pendingOutages, setPendingOutages] = useState(0);
   useEffect(() => {
     if (!isAdmin) return;
@@ -108,11 +108,11 @@ export function DashboardPage() {
           <div className="flex items-center gap-3">
             <WifiOff className="notice-ico" aria-hidden="true" />
             <p className="text-sm font-bold">
-              Plano B: {pendingOutages} {pendingOutages === 1 ? 'queda' : 'quedas'} de rede para conferir
+              {pendingOutages} {pendingOutages === 1 ? 'queda de rede para conferir' : 'quedas de rede para conferir'}
             </p>
           </div>
           <Link to="/contingency" className="btn btn-outline btn-sm shrink-0">
-            Abrir Plano B
+            Ver registros
           </Link>
         </div>
       )}

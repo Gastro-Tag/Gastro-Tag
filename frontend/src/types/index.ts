@@ -574,8 +574,10 @@ export interface LabelReport {
   rows: ReportRow[];
 }
 
-// ── Plano B (contingência) ──────────────────────────────
+// ── Contingência (queda de rede) ────────────────────────
 export type ContingencyOutcome = 'EM_USO' | 'USADO' | 'DESCARTADO';
+/** Onde o registro nasceu: digitado no painel ou gravado no totem durante a queda. */
+export type ContingencyOrigin = 'PAINEL' | 'TOTEM';
 
 export interface ContingencyOutage {
   id:             string;
@@ -644,6 +646,60 @@ export interface ContingencyRecord {
   createdAt:          string;
   outageId:           string | null;
   expired:            boolean;
+  /** Registros antigos (antes do totem) vêm como PAINEL ou sem o campo. */
+  origin?:            ContingencyOrigin;
+  /** Hora do relógio do tablet ao gravar (só registros do totem). */
+  deviceRecordedAt?:  string | null;
+  /** Relógio do tablet menos o do servidor no envio (ms); positivo = adiantado. Só registros do totem. */
+  deviceClockSkewMs?: number | null;
+}
+
+/** Formato real de `GET /contingency/catalog` (um item). `services/index.ts` converte para `ContingencyCatalogItem`. */
+export interface ContingencyCatalogApiItem {
+  id:       string;
+  name:     string;
+  brand:    string | null;
+  category: string | null;
+  unit:     string | null;
+  shelfLife: Record<StorageType, { shelfLifeDays: number; ruleValidated: boolean } | null>;
+  lots:     { id: string; code: string; expiryDate: string }[];
+}
+
+export interface ContingencyCatalogMeta {
+  generatedAt: string;
+  /** Dia da cozinha segundo o servidor (YYYY-MM-DD). */
+  today:       string;
+  truncated:   boolean;
+  limit:       number;
+}
+
+/** Cópia local de `GET /contingency/catalog`: o que o totem precisa para registrar sem servidor. */
+export interface ContingencyCatalogItem {
+  id:       string;
+  name:     string;
+  brand:    string | null;
+  category: string | null;
+  /** Dias por armazenamento; null = sem prazo. */
+  days:     Record<StorageType, number | null>;
+  /** Se o prazo veio de regra validada. */
+  ruleValidated: Record<StorageType, boolean>;
+  lots:     { id: string; code: string; expiryDate: string }[];
+}
+
+/** Corpo de `POST /contingency/records/sync` (strict): lotId OU lot + originalExpiryDate. */
+export interface ContingencySyncDTO {
+  requestId:        string;
+  productId:        string;
+  storageType:      StorageType;
+  lotId?:           string;
+  lot?:             string;
+  originalExpiryDate?: string;
+  openedAt:         string;
+  responsibleName:  string;
+  paperRef:         string;
+  deviceRecordedAt: string;
+  /** Hora do aparelho no momento do envio (o servidor devolve a diferença em `deviceClockSkewMs`). */
+  deviceSentAt:     string;
 }
 
 export interface ContingencyCloseDTO {

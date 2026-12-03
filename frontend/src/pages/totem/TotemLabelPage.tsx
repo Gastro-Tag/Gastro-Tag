@@ -38,8 +38,8 @@ import { diasText } from '@/utils/vencimento';
 
 const SUCCESS_SECONDS = 10;
 
-/** Queda de rede ao abrir o produto: o plano B é o papel; o gerente lança depois (Plano B). */
-const OFFLINE_PAPER_TEXT = 'Use a etiqueta de papel e entregue a folha ao gerente para lançar no Plano B quando a rede voltar.';
+/** Queda de rede ao abrir o produto: o papel; o gerente lança depois nos registros de contingência. */
+const OFFLINE_PAPER_TEXT = 'Use a etiqueta de papel e entregue a folha ao gerente para lançar nos registros de contingência quando a rede voltar.';
 const MAX_COPIES = 9;
 
 type PreviewState =

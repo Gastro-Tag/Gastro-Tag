@@ -1,6 +1,6 @@
-import type { ContingencyOutcome, ContingencyPreview, ContingencyRecordDTO, DiscardReason, StorageType } from '@/types';
+import type { ContingencyOutcome, ContingencyPreview, ContingencyRecord, ContingencyRecordDTO, DiscardReason, StorageType } from '@/types';
 
-// Lógica pura do formulário "Lançar etiqueta de papel" (plano B). Não imprime nada; o servidor calcula o descarte.
+// Lógica pura do formulário "Lançar etiqueta de papel" (contingência). Não imprime nada; o servidor calcula o descarte.
 
 export interface ContingencyForm {
   productId: string;
@@ -90,3 +90,19 @@ export function previewSummary(preview: ContingencyPreview): { ruleText: string;
 export function blocksEmUso(preview: ContingencyPreview | null, outcome: ContingencyOutcome): boolean {
   return outcome === 'EM_USO' && !!preview?.expired;
 }
+
+/** Diferença acima da qual o relógio do tablet é apontado ao gerente. */
+export const DEVICE_CLOCK_SKEW_MS = 5 * 60_000;
+
+/**
+ * Aviso de relógio errado a partir de `deviceClockSkewMs` (relógio do tablet menos o do servidor no envio).
+ * Só registros do totem trazem o campo. É para o gerente conferir o relógio; não corrige nenhum horário.
+ */
+export function clockSkewText(record: Pick<ContingencyRecord, 'deviceClockSkewMs'>): string | null {
+  const skew = record.deviceClockSkewMs;
+  if (typeof skew !== 'number' || !Number.isFinite(skew) || Math.abs(skew) <= DEVICE_CLOCK_SKEW_MS) return null;
+  const minutes = Math.round(Math.abs(skew) / 60_000);
+  return `Relógio do tablet ${skew > 0 ? 'adiantado' : 'atrasado'} ${minutes} min`;
+}
+
+export const isFromTotem = (record: Pick<ContingencyRecord, 'origin'>): boolean => record.origin === 'TOTEM';

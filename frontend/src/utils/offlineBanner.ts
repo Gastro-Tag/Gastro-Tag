@@ -1,5 +1,5 @@
 // Faixa fixa "Sem rede" do totem: só aparece quando a queda parece real, para um soluço de rede não assustar.
-// Lógica pura e separada de utils/outage.ts (que mede a queda para o plano B e não é alterada por aqui).
+// Lógica pura e separada de utils/outage.ts (que mede a queda para a contingência e não é alterada por aqui).
 
 /** Falhas de rede seguidas que bastam para mostrar a faixa. */
 export const BANNER_MIN_FAILURES = 2;

@@ -14,7 +14,7 @@ api.interceptors.request.use((config: InternalAxiosRequestConfig) => {
   return config;
 });
 
-/** Inscrição mínima no resultado das chamadas (plano B do totem): só avisa, nunca altera a resposta nem o refresh. */
+/** Inscrição mínima no resultado das chamadas (contingência do totem): só avisa, nunca altera a resposta nem o refresh. */
 export type ApiActivity = 'success' | 'network-error';
 type ApiActivityListener = (activity: ApiActivity) => void;
 const activityListeners = new Set<ApiActivityListener>();
@@ -38,7 +38,7 @@ let refreshPromise: Promise<string> | null = null;
 api.interceptors.response.use(
   (response) => { notifyActivity('success'); return response; },
   async (error: AxiosError) => {
-    // Sem resposta, ou o nginx/túnel respondendo que a API não está lá: conta como queda para o plano B.
+    // Sem resposta, ou o nginx/túnel respondendo que a API não está lá: conta como queda para a contingência.
     if (isNetworkFailure(error)) notifyActivity('network-error');
     const original = error.config as (InternalAxiosRequestConfig & { _retry?: boolean }) | undefined;
     const url = original?.url ?? '';

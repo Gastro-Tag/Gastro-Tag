@@ -6,7 +6,7 @@ import type {
   CloseLabelDTO, CloseLabelResult, SplitPreview, SplitPreviewDTO, SplitLabelDTO, SplitResult, LabelListParams,
   ShelfLifeRule, RuleFilters, AppSettings, SettingsUpdateMeta, ProductWithoutRule, ProductsWithoutRuleMeta, RuleVersionDTO, CreateRuleDTO,
   DashboardStats,
-  ContingencyOutage, ContingencyOutagesResponse, ContingencyRecordDTO, ContingencyPreview, ContingencyRecord, ContingencyCloseDTO,
+  ContingencyOutage, ContingencyOutagesResponse, ContingencyRecordDTO, ContingencyPreview, ContingencyRecord, ContingencyCloseDTO, ContingencyCatalogApiItem, ContingencyCatalogItem, ContingencyCatalogMeta, ContingencySyncDTO,
   DueLabelsResult, KitchenInfo, LabelMetrics, LabelMetricsParams, LabelReport, LabelExportParams, TotemOperator, VerifyOperatorResult,
   CorrectiveActionDTO, Equipment, EquipmentInput, EquipmentReading, EquipmentReadingDTO, EquipmentReadingRow, EquipmentReadingsMeta, EquipmentToday,
 } from '@/types';
@@ -241,11 +241,19 @@ export const settingsApi = {
     api.put<ApiResponse<AppSettings> & { meta: SettingsUpdateMeta }>('/settings', changes),
 };
 
-// ── Plano B / contingência ──────────────────────────────
+// ── Contingência (queda de rede) ────────────────────────
 export const contingencyApi = {
   /** Totem (qualquer usuário logado): 201 na criação, 200 no reenvio. `durationMs` de 60 000 a 7 dias. */
   reportOutage: (durationMs: number, endedAgoMs = 0) =>
     api.post<ApiResponse<ContingencyOutage>>('/contingency/outages', { durationMs, endedAgoMs }),
+
+  /** Qualquer conta: produtos com prazos e lotes para o totem registrar sem servidor. Formato isolado aqui. */
+  catalog: () =>
+    api.get<ApiResponse<ContingencyCatalogApiItem[]> & { meta?: ContingencyCatalogMeta }>('/contingency/catalog'),
+
+  /** Qualquer conta: 201 novo, 200 reenvio com o mesmo `requestId`. */
+  sync: (data: ContingencySyncDTO) =>
+    api.post<ApiResponse<ContingencyRecord>>('/contingency/records/sync', data),
 
   /** ADMIN. `meta.pendingCount` = quedas ainda não revisadas. */
   listOutages: (pending = true) =>
@@ -267,6 +275,19 @@ export const contingencyApi = {
   close: (id: string, data: ContingencyCloseDTO) =>
     api.post<ApiResponse<ContingencyRecord>>(`/contingency/records/${id}/close`, data),
 };
+
+/** Converte o item do catálogo da API (`shelfLife` por armazenamento) no formato guardado no aparelho. */
+export function normalizeCatalogItem(item: ContingencyCatalogApiItem): ContingencyCatalogItem {
+  const types: StorageType[] = ['REFRIGERADO', 'CONGELADO', 'AMBIENTE'];
+  const days = { REFRIGERADO: null, CONGELADO: null, AMBIENTE: null } as ContingencyCatalogItem['days'];
+  const ruleValidated = { REFRIGERADO: false, CONGELADO: false, AMBIENTE: false } as ContingencyCatalogItem['ruleValidated'];
+  for (const type of types) {
+    const entry = item.shelfLife?.[type];
+    days[type] = entry && entry.shelfLifeDays > 0 ? entry.shelfLifeDays : null;
+    ruleValidated[type] = Boolean(entry?.ruleValidated);
+  }
+  return { id: item.id, name: item.name, brand: item.brand, category: item.category, days, ruleValidated, lots: item.lots ?? [] };
+}
 
 // ── Temperatura por equipamento ─────────────────────────
 export const equipmentApi = {

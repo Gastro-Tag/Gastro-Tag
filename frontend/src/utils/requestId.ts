@@ -8,6 +8,11 @@ function uuid(): string {
   return `${hex.slice(0, 8)}-${hex.slice(8, 12)}-${hex.slice(12, 16)}-${hex.slice(16, 20)}-${hex.slice(20)}`;
 }
 
+/** Id novo para um pedido (UUID v4), mesmo em contexto sem `crypto.randomUUID`. */
+export function newRequestId(): string {
+  return uuid();
+}
+
 /** Validade do id guardado: o objetivo é sobreviver a um reload, não a um turno. */
 export const ENTRY_TTL_MS = 10 * 60 * 1000;
 

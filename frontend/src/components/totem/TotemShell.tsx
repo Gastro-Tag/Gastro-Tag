@@ -1,12 +1,15 @@
 import { useEffect, useMemo, useState } from 'react';
 import { Navigate, Outlet, useLocation, useNavigate } from 'react-router';
-import { Check, LayoutDashboard, LogOut, ShieldCheck, User, WifiOff, X } from 'lucide-react';
+import { Check, ClipboardList, LayoutDashboard, LogOut, ShieldCheck, User, WifiOff, X } from 'lucide-react';
 import { useAuthStore } from '@/store/authStore';
 import { useTotemStore } from '@/store/totemStore';
 import { useIdle } from '@/hooks/useIdle';
 import { hasIdleDraft, markIdleWarned } from '@/utils/idleDraft';
 import { IdleWarning } from './IdleWarning';
 import { useOutageTracker } from '@/hooks/useOutageTracker';
+import { useContingencySync } from '@/hooks/useContingencySync';
+import { hasUnreadable, pendingText, rejectedText, sentText } from '@/utils/contingencyQueue';
+import { isIdleReturnHeld } from '@/utils/idleHold';
 import { outageNoticeText } from '@/utils/outage';
 import { PrintTestPanel } from '@/components/labels/PrintTestPanel';
 import { useKitchenTemplateSync, useLabelTemplate } from '@/hooks/useLabelTemplate';
@@ -15,12 +18,15 @@ import { cn } from '@/utils/cn';
 import { createPressGesture } from '@/utils/pressGesture';
 import { AdminUnlockDialog } from './AdminUnlockDialog';
 import { OperatorSheet } from './OperatorSheet';
+import { RejectedSheet } from './RejectedSheet';
+import type { TotemOutletContext } from './totemContext';
 
 // Abrir ou recarregar o totem com operador salvo pede a confirmação (uma vez por carga; o painel não passa por aqui).
 let loadMarked = false;
 
 const IDLE_MS = 60_000;        // volta ao início após 60 s sem toque
 const IDLE_WARN_MS = 15_000;   // com dados preenchidos, pergunta "Ainda está aí?" nos últimos 15 s
+const OFFLINE_PATH = '/totem/sem-sistema';
 const LONG_PRESS_MS = 1_500;   // segurar a logo pede a senha do administrador; toque curto volta ao início
 
 /** Protege as rotas do totem: exige sessão, mas não usa o layout administrativo. */
@@ -32,7 +38,9 @@ export function TotemRoute() {
 
 function TotemShell() {
   useKitchenTemplateSync(); // padrão da cozinha também na reimpressão do início
-  const { noticeMs, dismiss: dismissOutage, offline } = useOutageTracker(); // plano B: só observa a rede
+  // Contingência: a fila de registros "sem sistema" é enviada quando a rede volta e ao abrir o totem (um envio por vez).
+  const sync = useContingencySync();
+  const { noticeMs, dismiss: dismissOutage, offline } = useOutageTracker(sync.trigger); // só observa a rede
   const navigate = useNavigate();
   const location = useLocation();
   const logout = useAuthStore((state) => state.logout);
@@ -40,6 +48,7 @@ function TotemShell() {
   const [adminMenu, setAdminMenu] = useState<'locked' | 'unlocked' | null>(null);
   const [now, setNow] = useState(() => new Date());
   const [idleWarn, setIdleWarn] = useState(false);
+  const [rejectedOpen, setRejectedOpen] = useState(false);
 
   useEffect(() => {
     if (loadMarked) return;
@@ -79,7 +88,8 @@ function TotemShell() {
     setAdminMenu(null); // o menu destravado nunca fica aberto em um totem sem ninguém
     window.dispatchEvent(new Event('totem:idle'));
     markNeedsConfirm(); // quem chegar depois confirma "Você é X?" antes de gravar em nome dele
-    if (location.pathname !== '/totem') navigate('/totem', { replace: true });
+    // A tela "Escreva na etiqueta" segura a volta: ali está o código que a pessoa ainda vai escrever no papel.
+    if (location.pathname !== '/totem' && !isIdleReturnHeld()) navigate('/totem', { replace: true });
   });
 
   // Toque curto na logo volta ao início; segurar pede a senha do administrador.
@@ -93,6 +103,8 @@ function TotemShell() {
     [pathname, navigate],
   );
   useEffect(() => () => logoGesture.cancel(), [logoGesture]);
+
+  const outletContext: TotemOutletContext = { offline, pending: sync.pending, rejected: sync.rejected, refreshCounts: sync.refreshCounts };
 
   const clock = new Intl.DateTimeFormat('pt-BR', { hour: '2-digit', minute: '2-digit', timeZone: 'America/Manaus' }).format(now);
   const date = new Intl.DateTimeFormat('pt-BR', { weekday: 'long', day: 'numeric', month: 'long', timeZone: 'America/Manaus' }).format(now);
@@ -150,9 +162,36 @@ function TotemShell() {
       </header>
 
       {offline && (
-        <div role="status" className="flex shrink-0 items-center gap-3 bg-amber-50 px-4 py-2 text-base font-bold text-amber-900 sm:text-lg">
+        <div role="status" className="flex shrink-0 flex-wrap items-center gap-3 bg-amber-50 px-4 py-2 text-base font-bold text-amber-900 sm:text-lg">
           <WifiOff className="h-9 w-9 shrink-0 rounded-md bg-amber-600 p-2 text-white" aria-hidden="true" />
-          <span className="min-w-0 flex-1">Sem rede: use a etiqueta de papel</span>
+          <span className="min-w-0 flex-1">Sem rede: registre a abertura sem sistema</span>
+          {/* Na tela inicial e no próprio fluxo o botão grande já está na tela. */}
+          {pathname !== '/totem' && pathname !== OFFLINE_PATH && (
+            <button
+              type="button"
+              onClick={() => navigate(OFFLINE_PATH)}
+              className="btn btn-primary h-12 shrink-0 gap-2 px-4 text-base font-extrabold"
+            >
+              <ClipboardList className="h-5 w-5" aria-hidden="true" /> Registrar abertura sem sistema
+            </button>
+          )}
+        </div>
+      )}
+
+      {!offline && (sync.pending > 0 || sync.rejected > 0) && (
+        <div role="status" className={cn('flex shrink-0 flex-wrap items-center gap-x-4 gap-y-1 px-4 py-2 text-base font-bold sm:text-lg', sync.rejected > 0 ? 'bg-rose-50 text-rose-800' : 'bg-slate-100 text-slate-700')}>
+          {sync.pending > 0 && <span>{pendingText(sync.pending)}</span>}
+          {sync.rejected > 0 && <span>{rejectedText(sync.rejected)}</span>}
+        </div>
+      )}
+
+      {sync.sentNotice !== null && (
+        <div role="status" className="flex shrink-0 items-center gap-3 bg-emerald-50 px-4 py-2 text-base font-bold text-emerald-900 sm:text-lg">
+          <Check className="h-9 w-9 shrink-0 rounded-md bg-emerald-600 p-2 text-white" aria-hidden="true" />
+          <span className="min-w-0 flex-1">{sentText(sync.sentNotice)}</span>
+          <button type="button" onClick={sync.dismissSent} aria-label="Dispensar aviso" className="flex h-12 w-12 shrink-0 touch-manipulation items-center justify-center rounded-xl bg-white active:bg-slate-100 active:scale-95">
+            <X className="h-6 w-6" aria-hidden="true" />
+          </button>
         </div>
       )}
 
@@ -172,10 +211,12 @@ function TotemShell() {
       )}
 
       <main className="min-h-0 flex-1 overflow-y-auto overscroll-contain">
-        <Outlet />
+        <Outlet context={outletContext} />
       </main>
 
       <OperatorSheet />
+
+      {rejectedOpen && <RejectedSheet onClose={() => setRejectedOpen(false)} onChanged={sync.refreshCounts} />}
 
       {idleWarn && <IdleWarning totalMs={IDLE_WARN_MS} onContinue={() => setIdleWarn(false)} />}
 
@@ -193,6 +234,20 @@ function TotemShell() {
               <PrintTestPanel large className="rounded-2xl border border-slate-200 p-3" />
               <button
                 type="button"
+                className="btn btn-outline h-14 gap-2 text-lg sm:h-16"
+                onClick={() => { setAdminMenu(null); navigate(OFFLINE_PATH); }}
+              >
+                <ClipboardList className="h-5 w-5" /> Registrar abertura sem sistema
+              </button>
+              <button
+                type="button"
+                className="btn btn-outline h-14 gap-2 text-lg sm:h-16"
+                onClick={() => { setAdminMenu(null); setRejectedOpen(true); }}
+              >
+                <ClipboardList className="h-5 w-5" /> Registros não aceitos ({sync.rejected})
+              </button>
+              <button
+                type="button"
                 className="btn btn-primary h-14 text-lg sm:h-16"
                 onClick={() => { setAdminMenu(null); navigate('/'); }}
               >
@@ -205,6 +260,8 @@ function TotemShell() {
               >
                 <LogOut className="h-5 w-5" /> Encerrar sessão do totem
               </button>
+              {hasUnreadable() && <p role="alert" className="text-sm font-bold text-rose-700">Há dados ilegíveis guardados — avise o suporte.</p>}
+              {sync.pending > 0 && <p className="text-sm font-bold text-amber-800">{pendingText(sync.pending)}: ficam guardados neste aparelho e saem quando a sessão voltar.</p>}
               <button type="button" className="btn btn-ghost h-14 text-lg sm:h-16" onClick={() => setAdminMenu(null)}>
                 Voltar ao totem
               </button>

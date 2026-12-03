@@ -280,7 +280,7 @@ Detalhes e restauração em [`scripts/README.md`](scripts/README.md). Os backups
 
 ## Guarda dos registros
 
-O GastroTag não apaga etiquetas, leituras de temperatura, registros do Plano B nem versões de regra: produtos, lotes, regras e equipamentos são **desativados**, não apagados, e o histórico continua consultável (a reativação de equipamentos fica em `/equipment`, seção "Desativados").
+O GastroTag não apaga etiquetas, leituras de temperatura, registros de contingência nem versões de regra: produtos, lotes, regras e equipamentos são **desativados**, não apagados, e o histórico continua consultável (a reativação de equipamentos fica em `/equipment`, seção "Desativados").
 
 O que o sistema realmente apaga:
 
@@ -294,6 +294,8 @@ Os backups são cópias do banco, não o registro principal. Os backups automát
 ## Modo totem
 
 A interface de totem para a bancada fica em `http://localhost/totem`: grade de produtos, data de descarte já calculada e impressão em 4 toques no caso simples. Detalhes de uso, instalação em modo quiosque e limitações em [`docs/TOTEM.md`](docs/TOTEM.md).
+
+**Sem sistema (contingência).** Com o servidor fora do ar, o totem mostra "Sistema fora do ar" e o botão **Registrar abertura sem sistema**: produto, armazenamento, validade e confirmar, tudo da lista de produtos copiada no próprio aparelho. O registro fica guardado no tablet, a tela "Escreva na etiqueta" mostra o prazo em dias e um código (T-0001...) para escrever na etiqueta de papel, e os registros sobem sozinhos quando a rede volta, aparecendo no painel em **Queda de rede** > Registros de contingência com o selo "Totem". Não imprime etiqueta e não calcula a data de descarte: o cálculo oficial é do servidor, ao receber. Limites: não recarregue o totem durante a queda (sem service worker, a página não abre sem o servidor; use só o papel); a hora vem do relógio do tablet; a lista de produtos precisa ter sido copiada antes, com o sistema no ar.
 
 ## Roteiro da demonstração
 

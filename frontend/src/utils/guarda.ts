@@ -2,7 +2,7 @@
 export const GUARDA_TITLE = 'Guarda dos registros';
 
 export const GUARDA_RETENTION_TEXT =
-  'O GastroTag não apaga etiquetas, leituras de temperatura, registros do Plano B nem versões de regra: produtos, lotes, regras e equipamentos são desativados, não apagados.';
+  'O GastroTag não apaga etiquetas, leituras de temperatura, registros de contingência nem versões de regra: produtos, lotes, regras e equipamentos são desativados, não apagados.';
 
 /** 14 é o padrão de `BACKUP_RETENCAO` (docker-compose.yml); quem administra o servidor pode mudar. */
 export const GUARDA_BACKUP_TEXT =

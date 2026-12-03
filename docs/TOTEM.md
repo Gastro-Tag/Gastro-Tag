@@ -6,7 +6,7 @@ Rota: `http://<servidor>/totem` (mesmo frontend e mesma API do painel). A tela s
 
 | Toque | Tela | O que acontece |
 |---|---|---|
-| 1 | Início | Toca no produto (mais usados primeiro; busca e categorias disponíveis) |
+| 1 | Início | Toca no produto (mais usados primeiro; busca e categorias disponíveis). A grade é a tela inicial; no topo ficam **Para descartar**, **Últimas** e, se ligado, **Temperaturas** |
 | 2 | Etiqueta | Toca em **Temperatura** (ou em CONFIRMAR TEMPERATURA, o botão grande, que abre o mesmo teclado); o teclado numérico abre já preenchido com a temperatura sugerida |
 | 3 | Teclado | Confere o termômetro, ajusta o valor se preciso e toca **Confirmar temperatura** |
 | 4 | Etiqueta | Confere a embalagem e a data de descarte (calculada pelo servidor) e toca **IMPRIMIR ETIQUETA** |
@@ -51,6 +51,18 @@ O administrador pode definir um PIN de 4 a 6 dígitos para uma conta em **Usuár
 - 5 PINs errados para o mesmo operador, neste aparelho, bloqueiam novas tentativas por 15 minutos. O administrador pode desbloquear antes em **Usuários → Desbloquear PIN** (vale para todos os aparelhos e mantém o PIN); trocar o PIN também desbloqueia.
 - **Confirmação do responsável:** o responsável salvo não é apagado, mas, depois que o totem volta ao início por inatividade (60 s) ou é aberto/recarregado com responsável salvo, o cabeçalho mostra "Nome?" e, antes de gravar em nome dele (imprimir etiqueta, dividir e imprimir, Descartei/Usei e registrar leitura de temperatura), aparece "Você é {nome}?" com **Sim, sou {nome}** (continua a ação sem novo toque; não pede o PIN de novo) e **Trocar responsável** (depois de escolher, toque de novo). Cancelar não grava. Sem parada, o fluxo tem o mesmo número de toques. O tempo em que a pergunta ficou aberta é descontado da medição `flowMs` (o início do fluxo avança pelo tempo da folha), para a métrica não mudar de sentido.
 - O token do operador fica no `localStorage` do aparelho (chave `gastrotag:totem:operator`) e é enviado ao criar etiqueta, dividir e descartar.
+
+## Buscar produto ou código da etiqueta
+
+A busca da tela inicial é uma só: "Buscar produto ou código da etiqueta". Se o texto digitado tem o formato do código (8 caracteres do alfabeto do código curto, sem I, O, 0 e 1), aparece no topo da lista o item **Abrir etiqueta XXXXXXXX**, que abre a folha da etiqueta com Usei, Dividir e Descartei conforme o prazo. O botão "Código" separado foi retirado; o teclado de texto tem letras e números.
+
+## Sem sistema (contingência)
+
+Quando a faixa "Sem rede" aparece, a tela inicial vira **Sistema fora do ar**, com o botão grande **Registrar abertura sem sistema** (também no menu do administrador). O fluxo (`/totem/sem-sistema`) não faz nenhuma chamada ao servidor: produto, armazenamento (só os com prazo), validade (lote da cópia ou validade digitada da embalagem) e confirmar. O responsável é o do turno; sem ele, o aparelho pede o nome. O registro vai para a fila do aparelho (`gastrotag:totem:contingencyQueue`), com código sequencial por aparelho (T-0001...), e a tela **Escreva na etiqueta** mostra produto, hora da abertura, prazo em dias (o dia da abertura conta como dia 1), código e responsável. Não mostra data de descarte: o cálculo oficial é do servidor.
+
+Quando a rede volta, primeiro sobe o aviso de queda e depois a fila, um registro por vez, em ordem; só sai da fila após resposta de sucesso. Recusa do servidor (4xx de regra) vai para **não aceitos** e nunca é apagada sozinha: o contador mostra "N não aceitos: avise o gerente", e o administrador vê a lista no menu do totem e marca "Já lancei no painel". O contador "N registros aguardando envio" aparece na tela inicial e o aviso "N registros enviados" some sozinho da fila ao concluir. Os registros chegam ao painel em Queda de rede, "Registros de contingência", com o selo "Totem".
+
+Limites: não recarregue o totem durante a queda (sem service worker, a página não abre sem o servidor; use só o papel); a lista de produtos é a cópia feita com o sistema no ar (a cada 10 min), e a hora vem do relógio do tablet.
 
 ## Para descartar
 
