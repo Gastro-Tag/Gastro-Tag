@@ -8,6 +8,9 @@ import type { CloseLabelResult, DiscardReason, Label, LabelChild, LabelOutcome }
 import { formatBR } from '@/utils/date';
 import { OUTCOME_LABEL, REASON_LABEL, REASON_OPTIONS } from '@/utils/labelStatus';
 import { cn } from '@/utils/cn';
+import { FefoNotice } from '@/components/labels/FefoNotice';
+import { useActiveByProduct } from '@/hooks/useActiveByProduct';
+import { earlierWarning } from '@/utils/fefo';
 
 interface Props {
   label: Label;
@@ -34,6 +37,9 @@ export function CloseLabelDialog({ label, isAdmin, onClose, onClosed, initialOut
   const [error, setError] = useState('');
   const [children, setChildren] = useState<Pick<LabelChild, 'id' | 'shortCode' | 'discardAt'>[]>([]);
   const [moreChildren, setMoreChildren] = useState(false);
+  // FEFO: ao dar "Usei", avisa se outra etiqueta ativa do produto vence antes.
+  const activeLabels = useActiveByProduct(label.productId, label.storageType);
+  const fefoText = outcome === 'USADO' && activeLabels ? earlierWarning(activeLabels.items, label) : null;
 
   // Filhas ainda ativas: o aviso aparece antes de confirmar. Elas não são encerradas junto.
   useEffect(() => {
@@ -130,6 +136,8 @@ export function CloseLabelDialog({ label, isAdmin, onClose, onClosed, initialOut
             />
           </div>
         )}
+
+        <FefoNotice text={fefoText} />
 
         {children.length > 0 && (
           <div role="alert" className="flex items-start gap-2 notice p-3 text-xs font-semibold">

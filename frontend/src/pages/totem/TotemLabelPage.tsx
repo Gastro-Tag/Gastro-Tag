@@ -23,6 +23,9 @@ import {
 } from '@/utils/totem';
 import { formatTemperature, formatTemperatureShort, formatTemperatureRange, hasTemperature, parseTemperature, resolveTemperatureSource, temperatureDraft, temperaturePayload } from '@/utils/temperature';
 import { elapsedFlowMs, flowStartFromState } from '@/utils/flowTime';
+import { FefoNotice } from '@/components/labels/FefoNotice';
+import { useActiveByProduct } from '@/hooks/useActiveByProduct';
+import { newLabelWarning } from '@/utils/fefo';
 import { cn } from '@/utils/cn';
 import { LabelTemplateStatus } from '@/components/labels/LabelTemplateStatus';
 import { createRequestKeeper } from '@/utils/requestId';
@@ -78,6 +81,8 @@ export function TotemLabelPage() {
   const [loadError, setLoadError] = useState('');
   const [loadOffline, setLoadOffline] = useState(false);
   const [storage, setStorage] = useState<StorageType | null>(null);
+  // Aviso FEFO: só informa, não muda o número de toques; se o GET falhar, nada aparece.
+  const activeLabels = useActiveByProduct(storage ? productId : null, storage);
   // Só vale a temperatura que o operador confirmou NESTA etiqueta. O valor de DEFAULT_TEMP é apenas sugestão
   // e a tela é remontada a cada etiqueta, então a próxima sempre pede a confirmação de novo.
   const [temps, setTemps] = useState<Partial<Record<StorageType, number>>>({});
@@ -354,6 +359,8 @@ export function TotemLabelPage() {
           </span>
         </div>
       )}
+
+      {activeLabels && storage && <FefoNotice large text={newLabelWarning(activeLabels.items, storage, activeLabels.total)} />}
 
       {/* A validade é a da embalagem em mãos: com vários lotes, nada vem marcado. */}
       <section className="rounded-3xl border border-slate-200 bg-white p-3 sm:p-4">

@@ -6,6 +6,7 @@ import type { CloseLabelResult, Label, LabelExportParams, LabelListParams, Label
 import { LabelCard } from '@/components/labels/LabelCard';
 import { CloseLabelDialog } from '@/components/labels/CloseLabelDialog';
 import { SplitLabelDialog } from '@/components/labels/SplitLabelDialog';
+import { CodeLookup } from '@/components/labels/CodeLookup';
 import { Modal } from '@/components/ui/Modal';
 import { useAuthStore } from '@/store/authStore';
 import { EmptyState } from '@/components/ui/EmptyState';
@@ -48,6 +49,8 @@ export function LabelsPage() {
   const [page, setPage] = useState(1);
   const [closing, setClosing] = useState<Label | null>(null);
   const [splitting, setSplitting] = useState<Label | null>(null);
+  // Etiqueta aberta pelo campo "Código" (qualquer situação).
+  const [found, setFound] = useState<Label | null>(null);
   const [exporting, setExporting] = useState(false);
   const isAdmin = useAuthStore((state) => state.user?.role) === 'ADMIN';
   const debouncedSearch = useDebounce(search, 400);
@@ -153,7 +156,8 @@ export function LabelsPage() {
             {meta.total} {meta.total === 1 ? 'etiqueta registrada' : 'etiquetas registradas'}
           </p>
         </div>
-        <div className="flex flex-wrap items-center gap-2.5 print:hidden">
+        <div className="flex flex-wrap items-start gap-2.5 print:hidden">
+          <CodeLookup onFound={setFound} />
           {isAdmin && (
             <button className="btn btn-outline shadow-sm" onClick={() => setExporting(true)}>
               <Download className="w-4 h-4 text-slate-500" />
@@ -322,6 +326,17 @@ export function LabelsPage() {
         </>
       )}
 
+      {found && (
+        <Modal title={`Etiqueta ${found.shortCode}`} onClose={() => setFound(null)} widthClass="max-w-3xl">
+          <LabelCard
+            label={found}
+            onReprint={() => void reprint(found)}
+            onSplit={() => { setSplitting(found); setFound(null); }}
+            onCloseLabel={() => { setClosing(found); setFound(null); }}
+            onSearchCode={(code) => { setSearch(code); setFound(null); }}
+          />
+        </Modal>
+      )}
       {closing && (
         <CloseLabelDialog label={closing} isAdmin={isAdmin} onClose={() => setClosing(null)} onClosed={handleClosed} />
       )}
