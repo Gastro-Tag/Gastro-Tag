@@ -237,7 +237,7 @@ export const EquipmentService = {
   async recordCorrectiveAction(data: CorrectiveActionInput, resolveResponsible: ResolveResponsible) {
     const include = { equipment: { select: { name: true, active: true } } } as const;
     const reading = await prisma.temperatureReading.findUnique({ where: { id: data.readingId }, include });
-    if (!reading) throw Errors.notFound('Leitura');
+    if (!reading) throw Errors.notFound('Leitura', 'f');
     if (!reading.outOfRange) throw readingInRange();
     if (reading.correctiveAction !== null) {
       if (sameAction(reading, data)) return serializeReading(reading);

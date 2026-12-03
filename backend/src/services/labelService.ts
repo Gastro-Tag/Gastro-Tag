@@ -1004,7 +1004,7 @@ export const LabelService = {
 
   async getById(id: string) {
     const label = await findDetailed({ id });
-    if (!label) throw Errors.notFound('Etiqueta');
+    if (!label) throw Errors.notFound('Etiqueta', 'f');
     return serializeLabel(label);
   },
 
@@ -1053,7 +1053,7 @@ export const LabelService = {
     });
     if (updated.count === 0) {
       const exists = await prisma.label.findUnique({ where: { id }, select: { id: true } });
-      if (!exists) throw Errors.notFound('Etiqueta');
+      if (!exists) throw Errors.notFound('Etiqueta', 'f');
       throw Errors.conflict('Etiqueta encerrada não pode ser reimpressa.');
     }
     const label = await prisma.label.findUniqueOrThrow({ where: { id }, include: { parent: parentSelect } });
@@ -1063,15 +1063,25 @@ export const LabelService = {
   /**
    * Registra o destino da etiqueta. Sem desfazer. Repetir o mesmo destino devolve a etiqueta como está;
    * outro destino numa etiqueta já encerrada é conflito. Filhas ativas não são encerradas junto.
+   * `resolveCloser` (token do operador) só roda com a etiqueta ainda ativa: o reenvio de um encerramento
+   * já feito responde como está mesmo que o token tenha vencido ou o PIN tenha mudado nesse meio tempo.
    */
-  async close(id: string, data: CloseInput, actor: Actor) {
+  async close(
+    id: string, data: CloseInput, actor: Actor,
+    resolveCloser: () => Promise<string | undefined> = async () => data.closedByName,
+  ) {
     if (data.outcome === 'CANCELADO' && actor.role !== 'ADMIN') throw Errors.forbidden();
+    // Fora da transação: confere o token sem segurar a trava. Se outro aparelho encerrar entre esta leitura
+    // e a trava, a transação abaixo trata como reenvio ou conflito, como sempre.
+    const before = await prisma.label.findUnique({ where: { id }, select: { status: true } });
+    if (!before) throw Errors.notFound('Etiqueta', 'f');
+    const closedByName = before.status === 'ATIVA' ? await resolveCloser() : undefined;
     return prisma.$transaction(async (tx) => {
       await lockLabel(tx, id);
       const current = await tx.label.findUnique({
         where: { id }, select: { status: true, outcome: true, discardReason: true },
       });
-      if (!current) throw Errors.notFound('Etiqueta');
+      if (!current) throw Errors.notFound('Etiqueta', 'f');
       const replayed = current.status === 'ENCERRADA';
       if (replayed) {
         const sameOutcome = current.outcome === data.outcome
@@ -1083,7 +1093,7 @@ export const LabelService = {
           data: {
             status: 'ENCERRADA', outcome: data.outcome, discardReason: data.discardReason ?? null,
             closeNote: data.note ?? null, closedAt: new Date(), closedById: actor.id,
-            closedByName: data.closedByName?.trim() || actor.name,
+            closedByName: closedByName?.trim() || actor.name,
           },
         });
       }
@@ -1094,7 +1104,7 @@ export const LabelService = {
 
   async splitPreview(id: string, data: SplitPreviewInput) {
     const parent = await prisma.label.findUnique({ where: { id } });
-    if (!parent) throw Errors.notFound('Etiqueta');
+    if (!parent) throw Errors.notFound('Etiqueta', 'f');
     return computeSplit(prisma, parent, data);
   },
 
@@ -1123,7 +1133,7 @@ export const LabelService = {
           if (await hasReplay(tx)) return { ...await splitResult(tx, id, replayWhere!), replayed: true };
 
           const parent = await tx.label.findUnique({ where: { id } });
-          if (!parent) throw Errors.notFound('Etiqueta');
+          if (!parent) throw Errors.notFound('Etiqueta', 'f');
           const calculation = await computeSplit(tx, parent, data);
           const codes = distinctShortCodes(data.count);
           const fractionedAt = parseDateOnly(calculation.fractionedAt);

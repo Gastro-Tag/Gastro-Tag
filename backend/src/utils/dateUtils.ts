@@ -1,3 +1,5 @@
+import { getRandomValues } from 'node:crypto';
+
 /** Quantos dias para trás a data de abertura pode ir (MAX_BACKDATE_DAYS, padrão 2). */
 export const MAX_BACKDATE_DAYS = readMaxBackdateDays();
 
@@ -117,9 +119,13 @@ export function summarizeLots(lots: { code: string; expiryDate: Date }[]) {
   };
 }
 
+/**
+ * Início (instante) da semana móvel da cozinha: 7 dias contando hoje (hoje − 6, à meia-noite da cozinha),
+ * a mesma janela padrão de `metrics` e do relatório. Usado no dashboard e no filtro "Recentes" de produtos.
+ */
 export function kitchenWeekAgo(): Date {
   const today = kitchenToday();
-  today.setUTCDate(today.getUTCDate() - 7);
+  today.setUTCDate(today.getUTCDate() - 6);
   return kitchenDayStartInstant(today);
 }
 
@@ -127,16 +133,13 @@ export function kitchenWeekAgo(): Date {
 export const SHORT_CODE_ALPHABET = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
 export const SHORT_CODE_LENGTH = 8;
 
-/** Gera short code único de 8 chars para etiqueta */
+/**
+ * Sorteia um código curto de 8 caracteres (gerador criptográfico). 256 é múltiplo de 32 (tamanho do alfabeto),
+ * então o resto da divisão não favorece nenhum caractere. A unicidade é garantida pelo banco (`shortCode` único).
+ */
 export function generateShortCode(): string {
-  const chars = SHORT_CODE_ALPHABET;
+  const bytes = getRandomValues(new Uint8Array(SHORT_CODE_LENGTH));
   let code = '';
-  const arr = new Uint8Array(SHORT_CODE_LENGTH);
-  // Node.js crypto
-  // eslint-disable-next-line @typescript-eslint/no-var-requires
-  require('crypto').getRandomValues
-    ? require('crypto').getRandomValues(arr)
-    : arr.forEach((_, i) => (arr[i] = Math.floor(Math.random() * 256)));
-  for (let i = 0; i < SHORT_CODE_LENGTH; i++) code += chars[arr[i] % chars.length];
+  for (const byte of bytes) code += SHORT_CODE_ALPHABET[byte % SHORT_CODE_ALPHABET.length];
   return code;
 }

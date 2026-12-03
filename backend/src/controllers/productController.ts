@@ -4,17 +4,33 @@ import { z } from 'zod';
 
 import { ProductService, ProductFilters } from '../services/productService';
 
+// O Postgres recusa o byte NUL em texto: sem esta guarda o erro viraria 500 em vez de 422.
+const noNul = (value: string) => !value.includes('\u0000');
+
+const daysField = (label: string, max: number) => z.number({ error: `${label}: informe um número inteiro de dias.` })
+  .int(`${label}: informe um número inteiro de dias.`)
+  .min(0, `${label}: de 0 a ${max} dias.`)
+  .max(max, `${label}: de 0 a ${max} dias.`);
+
 const productFields = z.object({
-  name: z.string().min(2).max(120),
-  brand: z.string().min(1).max(120),
+  name: z.string({ error: 'Informe o nome do produto.' }).trim()
+    .min(2, 'Informe o nome do produto (mínimo 2 caracteres).')
+    .max(120, 'O nome do produto deve ter no máximo 120 caracteres.')
+    .refine(noNul, 'Nome do produto inválido.'),
+  brand: z.string({ error: 'Informe a marca.' }).trim()
+    .min(1, 'Informe a marca.')
+    .max(120, 'A marca deve ter no máximo 120 caracteres.')
+    .refine(noNul, 'Marca inválida.'),
   // Texto livre; o serviço limpa os espaços e grava a grafia em uso ou a da lista padrão. Vazio ou null: sem categoria.
-  category: z.string().max(60).refine((value) => !value.includes('\u0000'), 'Categoria inválida.').nullable().optional(),
-  daysValidRefrigerated: z.number().int().min(0).max(365),
-  daysValidFrozen: z.number().int().min(0).max(1095),
+  category: z.string().max(60, 'A categoria deve ter no máximo 60 caracteres.')
+    .refine(noNul, 'Categoria inválida.').nullable().optional(),
+  daysValidRefrigerated: daysField('Prazo refrigerado', 365),
+  daysValidFrozen: daysField('Prazo congelado', 1095),
   // Depois de aberto, em temperatura ambiente (farinha, açúcar, café). Opcional: sem ele, 0 (sem prazo).
-  daysValidAmbient: z.number().int().min(0).max(1095).optional(),
-  unit: z.string().max(20).optional(),
-  notes: z.string().max(500).optional(),
+  daysValidAmbient: daysField('Prazo em temperatura ambiente', 1095).optional(),
+  unit: z.string().trim().max(20, 'A unidade deve ter no máximo 20 caracteres.').refine(noNul, 'Unidade inválida.').optional(),
+  notes: z.string().trim().max(500, 'As observações devem ter no máximo 500 caracteres.')
+    .refine(noNul, 'Observações inválidas.').optional(),
 });
 
 const createSchema = productFields.refine(
@@ -27,12 +43,12 @@ const createSchema = productFields.refine(
 const updateSchema = productFields.partial();
 
 const listQuerySchema = z.object({
-  search: z.string().optional(),
+  search: z.string().refine(noNul, 'Busca inválida.').optional(),
   status: z
     .enum(['all', 'valid', 'expiring', 'expired', 'recent', 'no_lot'])
     .optional(),
   storage: z.enum(['refrigerado', 'congelado', 'ambiente']).optional(),
-  category: z.string().optional(),
+  category: z.string().refine(noNul, 'Categoria inválida.').optional(),
   sort: z.enum(['name', 'brand', 'date', 'created']).optional(),
   order: z.enum(['asc', 'desc']).optional(),
   page: z.coerce.number().int().positive().optional(),

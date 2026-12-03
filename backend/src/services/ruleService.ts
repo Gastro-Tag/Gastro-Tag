@@ -120,7 +120,7 @@ const activeConflict = () =>
 
 async function findRule(id: string) {
   const rule = await prisma.shelfLifeRule.findUnique({ where: { id } });
-  if (!rule) throw Errors.notFound('Regra');
+  if (!rule) throw Errors.notFound('Regra', 'f');
   return rule;
 }
 

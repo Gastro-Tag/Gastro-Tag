@@ -23,7 +23,8 @@ describe('kitchen calendar boundaries', () => {
     const today = kitchenToday();
     const weekStart = kitchenWeekAgo();
     const startAsDate = kitchenDayStartInstant(today);
-    expect((startAsDate.getTime() - weekStart.getTime()) / 86_400_000).toBe(7);
+    // 7 dias contando hoje: a semana começa em hoje − 6, como a janela padrão de metrics.
+    expect((startAsDate.getTime() - weekStart.getTime()) / 86_400_000).toBe(6);
   });
 });
 

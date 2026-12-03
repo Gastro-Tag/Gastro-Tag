@@ -11,8 +11,9 @@ export class AppError extends Error {
 }
 
 export const Errors = {
-  notFound: (entity = 'Recurso') =>
-    new AppError(`${entity} não encontrado.`, 404, 'NOT_FOUND'),
+  // Concorda com o gênero da entidade: notFound('Etiqueta', 'f') → "Etiqueta não encontrada."
+  notFound: (entity = 'Recurso', gender: 'm' | 'f' = 'm') =>
+    new AppError(`${entity} não ${gender === 'f' ? 'encontrada' : 'encontrado'}.`, 404, 'NOT_FOUND'),
   unauthorized: () =>
     new AppError('Não autorizado.', 401, 'UNAUTHORIZED'),
   forbidden: () =>

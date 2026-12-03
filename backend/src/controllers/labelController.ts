@@ -6,6 +6,9 @@ import { parseDateOnly } from '../domain/shelfLife';
 import { LABEL_TEMPERATURE_MAX, LABEL_TEMPERATURE_MIN } from '../domain/temperature';
 import { SHORT_CODE_ALPHABET, SHORT_CODE_LENGTH } from '../utils/dateUtils';
 
+// O Postgres recusa o byte NUL em texto: sem esta guarda o erro viraria 500 em vez de 422.
+const noNul = (value: string) => !value.includes('\u0000');
+
 const dateSchema = z.string().refine((value) => {
   try { parseDateOnly(value); return true; } catch { return false; }
 }, 'Informe uma data real no formato YYYY-MM-DD.');
@@ -52,7 +55,8 @@ const previewSchema = labelFields.refine(oneExpirySource, expirySourceError).sup
 
 // Token do operador confirmado com PIN no totem (POST /totem/operators/verify).
 const handlerTokenSchema = z.string().min(1).max(2000).optional();
-const responsibleNameSchema = z.string().trim().min(1, 'Informe o nome do responsável.').max(100);
+const responsibleNameSchema = z.string().trim().min(1, 'Informe o nome do responsável.').max(100)
+  .refine(noNul, 'Nome do responsável inválido.');
 // Com operador confirmado, o nome vem dele; sem, o nome digitado é obrigatório.
 const nameOrHandler = (data: { responsibleName?: string; handlerToken?: string }) =>
   Boolean(data.responsibleName || data.handlerToken);
@@ -75,20 +79,24 @@ const measurementFields = {
 
 const createSchema = labelFields.extend({
   ...measurementFields,
-  lot: z.string().trim().min(1).max(60).refine((value) => !value.includes('\u0000'), 'Lote inválido.').optional(),
+  lot: z.string().trim().min(1).max(60).refine(noNul, 'Lote inválido.').optional(),
   responsibleName: responsibleNameSchema.optional(),
   handlerToken: handlerTokenSchema,
   requestId: z.string().uuid().optional(),
 }).refine(oneExpirySource, expirySourceError)
   .refine(nameOrHandler, nameOrHandlerError)
-  .refine((data) => (data.lotId ? !data.lot : Boolean(data.lot)), {
+  // Com lote cadastrado, o código vem dele; sem, o lote da embalagem é obrigatório.
+  .refine((data) => !(data.lotId && data.lot), {
+    message: 'Com lote cadastrado, não envie o lote digitado.',
+  })
+  .refine((data) => Boolean(data.lotId || data.lot), {
     message: 'Informe o lote da embalagem.',
   })
   .superRefine(temperatureForStorage(true));
 const filterFields = z.object({
   productId: z.string().uuid().optional(),
   userId: z.string().uuid().optional(),
-  q: z.string().max(120).optional(),
+  q: z.string().max(120).refine(noNul, 'Busca inválida.').optional(),
   from: dateSchema.optional(),
   to: dateSchema.optional(),
   storageType: z.enum(['REFRIGERADO', 'CONGELADO', 'AMBIENTE']).optional(),
@@ -129,7 +137,8 @@ const closeSchema = z.object({
     error: 'Motivo do descarte inválido.',
   }).optional(),
   // Observação vazia conta como não informada.
-  note: z.string().trim().max(300, 'A observação deve ter no máximo 300 caracteres.').optional()
+  note: z.string().trim().max(300, 'A observação deve ter no máximo 300 caracteres.')
+    .refine(noNul, 'Observação inválida.').optional()
     .transform((value) => value || undefined),
   // Quem encerrou no totem sem PIN; sem ele e sem token, vale o nome da conta logada.
   responsibleName: responsibleNameSchema.optional(),
@@ -256,9 +265,10 @@ export const LabelController = {
 
   async close(req: Request, res: Response) {
     const { handlerToken, responsibleName, ...data } = closeSchema.parse(req.body);
-    const handler = await handlerOf(req, handlerToken);
+    // O token só é conferido se a etiqueta ainda estiver ativa (reenvio de encerramento já feito responde antes).
     const { label, activeChildren } = await LabelService.close(
-      req.params.id, { ...data, closedByName: handler?.name ?? responsibleName }, actor(req),
+      req.params.id, { ...data, closedByName: responsibleName }, actor(req),
+      async () => (await handlerOf(req, handlerToken))?.name ?? responsibleName,
     );
     res.json({ success: true, data: label, meta: { activeChildren } });
   },
