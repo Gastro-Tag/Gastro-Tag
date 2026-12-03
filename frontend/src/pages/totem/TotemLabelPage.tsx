@@ -19,7 +19,7 @@ import { expiresInText, firstToUseLotIds } from '@/utils/useFirst';
 import { printLabel } from '@/utils/printLabel';
 import {
   DEFAULT_TEMP, STORAGE_LABEL, UNREADABLE_LOT, dateDraft, formatDateDraft,
-  getHandlerToken, getLastStorage, getOperator, parseDateDraft, printStep, rememberChoices, storagesOf, weekdayShort,
+  getHandlerToken, getLastStorage, getOperator, parseDateDraft, printBlockReason, printStep, rememberChoices, storagesOf, weekdayShort,
 } from '@/utils/totem';
 import { formatTemperature, formatTemperatureShort, formatTemperatureRange, hasTemperature, parseTemperature, resolveTemperatureSource, temperatureDraft, temperaturePayload } from '@/utils/temperature';
 import { elapsedFlowMs, flowStartFromState } from '@/utils/flowTime';
@@ -28,6 +28,10 @@ import { LabelTemplateStatus } from '@/components/labels/LabelTemplateStatus';
 import { createRequestKeeper } from '@/utils/requestId';
 import { isHandlerInvalid } from '@/utils/handler';
 import { useConfirmOperator } from '@/hooks/useConfirmOperator';
+import { useIdleDraft } from '@/hooks/useIdleDraft';
+import { useFooterHeight } from '@/hooks/useFooterHeight';
+import { flowMsUnlessWarned } from '@/utils/idleDraft';
+import { diasText } from '@/utils/vencimento';
 
 const SUCCESS_SECONDS = 10;
 
@@ -48,6 +52,7 @@ function logo(): string | null {
 }
 
 export function TotemLabelPage() {
+  const [footerRef, footerHeight] = useFooterHeight();
   const { productId = '' } = useParams<{ productId: string }>();
   const navigate = useNavigate();
   const location = useLocation();
@@ -174,6 +179,16 @@ export function TotemLabelPage() {
   const typedExpiry = selectedPreview?.status === 'ok' ? selectedPreview.data.originalExpiryDate : '';
   const expiryPending = needsExpiryConfirmation(expiryWarning, `${productId}|${typedExpiry}`, expiryConfirmed);
   const canPrint = Boolean(product && storage && selectedPreview?.status === 'ok' && !submitting && !expiryPending);
+  // Botão apagado: a 2ª linha diz o que falta (S5).
+  const blockReason = printBlockReason({
+    hasSource: Boolean(source),
+    preview: selectedPreview?.status === 'ok' ? 'ok' : selectedPreview?.status === 'error' ? 'error' : 'loading',
+    ruleRequired: selectedPreview?.status === 'error' && selectedPreview.code === RULE_REQUIRED_CODE,
+    expiryPending,
+    submitting,
+  });
+  // Dados que a volta ao início apagaria: o totem pergunta "Ainda está aí?" antes (S2).
+  useIdleDraft(!done && Boolean(packageExpiry || lot.trim() || temps.REFRIGERADO !== undefined || temps.CONGELADO !== undefined));
 
   async function registerPrints(label: Label, count: number) {
     try {
@@ -211,7 +226,8 @@ export function TotemLabelPage() {
         storageType: storage,
         ...(hasTemperature(storage) && temperature !== undefined ? { storageTemperature: temperature } : {}),
       };
-      const flowMs = elapsedFlowMs(flowStart.current, performance.now());
+      // Se o "Ainda está aí?" apareceu nesta etiqueta, o tempo parado distorceria a mediana: não envia.
+      const flowMs = flowMsUnlessWarned(elapsedFlowMs(flowStart.current, performance.now()));
       // Com PIN confirmado o servidor usa o nome do operador do token; sem ele vale o nome digitado.
       const handlerToken = getHandlerToken() || undefined;
       const { data } = await labelApi.create({ ...payload, handlerToken, flowMs, ...temperaturePayload(storage, temperature, tempSources[storage]), requestId: requests.idFor(payload) });
@@ -260,7 +276,7 @@ export function TotemLabelPage() {
       <Centered>
         <AlertTriangle className="h-16 w-16 text-rose-500" />
         <h1 className="text-2xl font-extrabold sm:text-3xl">{loadOffline ? 'Sem conexão' : 'Produto indisponível'}</h1>
-        <p className="max-w-md text-lg text-slate-500 sm:text-xl">{loadOffline ? OFFLINE_PAPER_TEXT : loadError}</p>
+        <p className="max-w-md text-lg text-slate-600 sm:text-xl">{loadOffline ? OFFLINE_PAPER_TEXT : loadError}</p>
         <button type="button" className="btn btn-primary h-16 px-10 text-xl" onClick={() => navigate('/totem', { replace: true })}>
           Voltar ao início
         </button>
@@ -331,7 +347,7 @@ export function TotemLabelPage() {
         </button>
         <div className="min-w-0 flex-1 pt-0.5 sm:pt-1">
           <h1 className="line-clamp-4 break-words text-2xl font-extrabold leading-tight sm:line-clamp-3 sm:text-4xl">{product.name}</h1>
-          <p className="mt-1 line-clamp-2 break-words text-base font-medium text-slate-500 sm:text-xl">
+          <p className="mt-1 line-clamp-2 break-words text-base font-medium text-slate-600 sm:text-xl">
             {product.brand}{product.category ? ` · ${product.category}` : ''}
           </p>
         </div>
@@ -477,7 +493,10 @@ export function TotemLabelPage() {
         </div>
       )}
 
-      <div className="sticky bottom-0 -mx-3 mt-auto bg-gradient-to-t from-white via-white to-transparent px-3 pb-3 pt-3 sm:-mx-5 sm:px-5 sm:pb-5 sm:pt-4">
+      {/* Rodapé fixo na tela; o espaço abaixo tem a altura real dele, para nada ficar escondido atrás. */}
+      <div aria-hidden="true" style={{ height: footerHeight }} />
+      <div ref={footerRef} className="fixed inset-x-0 bottom-0 z-20 border-t border-slate-100 bg-white px-3 pb-3 pt-3 sm:px-5 sm:pb-5 sm:pt-4">
+        <div className="mx-auto w-full max-w-5xl">
         {bannerText && <div className="mb-2"><PreviewErrorBanner message={bannerText} /></div>}
         <LabelTemplateStatus large className="mb-2 [@media(max-height:500px)]:mb-1" />
         <button
@@ -496,7 +515,9 @@ export function TotemLabelPage() {
                   : <><Printer className="h-6 w-6 shrink-0 sm:h-8 sm:w-8" /> IMPRIMIR ETIQUETA{copies > 1 ? ` (${copies})` : ''}</>}
               </span>
               <span className="mt-1 text-sm font-semibold opacity-90 sm:text-lg">
-                {!lotReady
+                {blockReason
+                  ? blockReason
+                  : !lotReady
                   ? 'Informe o lote (ou Sem lote legível)'
                   : tempPending && hasTemperature(storage)
                   ? `Antes de imprimir · sugerida ${formatTemperatureShort(DEFAULT_TEMP[storage])}`
@@ -505,6 +526,7 @@ export function TotemLabelPage() {
             </>
           )}
         </button>
+        </div>
       </div>
 
       {confirmSheet}
@@ -663,10 +685,10 @@ function StorageCard({ type, temp, suggested, selected, state, waiting, onSelect
           <>
             <div className="text-sm font-bold uppercase tracking-wider text-slate-600">Descartar em</div>
             <div className="text-4xl font-extrabold leading-none text-charcoal-800 sm:text-5xl">{formatBR(ok.discardAt)}</div>
-            <div className="mt-2 text-lg font-semibold capitalize text-slate-600">
-              {weekdayShort(ok.discardAt)} · {ok.rule.shelfLifeDays} dias
+            <div className="mt-2 text-lg font-semibold text-slate-600">
+              {weekdayShort(ok.discardAt)} · {diasText(ok.rule.shelfLifeDays)}
               {ok.cappedByOriginalExpiry ? ' · limitado pelo fabricante' : ''}
-              {!ok.rule.validated ? ' · sem regra validada' : ''}
+              {ok.rule.validated ? ' · regra validada' : ' · sem regra validada'}
             </div>
           </>
         ) : (

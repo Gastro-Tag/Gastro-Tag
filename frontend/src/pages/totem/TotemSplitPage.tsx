@@ -15,12 +15,15 @@ import { Centered, FieldButton, PreviewErrorBanner, TempButton } from '@/pages/t
 import { useSplitPreview } from '@/hooks/useSplitPreview';
 import { useTotemStore } from '@/store/totemStore';
 import { formatBR } from '@/utils/date';
-import { DEFAULT_TEMP, STORAGE_LABEL, getHandlerToken, getOperator, printStep, storagesOf, weekdayShort } from '@/utils/totem';
+import { DEFAULT_TEMP, STORAGE_LABEL, getHandlerToken, getOperator, printBlockReason, printStep, storagesOf, weekdayShort } from '@/utils/totem';
 import { printSplitChildren } from '@/utils/split';
 import { formatTemperatureRange, formatTemperatureShort, hasTemperature, parseTemperature, resolveTemperatureSource, temperatureDraft, temperaturePayload } from '@/utils/temperature';
 import { createRequestKeeper } from '@/utils/requestId';
 import { isHandlerInvalid } from '@/utils/handler';
 import { useConfirmOperator } from '@/hooks/useConfirmOperator';
+import { useIdleDraft } from '@/hooks/useIdleDraft';
+import { useFooterHeight } from '@/hooks/useFooterHeight';
+import { diasText } from '@/utils/vencimento';
 import { cn } from '@/utils/cn';
 import { LabelTemplateStatus } from '@/components/labels/LabelTemplateStatus';
 
@@ -35,6 +38,7 @@ function logo(): string | null {
 
 /** Dividir uma etiqueta ativa do produto em etiquetas filhas, no totem. */
 export function TotemSplitPage() {
+  const [footerRef, footerHeight] = useFooterHeight();
   const { productId = '' } = useParams<{ productId: string }>();
   const navigate = useNavigate();
   const { operator, openOperatorSheet, syncOperator, invalidateOperator } = useTotemStore();
@@ -101,6 +105,14 @@ export function TotemSplitPage() {
   const tempPending = printStep(storage, confirmedTemp) === 'temperatura';
   const preview = useSplitPreview(parent?.id ?? null, storage, confirmedTemp ?? null);
   const canPrint = Boolean(parent && preview.status === 'ok' && !submitting);
+  const blockReason = printBlockReason({
+    hasSource: Boolean(parent),
+    preview: preview.status === 'ok' ? 'ok' : preview.status === 'error' ? 'error' : 'loading',
+    ruleRequired: preview.status === 'error' && preview.code === RULE_REQUIRED_CODE,
+    submitting,
+  });
+  // Etiqueta de origem escolhida e ainda não impressa: a volta ao início apagaria a escolha (S2).
+  useIdleDraft(!done && parent !== null);
 
   function choose(label: Label) {
     setParent(label);
@@ -371,7 +383,7 @@ export function TotemSplitPage() {
         {preview.status === 'ok' && (
           <>
             <div className="text-4xl font-extrabold leading-none text-charcoal-800 sm:text-5xl">{formatBR(preview.data.discardAt)}</div>
-            <div className="mt-2 text-lg font-semibold capitalize text-slate-600">{discardText.split(',')[0]} · {preview.data.rule.shelfLifeDays} dias</div>
+            <div className="mt-2 text-lg font-semibold text-slate-600">{discardText.split(',')[0]} · {diasText(preview.data.rule.shelfLifeDays)}{preview.data.rule.validated ? ' · regra validada' : ''}</div>
           </>
         )}
       </div>
@@ -414,7 +426,10 @@ export function TotemSplitPage() {
         </div>
       )}
 
-      <div className="sticky bottom-0 -mx-3 mt-auto bg-gradient-to-t from-white via-white to-transparent px-3 pb-3 pt-3 sm:-mx-5 sm:px-5 sm:pb-5 sm:pt-4">
+      {/* Rodapé fixo na tela; o espaço abaixo tem a altura real dele, para nada ficar escondido atrás. */}
+      <div aria-hidden="true" style={{ height: footerHeight }} />
+      <div ref={footerRef} className="fixed inset-x-0 bottom-0 z-20 border-t border-slate-100 bg-white px-3 pb-3 pt-3 sm:px-5 sm:pb-5 sm:pt-4">
+        <div className="mx-auto w-full max-w-5xl">
         {bannerText && <div className="mb-2"><PreviewErrorBanner message={bannerText} /></div>}
         <LabelTemplateStatus large className="mb-2 [@media(max-height:500px)]:mb-1" />
         <button
@@ -429,13 +444,16 @@ export function TotemSplitPage() {
                   : <><Scissors className="h-6 w-6 shrink-0 sm:h-8 sm:w-8" /> DIVIDIR E IMPRIMIR ({count})</>}
               </span>
               <span className="mt-1 text-sm font-semibold opacity-90 sm:text-lg">
-                {tempPending && hasTemperature(storage)
+                {blockReason
+                  ? blockReason
+                  : tempPending && hasTemperature(storage)
                   ? `Antes de imprimir · sugerida ${formatTemperatureShort(DEFAULT_TEMP[storage])}`
                   : `${STORAGE_LABEL[storage]}${discardText ? ` · descarte ${discardText}` : ''}`}
               </span>
             </>
           )}
         </button>
+        </div>
       </div>
 
       {confirmSheet}

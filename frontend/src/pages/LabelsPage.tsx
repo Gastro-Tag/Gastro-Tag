@@ -186,21 +186,23 @@ export function LabelsPage() {
           <CalendarDays className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
           <input
             type="date"
-            aria-label="Abertura inicial"
+            aria-label="Aberta a partir de"
             value={from}
             onChange={(e) => setFrom(e.target.value)}
             className="input pl-10 text-xs"
           />
+          <span aria-hidden="true" className="pointer-events-none absolute -top-2 left-3 bg-white px-1 text-[10px] font-bold uppercase tracking-wide text-slate-600">Aberta a partir de</span>
         </label>
         <label className="relative">
           <CalendarDays className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
           <input
             type="date"
-            aria-label="Abertura final"
+            aria-label="Aberta até"
             value={to}
             onChange={(e) => setTo(e.target.value)}
             className="input pl-10 text-xs"
           />
+          <span aria-hidden="true" className="pointer-events-none absolute -top-2 left-3 bg-white px-1 text-[10px] font-bold uppercase tracking-wide text-slate-600">Aberta até</span>
         </label>
         <select
           className="input text-xs"

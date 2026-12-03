@@ -51,13 +51,13 @@ export function AppLayout({ children }: { children: ReactNode }) {
 
   // Get current page name for top bar context
   const getPageInfo = () => {
-    if (location.pathname === '/') return { title: 'Dashboard', subtitle: 'Visão geral do controle de alimentos' };
+    if (location.pathname === '/') return { title: 'Dashboard', subtitle: 'Visão geral de produtos e etiquetas' };
     if (location.pathname.startsWith('/products')) return { title: 'Controle de Produtos', subtitle: 'Estoque, validade e manipulação' };
     if (location.pathname.startsWith('/labels')) return { title: 'Etiquetas & Descarte', subtitle: 'Geração, impressão e rastreabilidade' };
     if (location.pathname.startsWith('/rules')) return { title: 'Regras de validade', subtitle: 'Prazos com fonte, responsável e versões' };
     if (location.pathname.startsWith('/reports')) return { title: 'Relatório do período', subtitle: 'Etiquetas criadas, para imprimir ou salvar em PDF' };
     if (location.pathname.startsWith('/contingency')) return { title: 'Plano B', subtitle: 'Etiquetas de papel usadas quando a rede caiu' };
-    if (location.pathname.startsWith('/equipment')) return { title: 'Temperaturas', subtitle: 'Leituras digitadas por geladeira e freezer' };
+    if (location.pathname.startsWith('/equipment')) return { title: 'Temperaturas dos equipamentos', subtitle: 'Leituras digitadas por geladeira e freezer' };
     if (location.pathname.startsWith('/users')) return { title: 'Usuários', subtitle: 'Contas, perfis e acesso ao sistema' };
     return { title: 'GastroTag', subtitle: 'Gestão Inteligente de Alimentos' };
   };
@@ -223,11 +223,6 @@ export function AppLayout({ children }: { children: ReactNode }) {
 
           {/* Right Header items (Search / Quick Profile) */}
           <div className="flex items-center gap-3 ml-auto">
-            <div className="hidden md:flex items-center gap-2 px-3.5 py-1.5 rounded-full bg-slate-100 text-slate-600 text-xs font-medium">
-              <span className="w-2 h-2 rounded-full bg-emerald-500" />
-              <span>Cozinha Ativa</span>
-            </div>
-
             <div className="flex items-center gap-2.5 pl-2 border-l border-slate-200">
               <div className="w-8 h-8 rounded-full bg-slate-100 border border-slate-200 flex items-center justify-center text-charcoal-800 font-bold text-xs">
                 {user?.name?.charAt(0).toUpperCase() || 'U'}

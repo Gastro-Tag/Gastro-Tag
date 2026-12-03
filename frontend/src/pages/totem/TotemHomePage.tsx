@@ -216,7 +216,7 @@ export function TotemHomePage() {
         >
           {notice.tone === 'ok' ? <CheckCircle2 className="h-9 w-9 shrink-0 rounded-md bg-emerald-600 p-2 text-white" /> : <AlertTriangle className="h-9 w-9 shrink-0 rounded-md bg-rose-600 p-2 text-white" />}
           <span className="min-w-0 flex-1">{notice.text}</span>
-          <button type="button" aria-label="Fechar aviso" onClick={() => setNotice(null)} className="p-1">
+          <button type="button" aria-label="Fechar aviso" onClick={() => setNotice(null)} className="-m-1 flex h-12 w-12 shrink-0 items-center justify-center">
             <X className="h-6 w-6" />
           </button>
         </div>
@@ -333,10 +333,11 @@ function ProductTile({ product, onPress }: { product: Product; onPress: () => vo
         </div>
       </div>
       <div className="mt-3 flex flex-wrap items-center justify-between gap-2">
-        <div className="flex gap-2 text-slate-400">
-          {product.daysValidRefrigerated > 0 && <Refrigerator className="h-6 w-6 text-sky-600" aria-label="Refrigerado" />}
-          {product.daysValidFrozen > 0 && <Snowflake className="h-6 w-6 text-indigo-600" aria-label="Congelado" />}
-          {(product.daysValidAmbient ?? 0) > 0 && <StorageIcon type="AMBIENTE" className="h-6 w-6" label="Ambiente" />}
+        {/* Ícone + texto curto: o ícone sozinho não diz qual armazenamento o produto aceita. */}
+        <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-sm font-bold text-slate-600">
+          {product.daysValidRefrigerated > 0 && <span className="inline-flex items-center gap-1"><Refrigerator className="h-5 w-5 text-sky-600" aria-hidden="true" />Refrig.</span>}
+          {product.daysValidFrozen > 0 && <span className="inline-flex items-center gap-1"><Snowflake className="h-5 w-5 text-indigo-600" aria-hidden="true" />Congel.</span>}
+          {(product.daysValidAmbient ?? 0) > 0 && <span className="inline-flex items-center gap-1"><StorageIcon type="AMBIENTE" className="h-5 w-5" />Ambiente</span>}
         </div>
         {expired && (
           <span className="rounded-md bg-rose-50 px-2.5 py-1 text-sm font-bold text-rose-700">
@@ -360,7 +361,7 @@ function EmptyBlock({ icon, title, text, action }: {
     <div className="flex flex-col items-center justify-center gap-3 rounded-3xl border border-slate-200 bg-white px-5 py-10 text-center sm:px-6 sm:py-16">
       {icon}
       <h2 className="text-2xl font-extrabold">{title}</h2>
-      <p className="max-w-md text-lg text-slate-500">{text}</p>
+      <p className="max-w-md text-lg text-slate-600">{text}</p>
       {action && <div className="mt-3">{action}</div>}
     </div>
   );
@@ -431,6 +432,7 @@ function RecentLabels({ onNotice }: { onNotice: (notice: Notice) => void }) {
           <div className="min-w-0 flex-1">
             <div className="line-clamp-2 break-words text-xl font-extrabold sm:text-2xl">{label.productName ?? label.product?.name ?? '—'}</div>
             <div className="mt-1 flex flex-wrap gap-x-5 gap-y-1 text-base font-medium text-slate-600">
+              <span>Cód. <strong className="font-mono text-charcoal-800">{label.shortCode}</strong></span>
               <span>Lote <strong className="text-charcoal-800">{label.lot}</strong></span>
               <span>{STORAGE_LABEL[label.storageType]}</span>
               <span>Descarte <strong className="text-brand-700">{formatBR(label.discardAt)}</strong></span>

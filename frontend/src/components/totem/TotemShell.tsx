@@ -4,6 +4,8 @@ import { Check, LayoutDashboard, LogOut, ShieldCheck, User, WifiOff, X } from 'l
 import { useAuthStore } from '@/store/authStore';
 import { useTotemStore } from '@/store/totemStore';
 import { useIdle } from '@/hooks/useIdle';
+import { hasIdleDraft, markIdleWarned } from '@/utils/idleDraft';
+import { IdleWarning } from './IdleWarning';
 import { useOutageTracker } from '@/hooks/useOutageTracker';
 import { outageNoticeText } from '@/utils/outage';
 import { PrintTestPanel } from '@/components/labels/PrintTestPanel';
@@ -18,6 +20,7 @@ import { OperatorSheet } from './OperatorSheet';
 let loadMarked = false;
 
 const IDLE_MS = 60_000;        // volta ao início após 60 s sem toque
+const IDLE_WARN_MS = 15_000;   // com dados preenchidos, pergunta "Ainda está aí?" nos últimos 15 s
 const LONG_PRESS_MS = 1_500;   // segurar a logo pede a senha do administrador; toque curto volta ao início
 
 /** Protege as rotas do totem: exige sessão, mas não usa o layout administrativo. */
@@ -36,6 +39,7 @@ function TotemShell() {
   const { operator, handlerToken, needsConfirm, openOperatorSheet, syncOperator, markNeedsConfirm } = useTotemStore();
   const [adminMenu, setAdminMenu] = useState<'locked' | 'unlocked' | null>(null);
   const [now, setNow] = useState(() => new Date());
+  const [idleWarn, setIdleWarn] = useState(false);
 
   useEffect(() => {
     if (loadMarked) return;
@@ -66,7 +70,12 @@ function TotemShell() {
     return () => window.clearInterval(id);
   }, [syncOperator]);
 
+  // Aviso antes da volta ao início, só se a tela tem algo preenchido (validade, lote, temperatura, origem).
+  // O aviso fecha só pelo clique na própria camada ou pelo teclado (IdleWarning), sem ouvir o pointerdown da janela.
+  useIdle(IDLE_MS - IDLE_WARN_MS, () => { if (hasIdleDraft()) { markIdleWarned(); setIdleWarn(true); } });
+
   useIdle(IDLE_MS, () => {
+    setIdleWarn(false);
     setAdminMenu(null); // o menu destravado nunca fica aberto em um totem sem ninguém
     window.dispatchEvent(new Event('totem:idle'));
     markNeedsConfirm(); // quem chegar depois confirma "Você é X?" antes de gravar em nome dele
@@ -168,6 +177,8 @@ function TotemShell() {
 
       <OperatorSheet />
 
+      {idleWarn && <IdleWarning totalMs={IDLE_WARN_MS} onContinue={() => setIdleWarn(false)} />}
+
       {adminMenu === 'locked' && (
         <AdminUnlockDialog onUnlock={() => setAdminMenu('unlocked')} onCancel={() => setAdminMenu(null)} />
       )}
@@ -176,7 +187,7 @@ function TotemShell() {
         <div className="fixed inset-0 z-[60] flex items-center justify-center bg-black/55 p-3 sm:p-6" role="dialog" aria-modal="true">
           <div className="max-h-full w-full max-w-md overflow-y-auto rounded-3xl bg-white p-4 shadow-2xl sm:p-6">
             <h2 className="text-2xl font-extrabold">Opções do totem</h2>
-            <p className="mb-5 mt-1 text-base text-slate-500">Área do administrador.</p>
+            <p className="mb-5 mt-1 text-base text-slate-600">Área do administrador.</p>
             <div className="flex flex-col gap-3">
               <LabelTemplateChooser />
               <PrintTestPanel large className="rounded-2xl border border-slate-200 p-3" />

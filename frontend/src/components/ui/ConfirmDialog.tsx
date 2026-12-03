@@ -18,13 +18,15 @@ export function ConfirmDialog({
 }: ConfirmDialogProps) {
   const titleId = useId();
   const confirmRef = useRef<HTMLButtonElement>(null);
+  const cancelRef = useRef<HTMLButtonElement>(null);
   const onCancelRef = useRef(onCancel);
   onCancelRef.current = onCancel;
 
   useEffect(() => {
     if (!open) return;
     const previous = document.activeElement as HTMLElement | null;
-    confirmRef.current?.focus();
+    // Ação perigosa: o foco começa em "Cancelar", para um Enter sem querer não confirmar.
+    (danger ? cancelRef : confirmRef).current?.focus();
     function onKey(e: KeyboardEvent) {
       if (e.key === 'Escape') onCancelRef.current();
     }
@@ -33,7 +35,7 @@ export function ConfirmDialog({
       document.removeEventListener('keydown', onKey);
       previous?.focus?.();
     };
-  }, [open]);
+  }, [open, danger]);
 
   if (!open) return null;
   return (
@@ -51,7 +53,7 @@ export function ConfirmDialog({
           </div>
         </div>
         <div className="mt-6 flex flex-col-reverse gap-2 sm:flex-row sm:justify-end">
-          <button className="btn btn-outline w-full sm:w-auto text-xs" onClick={onCancel}>
+          <button ref={cancelRef} className="btn btn-outline w-full sm:w-auto text-xs" onClick={onCancel}>
             Cancelar
           </button>
           <button

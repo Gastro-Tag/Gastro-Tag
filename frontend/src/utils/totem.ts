@@ -229,3 +229,39 @@ export function parseDateDraft(digits: string): string | null {
 export function dateDraft(iso: string): string {
   return iso.split('-').reverse().join('');
 }
+
+export interface StorageOption { type: StorageType; hasDays: boolean }
+
+/**
+ * Armazenamentos do painel: os 3 sempre aparecem (uma regra ativa pode dar prazo mesmo com 0 dias no produto,
+ * e o servidor decide no preview). Com prazo no produto vêm primeiro; os sem prazo, por último.
+ */
+export function storageOptions(product: Pick<Product, 'daysValidRefrigerated' | 'daysValidFrozen' | 'daysValidAmbient'>): StorageOption[] {
+  const days: Record<StorageType, number> = {
+    REFRIGERADO: product.daysValidRefrigerated,
+    CONGELADO: product.daysValidFrozen,
+    AMBIENTE: product.daysValidAmbient ?? 0,
+  };
+  const all = ALL_STORAGES.map((type) => ({ type, hasDays: days[type] > 0 }));
+  return [...all.filter((o) => o.hasDays), ...all.filter((o) => !o.hasDays)];
+}
+
+export const NO_DAYS_NOTE = 'Sem prazo no produto: só funciona se houver regra';
+
+export type PrintBlockInput = {
+  hasSource: boolean;
+  preview: 'loading' | 'ok' | 'error';
+  ruleRequired?: boolean;
+  expiryPending?: boolean;
+  submitting?: boolean;
+};
+
+/** Por que o botão grande de imprimir está apagado (2ª linha do botão). `null` = não há bloqueio a explicar. */
+export function printBlockReason(input: PrintBlockInput): string | null {
+  if (input.submitting) return null;
+  if (!input.hasSource) return 'Escolha a embalagem em mãos';
+  if (input.preview === 'loading') return 'Calculando a data de descarte…';
+  if (input.preview === 'error') return input.ruleRequired ? 'Sem prazo validado: chame o gerente' : 'Não deu para calcular: veja o aviso acima';
+  if (input.expiryPending) return 'Toque em “Conferi na embalagem” acima';
+  return null;
+}

@@ -16,6 +16,7 @@ import { useConfirmOperator } from '@/hooks/useConfirmOperator';
 import { REASON_LABEL } from '@/utils/labelStatus';
 import { STORAGE_LABEL, getHandlerToken, getOperator } from '@/utils/totem';
 import { cn } from '@/utils/cn';
+import { labelExpiredText } from '@/utils/vencimento';
 
 type Notice = { text: string; tone: 'ok' | 'error' | 'warn' };
 type Pending = { label: Label; outcome: LabelOutcome };
@@ -172,7 +173,7 @@ export function TotemDuePage() {
         >
           {notice.tone === 'ok' ? <CheckCircle2 className="h-9 w-9 shrink-0 rounded-md bg-emerald-600 p-2 text-white" /> : <AlertTriangle className={cn('h-9 w-9 shrink-0 rounded-md p-2 text-white', notice.tone === 'warn' ? 'bg-amber-600' : 'bg-rose-600')} />}
           <span className="min-w-0 flex-1 break-words">{notice.text}</span>
-          <button type="button" aria-label="Fechar aviso" onClick={() => setNotice(null)} className="p-1"><X className="h-6 w-6" /></button>
+          <button type="button" aria-label="Fechar aviso" onClick={() => setNotice(null)} className="-m-1 flex h-12 w-12 shrink-0 items-center justify-center"><X className="h-6 w-6" /></button>
         </div>
       )}
 
@@ -230,7 +231,7 @@ export function TotemDuePage() {
         <div className="fixed inset-0 z-50 flex items-end justify-center bg-black/55" role="dialog" aria-modal="true" aria-label="Confirmar destino da etiqueta">
           <div ref={dialogRef} className="max-h-[100dvh] w-full max-w-3xl overflow-y-auto overscroll-contain rounded-t-3xl bg-slate-100 p-4 pb-5 shadow-2xl sm:rounded-t-[32px] sm:p-6 sm:pb-8 [@media(max-height:500px)]:rounded-none">
             <h2 className="text-2xl font-extrabold text-charcoal-800 sm:text-3xl">
-              {pending.outcome === 'DESCARTADO' ? 'Confirmar descarte?' : 'Marcar como usada?'}
+              {pending.outcome === 'DESCARTADO' ? 'Confirmar descarte?' : 'Confirmar uso?'}
             </h2>
             <div className="mt-3 rounded-2xl border border-slate-200 bg-white p-4">
               <div className="break-words text-xl font-extrabold sm:text-2xl">{pending.label.productName ?? pending.label.product?.name ?? '—'}</div>
@@ -291,17 +292,21 @@ function DueCard({ label, expired, kitchenToday, onDiscard, onUsed }: {
         </div>
         <div className={cn('mt-2 inline-block rounded-md px-2.5 py-1 text-base font-bold', expired ? 'bg-rose-50 text-rose-700' : 'bg-amber-50 text-amber-800')}>
           {expired
-            ? `Venceu em ${formatBR(label.discardAt)}${days > 0 ? ` · há ${days} ${days === 1 ? 'dia' : 'dias'}` : ''}`
+            ? `${days > 0 ? labelExpiredText(days) : 'Vencida'} · descarte era ${formatBR(label.discardAt)}`
             : 'Vence hoje'}
         </div>
       </div>
       <div className={cn('mt-auto grid gap-2 sm:gap-3', expired ? 'grid-cols-1' : 'grid-cols-2')}>
-        <button type="button" onClick={onDiscard} className="btn btn-danger h-16 gap-2 text-lg font-extrabold sm:h-20 sm:text-xl">
+        {/* Vencida: só Descartei, em destaque. Vence hoje: Usei e Descartei têm o mesmo peso (usar é um caso comum). */}
+        <button
+          type="button" onClick={onDiscard}
+          className={cn('btn h-16 gap-2 text-lg font-extrabold sm:h-20 sm:text-xl', expired ? 'btn-danger' : 'btn-outline')}
+        >
           <Trash2 className="h-6 w-6" /> Descartei
         </button>
         {!expired && (
-          <button type="button" onClick={onUsed} className="btn btn-outline h-16 text-lg font-extrabold sm:h-20 sm:text-xl">
-            Usei
+          <button type="button" onClick={onUsed} className="btn btn-outline h-16 gap-2 text-lg font-extrabold sm:h-20 sm:text-xl">
+            <CheckCircle2 className="h-6 w-6" /> Usei
           </button>
         )}
       </div>

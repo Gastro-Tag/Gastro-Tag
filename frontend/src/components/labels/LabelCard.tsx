@@ -10,6 +10,7 @@ import { daysUntil, formatBR, formatDateTimeBR } from '@/utils/date';
 import { outcomeText } from '@/utils/labelStatus';
 import { isOtherPackage } from '@/utils/lotSource';
 import { cn } from '@/utils/cn';
+import { diasText, labelExpiredText } from '@/utils/vencimento';
 
 interface Props {
   label: Label;
@@ -70,10 +71,10 @@ export function LabelCard({ label, onReprint, onSplit, onCloseLabel, onSearchCod
               <span className={cn('badge', statusCls)}>
                 <span>
                   {expired
-                    ? `Vencida há ${Math.abs(daysLeft)}d`
+                    ? labelExpiredText(daysLeft)
                     : daysLeft === 0
                     ? 'Vence hoje'
-                    : `${daysLeft}d restantes`}
+                    : `Vence em ${diasText(daysLeft)}`}
                 </span>
               </span>
             ) : (
@@ -91,7 +92,7 @@ export function LabelCard({ label, onReprint, onSplit, onCloseLabel, onSearchCod
           <div className="text-xs text-slate-500 flex flex-wrap items-center gap-x-3 gap-y-1">
             <span className="font-medium text-slate-600">{productBrand}</span>
             <span>• Lote: <strong className="text-charcoal-800">{label.lot}</strong></span>
-            <span>• Manipulador: <strong className="text-charcoal-800">{label.responsibleName ?? 'Não informado'}</strong></span>
+            <span>• Responsável: <strong className="text-charcoal-800">{label.responsibleName ?? 'Não informado'}</strong></span>
             {isOtherPackage(label) && (
               <span className="tag" title="Validade digitada na hora, sem lote cadastrado">
                 <PackageOpen className="h-3 w-3 shrink-0" aria-hidden="true" /> Outra embalagem
