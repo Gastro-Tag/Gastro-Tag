@@ -286,7 +286,7 @@ export function TotemSplitPage() {
         <h2 className="text-lg font-extrabold text-slate-600 sm:text-xl">Qual etiqueta será dividida?</h2>
         {truncated && (
           <p role="alert" className="rounded-2xl bg-amber-50 p-3 text-base font-semibold text-amber-900">
-            Há mais etiquetas ativas deste produto do que as mostradas. Aparecem as que vencem primeiro; encerre as já usadas para ver as demais.
+            Há mais etiquetas ativas deste produto do que as mostradas (aparecem as criadas mais recentemente). Encerre as já usadas para ver as demais.
           </p>
         )}
         {labels.length === 0 ? (

@@ -7,3 +7,8 @@ export function diasText(days: number): string {
 export function labelExpiredText(daysOverdue: number): string {
   return `Vencida há ${diasText(Math.max(1, Math.abs(daysOverdue)))}`;
 }
+
+/** "1 medição", "3 medições": quantidade com o plural certo. */
+export function pluralize(count: number, singular: string, plural: string): string {
+  return `${count} ${count === 1 ? singular : plural}`;
+}

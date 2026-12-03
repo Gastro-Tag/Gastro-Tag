@@ -23,6 +23,7 @@ export function ProductLotsPage() {
   const [editing, setEditing] = useState<ProductLot | null>(null);
   const [toClose, setToClose] = useState<ProductLot | null>(null);
   const [submitting, setSubmitting] = useState(false);
+  const [closing, setClosing] = useState(false);
   const [loadError, setLoadError] = useState('');
 
   const load = useCallback(async () => {
@@ -73,15 +74,18 @@ export function ProductLotsPage() {
   }
 
   async function confirmClose() {
-    if (!toClose) return;
+    if (!toClose || closing) return;
+    setClosing(true);
     try {
       await lotApi.remove(id, toClose.id);
-      toast(`Lote ${toClose.code} encerrado.`, 'success');
+      toast(`Lote ${toClose.code} desativado.`, 'success');
       if (editing?.id === toClose.id) resetForm();
       setToClose(null);
       await load();
     } catch (error) {
       toast(extractError(error), 'error');
+    } finally {
+      setClosing(false);
     }
   }
 
@@ -117,14 +121,14 @@ export function ProductLotsPage() {
             <Boxes className="w-4 h-4" />
           </div>
           <h2 className="text-sm font-bold text-charcoal-800 uppercase tracking-wider">
-            {editing ? `Corrigir lote ${editing.code}` : 'Novo Lote'}
+            {editing ? `Corrigir lote ${editing.code}` : 'Novo lote'}
           </h2>
         </div>
 
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
           <div>
             <label htmlFor="lot-code" className="block text-xs font-bold uppercase tracking-wider text-slate-600 mb-1.5">
-              Código do Lote <span className="text-rose-500">*</span>
+              Código do lote <span className="text-rose-500">*</span>
             </label>
             <input
               id="lot-code"
@@ -138,7 +142,7 @@ export function ProductLotsPage() {
           </div>
           <div>
             <label htmlFor="lot-expiry" className="block text-xs font-bold uppercase tracking-wider text-slate-600 mb-1.5">
-              Validade do Fabricante <span className="text-rose-500">*</span>
+              Validade do fabricante <span className="text-rose-500">*</span>
             </label>
             <input
               id="lot-expiry"
@@ -173,7 +177,7 @@ export function ProductLotsPage() {
             {submitting
               ? <Spinner size="sm" className="text-white" />
               : editing ? <Save className="w-4 h-4 text-brand-400" /> : <Plus className="w-4 h-4 text-brand-400" />}
-            <span>{editing ? 'Salvar Correção' : 'Cadastrar Lote'}</span>
+            <span>{editing ? 'Salvar correção' : 'Cadastrar lote'}</span>
           </button>
           {editing && (
             <button type="button" className="btn btn-outline" onClick={resetForm}>Cancelar</button>
@@ -186,7 +190,7 @@ export function ProductLotsPage() {
       {lots.some((lot) => lot.needsReview) && (
         <div className="notice p-4 text-xs font-medium">
           <strong>SEM-LOTE</strong> veio da validade antiga do produto. Corrija o código e a validade conforme o estoque
-          ou encerre o lote. Até lá, ele nunca vem marcado na etiqueta.
+          ou desative o lote. Até lá, ele nunca vem marcado na etiqueta.
         </div>
       )}
 
@@ -222,7 +226,7 @@ export function ProductLotsPage() {
                   onClick={() => setToClose(lot)}
                 >
                   <X className="w-3.5 h-3.5" />
-                  <span>Encerrar</span>
+                  <span>Desativar</span>
                 </button>
               </div>
             </div>
@@ -232,9 +236,10 @@ export function ProductLotsPage() {
 
       <ConfirmDialog
         open={!!toClose}
-        title="Encerrar lote"
-        body={`Encerrar o lote "${toClose?.code}"? Ele deixa de aparecer para novas etiquetas. As etiquetas já emitidas não mudam.`}
-        confirmLabel="Encerrar"
+        title="Desativar lote"
+        body={`Desativar o lote "${toClose?.code}"? Ele deixa de aparecer para novas etiquetas. As etiquetas já emitidas não mudam.`}
+        confirmLabel="Desativar"
+        busy={closing}
         danger
         onConfirm={confirmClose}
         onCancel={() => setToClose(null)}

@@ -34,3 +34,10 @@ export function percentOf(part: number, total: number): number | null {
   if (!total || total <= 0) return null;
   return Math.round((part / total) * 100);
 }
+
+/** Nota do "Tempo mediano": só cita temperatura ambiente quando há medição (com 0 medições seria contraditório). */
+export function flowMedianNote(withFlow: number, ambientCount: number): string {
+  const count = `${withFlow} ${withFlow === 1 ? 'medição' : 'medições'}`;
+  if (withFlow <= 0 || !ambientCount) return count;
+  return `${count} · inclui ${ambientCount} em temperatura ambiente, sem a etapa da temperatura`;
+}

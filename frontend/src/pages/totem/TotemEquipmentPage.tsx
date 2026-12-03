@@ -273,7 +273,7 @@ export function TotemEquipmentPage() {
               </div>
             )}
           </div>
-          <button type="button" aria-label="Fechar aviso" onClick={() => setNotice(null)} disabled={sending} className="p-1"><X className="h-6 w-6" /></button>
+          <button type="button" aria-label="Fechar aviso" onClick={() => setNotice(null)} disabled={sending} className="flex h-12 w-12 shrink-0 items-center justify-center rounded-xl"><X className="h-6 w-6" /></button>
         </div>
       )}
 

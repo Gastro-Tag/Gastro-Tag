@@ -16,7 +16,8 @@ import { Modal } from '@/components/ui/Modal';
 import { Pagination } from '@/components/ui/Pagination';
 import { InlineLoader, Spinner } from '@/components/ui/Spinner';
 import { useToastContext } from '@/components/ui/Toast';
-import { formatBR, formatDateTimeBR } from '@/utils/date';
+import { formatBR, formatDateTimeBR, kitchenDayOf } from '@/utils/date';
+import { STORAGE_FULL_LABEL } from '@/utils/labelStatus';
 import { formatTemperatureRange } from '@/utils/temperature';
 import { cn } from '@/utils/cn';
 import { GUARDA_BACKUP_TEXT, GUARDA_NORM_TEXT, GUARDA_RETENTION_TEXT, GUARDA_TITLE } from '@/utils/guarda';
@@ -33,7 +34,6 @@ const SOURCE_TYPE_LABEL: Record<RuleSourceType, string> = {
   PROCEDIMENTO_INTERNO: 'Procedimento interno',
 };
 const SOURCE_TYPES = Object.keys(SOURCE_TYPE_LABEL) as RuleSourceType[];
-const STORAGE_LABEL: Record<StorageType, string> = { REFRIGERADO: 'Refrigerado', CONGELADO: 'Congelado', AMBIENTE: 'Ambiente' };
 
 type Dialog =
   | { kind: 'create'; prefill?: RulePrefill }
@@ -48,12 +48,7 @@ interface RulePrefill { productId: string; productLabel: string; storageType: St
 /** Quantos produtos aparecem antes de "Mostrar todos". */
 const MISSING_PREVIEW = 5;
 
-function todayLocal(): string {
-  const now = new Date();
-  const month = String(now.getMonth() + 1).padStart(2, '0');
-  const day = String(now.getDate()).padStart(2, '0');
-  return `${now.getFullYear()}-${month}-${day}`;
-}
+const todayLocal = kitchenDayOf;
 
 function targetName(rule: ShelfLifeRule): string {
   return rule.product ? `${rule.product.name} (${rule.product.brand})` : `Categoria: ${rule.category ?? '—'}`;
@@ -193,15 +188,9 @@ export function ShelfLifeRulesPage() {
 
   useEffect(() => {
     // O backend limita a 100 por página: percorre todas para o filtro e o formulário.
-    void (async () => {
-      const all: Product[] = [];
-      for (let current = 1; current <= 50; current++) {
-        const { data } = await productApi.list({ limit: 100, page: current, sort: 'name', order: 'asc' });
-        all.push(...data.data);
-        if (!data.meta.hasNext) break;
-      }
-      setProducts(all);
-    })().catch(() => { /* filtro de produto fica parcial/vazio; a lista segue funcionando */ });
+    void productApi.listAll()
+      .then(setProducts)
+      .catch(() => { /* filtro de produto fica parcial/vazio; a lista segue funcionando */ });
     void productApi.getCategories()
       .then(({ data }) => setCategories(data.data))
       .catch(() => { /* idem */ });
@@ -272,7 +261,7 @@ export function ShelfLifeRulesPage() {
         <div>
           <h1 className="page-title">Regras de validade</h1>
           <p className="page-subtitle">
-            {meta.total} {meta.total === 1 ? (includeInactive ? 'regra' : 'regra ativa') : (includeInactive ? 'regras' : 'regras ativas')}{includeInactive ? ' (com inativas)' : ''}
+            {meta.total} {meta.total === 1 ? (includeInactive ? 'regra' : 'regra ativa') : (includeInactive ? 'regras' : 'regras ativas')}{includeInactive ? ' (com desativadas)' : ''}
           </p>
         </div>
         <button type="button" className="btn btn-primary shadow-sm" onClick={() => setDialog({ kind: 'create' })}>
@@ -293,7 +282,7 @@ export function ShelfLifeRulesPage() {
 
       <div
         role="tablist"
-        aria-label="Seções de Regras de validade"
+        aria-label="Seções de regras de validade"
         className="flex gap-1 overflow-x-auto border-b border-slate-200"
         onKeyDown={(event) => {
           const next = nextRulesTab(tab, event.key);
@@ -372,7 +361,7 @@ export function ShelfLifeRulesPage() {
                 checked={includeInactive}
                 onChange={(e) => setIncludeInactive(e.target.checked)}
               />
-              Mostrar inativas
+              Mostrar desativadas
             </label>
             <div className="flex items-center gap-2">
               <button type="button" onClick={() => void fetchRules()} className="btn btn-outline btn-sm gap-1.5">
@@ -520,7 +509,7 @@ export function ShelfLifeRulesPage() {
         title="Desativar regra?"
         body={dialog?.kind === 'deactivate' ? (
           <>
-            A regra de <strong>{targetName(dialog.rule)}</strong> ({STORAGE_LABEL[dialog.rule.storageType]}) deixa de valer
+            A regra de <strong>{targetName(dialog.rule)}</strong> ({STORAGE_FULL_LABEL[dialog.rule.storageType]}) deixa de valer
             para novas etiquetas. As etiquetas já geradas continuam guardadas.{' '}
             {settings?.requireValidatedRule
               ? 'Com o bloqueio ligado, o produto deixa de imprimir até ter outra regra.'
@@ -564,7 +553,7 @@ function RequireRuleCard({ settings, error, busy, onRetry, onToggle }: {
           <h2 id="exigir-regra-titulo" className="text-base font-bold text-charcoal-800">Exigir regra validada para imprimir</h2>
           <p className="mt-1 text-xs leading-relaxed text-slate-600">
             {on
-              ? 'Ligado: a etiqueta de produto sem regra validada é recusada e o operador é orientado a chamar o gerente. Dividir etiquetas de produtos removidos do catálogo e sem regra também fica bloqueado.'
+              ? 'Ligado: a etiqueta de produto sem regra validada é recusada e o operador é orientado a chamar o gerente. Dividir etiquetas de produtos desativados e sem regra também fica bloqueado.'
               : 'Desligado: a etiqueta de produto sem regra validada sai com aviso, usando os dias do cadastro do produto.'}
           </p>
           {settings.updatedAt && settings.updatedByName && (
@@ -754,7 +743,7 @@ function MissingRulesSection({ blocking, items, meta, loading, error, onRetry, o
                       <li key={entry.storageType} className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
                         <span className="flex flex-wrap items-center gap-x-2 gap-y-0.5 text-xs text-slate-600">
                           <StorageIcon type={entry.storageType} className="h-3.5 w-3.5" />
-                          <strong>{STORAGE_LABEL[entry.storageType]}</strong>
+                          <strong>{STORAGE_FULL_LABEL[entry.storageType]}</strong>
                           {blocking
                             ? <span className="inline-flex items-center gap-1 rounded-md bg-red-50 px-1.5 py-0.5 font-bold text-red-700"><AlertTriangle className="h-3 w-3" aria-hidden="true" />{BLOQUEADO_NAO_IMPRIME}</span>
                             : <span>{usaDiasDoCadastro(entry.productDays)}</span>}
@@ -762,7 +751,7 @@ function MissingRulesSection({ blocking, items, meta, loading, error, onRetry, o
                         <button
                           type="button"
                           className="btn btn-outline btn-sm gap-1.5 self-start sm:self-auto"
-                          aria-label={`Criar regra para ${item.name} (${item.brand}), ${STORAGE_LABEL[entry.storageType].toLowerCase()}`}
+                          aria-label={`Criar regra para ${item.name} (${item.brand}), ${STORAGE_FULL_LABEL[entry.storageType].toLowerCase()}`}
                           onClick={() => onCreate(item, entry.storageType)}
                         >
                           <Plus className="h-3.5 w-3.5" aria-hidden="true" /> Criar regra
@@ -796,12 +785,12 @@ function RuleCard({ rule, highlight, onVersion, onHistory, onDeactivate }: {
         <div className="flex flex-wrap items-center gap-2">
           <h3 className="min-w-0 break-words text-base font-bold text-charcoal-800">{targetName(rule)}</h3>
           <span className="tag">v{rule.version}</span>
-          {!rule.active && <span className="badge badge-expired">Inativa</span>}
+          {!rule.active && <span className="badge badge-expired">Desativada</span>}
         </div>
         <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-slate-600">
           <span className="inline-flex items-center gap-1.5 font-semibold">
             <StorageIcon type={rule.storageType} className="h-3.5 w-3.5" />
-            {STORAGE_LABEL[rule.storageType]}
+            {STORAGE_FULL_LABEL[rule.storageType]}
           </span>
           <span>Prazo: <strong className="text-charcoal-800">{rule.shelfLifeDays} {rule.shelfLifeDays === 1 ? 'dia' : 'dias'}</strong></span>
           {range && (
@@ -1106,7 +1095,7 @@ function HistoryDialog({ rule, onClose }: { rule: ShelfLifeRule; onClose: () => 
                   <span className="tag">v{item.version}</span>
                   <span className={cn('badge', item.active ? 'badge-valid' : 'badge-expired')}>{item.active ? 'Em vigor' : 'Substituída ou desativada'}</span>
                   <strong className="text-charcoal-800">{item.shelfLifeDays} {item.shelfLifeDays === 1 ? 'dia' : 'dias'}</strong>
-                  <span className="text-slate-500">{STORAGE_LABEL[item.storageType]}{range ? ` · ${range}` : ''}</span>
+                  <span className="text-slate-500">{STORAGE_FULL_LABEL[item.storageType]}{range ? ` · ${range}` : ''}</span>
                 </div>
                 <p className="break-words text-slate-600">{SOURCE_TYPE_LABEL[item.sourceType]}: {item.source}</p>
                 {item.observation && <p className="break-words text-slate-500">Obs.: {item.observation}</p>}

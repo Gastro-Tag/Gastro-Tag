@@ -11,17 +11,15 @@ import { useActiveByProduct } from '@/hooks/useActiveByProduct';
 import { useConfirmOperator } from '@/hooks/useConfirmOperator';
 import { useKitchenInfo } from '@/hooks/useKitchenInfo';
 import { useTotemStore } from '@/store/totemStore';
-import { daysBetween, formatBR, formatDateTimeBR } from '@/utils/date';
+import { daysBetween, formatBR, formatDateTimeBR, kitchenDayOf } from '@/utils/date';
 import { CODE_LENGTH, codeActions, codeProblem, dueState, earlierWarning, normalizeCode } from '@/utils/fefo';
 import { isHandlerInvalid } from '@/utils/handler';
 import { outcomeText, REASON_LABEL } from '@/utils/labelStatus';
 import { STORAGE_LABEL, getHandlerToken, getOperator } from '@/utils/totem';
 import { cn } from '@/utils/cn';
+import { diasText, labelExpiredText } from '@/utils/vencimento';
 
-function deviceToday(): string {
-  const now = new Date();
-  return `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`;
-}
+const deviceToday = kitchenDayOf;
 
 /** "Código": teclado só com o alfabeto do código; ao achar, abre a folha da etiqueta. */
 export function CodeLookupSheet({ onClose, onClosedLabel }: { onClose: () => void; onClosedLabel?: () => void }) {
@@ -78,6 +76,7 @@ function CodeLabelSheet({ label, onClose, onClosedLabel }: { label: Label; onClo
   const expired = state === 'expired';
   const actions = codeActions(state);
   const daysPast = daysBetween(label.discardAt, today);
+  const daysLeft = daysBetween(today, label.discardAt);
   const productName = label.productName ?? label.product?.name ?? '—';
   const stepKey = step.kind === 'confirm' ? `confirm-${step.outcome}-${step.reason ?? ''}` : step.kind;
 
@@ -174,7 +173,7 @@ function CodeLabelSheet({ label, onClose, onClosedLabel }: { label: Label; onClo
         ) : (
           <>
             <h2 className="text-2xl font-extrabold text-charcoal-800 sm:text-3xl">
-              {step.kind === 'confirm' ? (step.outcome === 'DESCARTADO' ? 'Confirmar descarte?' : 'Marcar como usada?') : step.kind === 'reason' ? 'Qual o motivo do descarte?' : 'Etiqueta encontrada'}
+              {step.kind === 'confirm' ? (step.outcome === 'DESCARTADO' ? 'Confirmar descarte?' : 'Confirmar uso?') : step.kind === 'reason' ? 'Qual o motivo do descarte?' : 'Etiqueta encontrada'}
             </h2>
 
             <div className="mt-3 rounded-2xl border border-slate-200 bg-white p-4">
@@ -187,10 +186,10 @@ function CodeLabelSheet({ label, onClose, onClosedLabel }: { label: Label; onClo
                 <span>Descarte <strong className="text-charcoal-800">{formatBR(label.discardAt)}</strong></span>
               </div>
               {active ? (
-                <div className={cn('mt-2 inline-block rounded-md px-2.5 py-1 text-base font-bold', expired ? 'bg-rose-50 text-rose-700' : 'bg-amber-50 text-amber-800')}>
+                <div className={cn('mt-2 inline-block rounded-md px-2.5 py-1 text-base font-bold', expired ? 'bg-rose-50 text-rose-700' : daysLeft <= 2 ? 'bg-amber-50 text-amber-800' : 'bg-emerald-50 text-emerald-800')}>
                   Ativa · {expired
-                    ? `Vencida${daysPast > 0 ? ` há ${daysPast} ${daysPast === 1 ? 'dia' : 'dias'}` : ''}`
-                    : daysBetween(today, label.discardAt) === 0 ? 'Vence hoje' : `Vence em ${formatBR(label.discardAt)}`}
+                    ? (daysPast > 0 ? labelExpiredText(daysPast) : 'Vencida')
+                    : daysLeft === 0 ? 'Vence hoje' : `Vence em ${diasText(daysLeft)}`}
                 </div>
               ) : (
                 <div className="mt-2 rounded-md bg-slate-100 px-2.5 py-1 text-base font-bold text-slate-700">
@@ -239,7 +238,7 @@ function CodeLabelSheet({ label, onClose, onClosedLabel }: { label: Label; onClo
                   className={cn('btn h-16 flex-[2] gap-2 text-lg font-extrabold sm:h-20 sm:text-xl', step.outcome === 'DESCARTADO' ? 'btn-danger' : 'btn-accent')}
                 >
                   {submitting ? <Spinner size="sm" className="text-white" /> : step.outcome === 'DESCARTADO' ? <Trash2 className="h-6 w-6" /> : <CheckCircle2 className="h-6 w-6" />}
-                  {step.outcome === 'DESCARTADO' ? 'Confirmar descarte' : 'Confirmar'}
+                  {step.outcome === 'DESCARTADO' ? 'Confirmar descarte' : 'Confirmar uso'}
                 </button>
               </div>
             ) : (

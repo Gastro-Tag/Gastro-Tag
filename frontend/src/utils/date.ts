@@ -22,13 +22,23 @@ export function formatDateTimeBR(iso?: string | null): string {
   return MANAUS_DATE_TIME.format(date);
 }
 
-/** Days between today and a future/past date (negative = past) */
-export function daysUntil(iso: string): number {
-  const today = new Date();
-  today.setHours(0, 0, 0, 0);
-  const d = parseDate(iso);
-  d.setHours(0, 0, 0, 0);
-  return Math.round((d.getTime() - today.getTime()) / 86_400_000);
+// Fuso fixo: espelha o padrão de KITCHEN_TIME_ZONE no backend. Onde há `kitchenToday` do servidor (/auth/me), ele tem prioridade.
+const KITCHEN_TIME_ZONE = 'America/Manaus';
+const KITCHEN_DAY = new Intl.DateTimeFormat('en-CA', { timeZone: KITCHEN_TIME_ZONE, year: 'numeric', month: '2-digit', day: '2-digit' });
+
+/** Dia civil da cozinha (America/Manaus) como YYYY-MM-DD, independente do fuso do aparelho. */
+export function kitchenDayOf(now: Date = new Date()): string {
+  return KITCHEN_DAY.format(now);
+}
+
+/** Days between today (dia da cozinha) and a future/past date (negative = past) */
+export function daysUntil(iso: string, today: string = kitchenDayOf()): number {
+  return daysBetween(today, iso);
+}
+
+/** Quantos dias a etiqueta passou do descarte (0 se ainda não venceu). `today` é o dia da cozinha (YYYY-MM-DD). */
+export function daysOverdue(discardAt: string, today: string = kitchenDayOf()): number {
+  return Math.max(0, daysBetween(discardAt, today));
 }
 
 /** Validade de um LOTE fechado (estoque do fabricante), não da etiqueta do alimento aberto. */

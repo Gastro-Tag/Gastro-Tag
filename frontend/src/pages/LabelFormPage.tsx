@@ -25,7 +25,7 @@ import {
   TEMP_MAX, TEMP_MIN, formatTemperature, formatTemperatureShort, formatTemperatureRange, hasTemperature, parseTemperature, suggestedTemperature, temperatureDraft,
 } from '@/utils/temperature';
 import {
-  LABEL_TEMPLATES, LABEL_TEMPLATE_SOURCE_TEXT, getLabelTemplate, type LabelTemplateId,
+  LABEL_TEMPLATES, LABEL_TEMPLATE_SOURCE_TEXT, getLabelTemplate,
 } from '@/utils/labelTemplates';
 import { useLabelTemplate } from '@/hooks/useLabelTemplate';
 import { LabelTemplateStatus } from '@/components/labels/LabelTemplateStatus';
@@ -75,7 +75,8 @@ export function LabelFormPage() {
   const activeLabels = useActiveByProduct(productId || null, form.storageType || null);
 
   useEffect(() => {
-    if (!productId) { navigate('/products', { replace: true }); return; }
+    // Sem produto não há o que etiquetar: volta à lista com o aviso "Escolha o produto para etiquetar".
+    if (!productId) { navigate('/products', { replace: true, state: { etiquetar: true } }); return; }
     let active = true;
     setLoading(true);
     setProductError('');
@@ -252,13 +253,13 @@ export function LabelFormPage() {
       {/* Header */}
       <div>
         <button
-          onClick={() => navigate(-1)}
+          onClick={() => navigate('/products')}
           className="inline-flex items-center gap-1.5 text-xs font-bold text-slate-500 hover:text-charcoal-800 mb-3 transition-colors"
         >
           <ArrowLeft className="w-4 h-4" />
           <span>Voltar para Produtos</span>
         </button>
-        <h1 className="page-title">Gerar Etiqueta</h1>
+        <h1 className="page-title">Gerar etiqueta</h1>
         <p className="page-subtitle">
           Produto: <strong className="text-charcoal-800">{product.name}</strong> • Marca: {product.brand}
         </p>
@@ -274,7 +275,7 @@ export function LabelFormPage() {
                 <Tag className="w-4 h-4" />
               </div>
               <h2 className="text-sm font-bold text-charcoal-800 uppercase tracking-wider">
-                Dados da Manipulação
+                Dados da manipulação
               </h2>
             </div>
 
@@ -282,15 +283,16 @@ export function LabelFormPage() {
               <div className="flex items-start gap-2.5 p-3.5 rounded-xl bg-rose-50 text-xs font-medium text-rose-800">
                 <AlertTriangle className="h-4 w-4 shrink-0 mt-0.5" />
                 <span>
-                  {expiredLots.map((lot) => `Lote ${lot.code} venceu em ${formatBR(lot.expiryDate)}`).join('; ')}. Não use: descarte.
+                  {expiredLots.map((lot) => `Lote ${lot.code} vencido em ${formatBR(lot.expiryDate)}`).join('; ')}. Não use: descarte.
                 </span>
               </div>
             )}
 
             {activeLabels && form.storageType && <FefoNotice text={newLabelWarning(activeLabels.items, form.storageType, activeLabels.total)} />}
 
-            <Field label="Embalagem em Mãos" required>
+            <Field label="Embalagem em mãos" htmlFor="label-source" required>
               <select
+                id="label-source"
                 value={form.source}
                 onChange={(e) => setField('source', e.target.value)}
                 className="input"
@@ -310,10 +312,11 @@ export function LabelFormPage() {
 
             {isPackage && (
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                <Field label="Número do Lote" required>
+                <Field label="Número do lote" htmlFor="label-lot" required>
                   <div className="relative">
                     <Hash className="absolute left-3.5 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-400" />
                     <input
+                      id="label-lot"
                       value={form.lot}
                       onChange={(e) => setField('lot', e.target.value)}
                       className="input pl-10"
@@ -324,10 +327,11 @@ export function LabelFormPage() {
                   </div>
                 </Field>
 
-                <Field label="Validade Impressa na Embalagem" required>
+                <Field label="Validade impressa na embalagem" htmlFor="label-expiry" required>
                   <div className="relative">
                     <Calendar className="absolute left-3.5 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-400" />
                     <input
+                      id="label-expiry"
                       type="date"
                       value={form.originalExpiryDate}
                       onChange={(e) => setField('originalExpiryDate', e.target.value)}
@@ -339,10 +343,11 @@ export function LabelFormPage() {
               </div>
             )}
 
-            <Field label="Responsável pela Manipulação" required>
+            <Field label="Responsável pela manipulação" htmlFor="label-responsible" required>
               <div className="relative">
                 <User className="absolute left-3.5 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-400" />
                 <input
+                  id="label-responsible"
                   value={form.responsibleName}
                   onChange={(e) => setField('responsibleName', e.target.value)}
                   className="input pl-10"
@@ -362,10 +367,11 @@ export function LabelFormPage() {
               )}
             </Field>
 
-            <Field label="Data de Abertura / Preparo" required>
+            <Field label="Data de abertura / preparo" htmlFor="label-opened" required>
               <div className="relative max-w-sm">
                 <Calendar className="absolute left-3.5 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-400" />
                 <input
+                  id="label-opened"
                   type="date"
                   value={form.openedAt}
                   min={kitchen ? shiftDate(kitchen.kitchenToday, -kitchen.maxBackdateDays) : undefined}
@@ -384,7 +390,7 @@ export function LabelFormPage() {
               )}
             </Field>
 
-            <Field label="Condição de Armazenamento" required>
+            <Field label="Condição de armazenamento" required>
               <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 mt-1.5">
                 {storageChoices.map(({ type, hasDays }) => {
                   const info = STORAGE_CARD[type];
@@ -424,7 +430,7 @@ export function LabelFormPage() {
                 Temperatura ambiente: a etiqueta sai sem temperatura.
               </p>
             ) : (
-            <Field label="Temperatura Medida no Ponto (°C)" required htmlFor="storage-temperature">
+            <Field label="Temperatura medida no ponto (°C)" required htmlFor="storage-temperature">
               <div className="relative max-w-sm">
                 <Thermometer className="absolute left-3.5 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-400" />
                 <input
@@ -482,7 +488,7 @@ export function LabelFormPage() {
           {/* Logo Customizer */}
           <div className="rounded-2xl border border-slate-200 p-5">
             <p className="text-xs font-bold uppercase tracking-wider text-slate-600 pb-2 border-b border-slate-100 mb-3">
-              Identificação do Estabelecimento
+              Identificação do estabelecimento
             </p>
             {logoUrl ? (
               <div className="flex items-center justify-between gap-4 p-3 rounded-xl border border-slate-200 bg-slate-50">
@@ -501,8 +507,8 @@ export function LabelFormPage() {
                 <div className="flex items-center gap-3">
                   <Upload className="w-5 h-5 text-slate-400" />
                   <div>
-                    <span className="text-xs font-bold text-slate-700 block">Personalizar Logo da Cozinha</span>
-                    <span className="text-[11px] text-slate-600">Padrão: Logo Oficial GastroTag (PNG, JPG até 2 MB)</span>
+                    <span className="text-xs font-bold text-slate-700 block">Personalizar logo da cozinha</span>
+                    <span className="text-[11px] text-slate-600">Padrão: logo oficial do GastroTag (PNG, JPG até 2 MB)</span>
                   </div>
                 </div>
                 <span className="btn btn-outline btn-sm">Selecionar</span>
@@ -514,7 +520,7 @@ export function LabelFormPage() {
           {/* Modelo de etiqueta (por aparelho) */}
           <div className="rounded-2xl border border-slate-200 p-5">
             <p className="text-xs font-bold uppercase tracking-wider text-slate-600 pb-2 border-b border-slate-100 mb-3">
-              Modelo da Etiqueta
+              Modelo da etiqueta
             </p>
             <p role="status" className="mb-2 text-xs font-semibold text-slate-600">
               Vale: {getLabelTemplate(templateId).name} ({LABEL_TEMPLATE_SOURCE_TEXT[templateSource].toLowerCase()})
@@ -604,7 +610,7 @@ export function LabelFormPage() {
             ) : (
               <>
                 <Printer className="h-4 w-4" />
-                <span>Gerar e Imprimir Etiqueta</span>
+                <span>Gerar e imprimir etiqueta</span>
               </>
             )}
           </button>

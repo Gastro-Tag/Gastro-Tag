@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react';
+import { Spinner } from '@/components/ui/Spinner';
 import { setIdleDraft } from '@/utils/idleDraft';
 import { TouchKeyboard, type Capitalize, type KeyboardLayout } from './TouchKeyboard';
 
@@ -95,16 +96,16 @@ export function KeyboardSheet({
         )}
 
         <div className="mx-auto mt-3 flex w-full max-w-4xl gap-2 sm:mt-4 sm:gap-3 [@media(max-height:500px)]:col-start-1 [@media(max-height:500px)]:mt-1">
-          <button type="button" onClick={onCancel} className="btn btn-outline h-12 flex-1 px-2 text-base leading-tight sm:h-16 sm:text-lg [@media(max-height:500px)]:h-11 [@media(max-height:500px)]:flex-[3]">
+          <button type="button" onClick={onCancel} disabled={busy} className="btn btn-outline h-12 flex-1 px-2 text-base leading-tight sm:h-16 sm:text-lg [@media(max-height:500px)]:h-12 [@media(max-height:500px)]:flex-[3]">
             {cancelLabel}
           </button>
           <button
             type="button"
             onClick={() => void confirm()}
             disabled={blocked}
-            className="btn btn-accent h-12 flex-[2] px-2 text-base font-extrabold leading-tight sm:h-16 sm:text-lg [@media(max-height:500px)]:h-11 [@media(max-height:500px)]:flex-[4]"
+            className="btn btn-accent h-12 flex-[2] px-2 text-base font-extrabold leading-tight sm:h-16 sm:text-lg [@media(max-height:500px)]:h-12 [@media(max-height:500px)]:flex-[4]"
           >
-            {confirmLabel}
+            {busy ? <Spinner size="sm" className="text-white" /> : confirmLabel}
           </button>
         </div>
       </div>

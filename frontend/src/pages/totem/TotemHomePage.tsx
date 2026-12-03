@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { useNavigate } from 'react-router';
+import { isAxiosError } from 'axios';
 import {
   AlarmClock, AlertTriangle, CheckCircle2, Hash, History, PackageOpen, Printer,
   Refrigerator, RefreshCw, Search, Snowflake, Tag, Thermometer, X,
@@ -11,8 +12,10 @@ import { Spinner } from '@/components/ui/Spinner';
 import { KeyboardSheet } from '@/components/totem/KeyboardSheet';
 import { CodeLookupSheet } from '@/components/totem/CodeLookupSheet';
 import { useDueLabels } from '@/hooks/useDueLabels';
+import { useKitchenInfo } from '@/hooks/useKitchenInfo';
 import { useEquipmentSummary } from '@/hooks/useEquipmentSummary';
-import { formatBR, formatDateTimeBR } from '@/utils/date';
+import { daysOverdue, formatBR, formatDateTimeBR, kitchenDayOf } from '@/utils/date';
+import { diasText, labelExpiredText } from '@/utils/vencimento';
 import { printLabel } from '@/utils/printLabel';
 import { STORAGE_LABEL, getUsage, normalizeText } from '@/utils/totem';
 import { StorageIcon } from '@/components/ui/StorageIcon';
@@ -20,16 +23,6 @@ import { cn } from '@/utils/cn';
 
 type Tab = 'nova' | 'ultimas';
 type Notice = { text: string; tone: 'ok' | 'error' };
-
-async function loadAllProducts(): Promise<Product[]> {
-  const all: Product[] = [];
-  for (let page = 1; page <= 10; page++) {
-    const { data } = await productApi.list({ page, limit: 100, sort: 'name', order: 'asc' });
-    all.push(...data.data);
-    if (!data.meta.hasNext) break;
-  }
-  return all;
-}
 
 export function TotemHomePage() {
   const navigate = useNavigate();
@@ -55,7 +48,7 @@ export function TotemHomePage() {
     setLoading(true);
     setError('');
     try {
-      setProducts(await loadAllProducts());
+      setProducts(await productApi.listAll());
     } catch (err) {
       setError(extractError(err));
     } finally {
@@ -359,7 +352,7 @@ function ProductTile({ product, onPress }: { product: Product; onPress: () => vo
         )}
         {expiring && (
           <span className="rounded-md bg-amber-50 px-2.5 py-1 text-sm font-bold text-amber-800">
-            {product.daysUntilExpiry === 0 ? 'Lote vence hoje' : `Lote vence em ${product.daysUntilExpiry}d`}
+            {product.daysUntilExpiry === 0 ? 'Lote vence hoje' : `Lote vence em ${diasText(product.daysUntilExpiry ?? 0)}`}
           </span>
         )}
       </div>
@@ -382,10 +375,13 @@ function EmptyBlock({ icon, title, text, action }: {
 
 // ── Últimas etiquetas / reimpressão ───────────────────────
 function RecentLabels({ onNotice }: { onNotice: (notice: Notice) => void }) {
+  const navigate = useNavigate();
   const [labels, setLabels] = useState<Label[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
   const [busyId, setBusyId] = useState<string | null>(null);
+  const kitchen = useKitchenInfo();
+  const today = kitchen?.kitchenToday ?? kitchenDayOf();
 
   const load = useCallback(async () => {
     setLoading(true);
@@ -406,12 +402,26 @@ function RecentLabels({ onNotice }: { onNotice: (notice: Notice) => void }) {
     if (busyId) return;
     setBusyId(label.id);
     try {
-      printLabel(label, localStorage.getItem('gastrotag_logo'));
-      await labelApi.registerPrint(label.id);
-      onNotice({ tone: 'ok', text: 'Etiqueta reimpressa e registrada no histórico.' });
-      void load();
-    } catch (err) {
-      onNotice({ tone: 'error', text: extractError(err) });
+      try {
+        printLabel(label, localStorage.getItem('gastrotag_logo'));
+      } catch {
+        onNotice({ tone: 'error', text: 'Não foi possível abrir a impressão. Confira a impressora e tente de novo.' });
+        return;
+      }
+      try {
+        await labelApi.registerPrint(label.id);
+        onNotice({ tone: 'ok', text: 'Etiqueta reimpressa e registrada no histórico.' });
+        void load();
+      } catch (err) {
+        if (isAxiosError(err) && !err.response) {
+          // Sem resposta (rede): a impressão já saiu, o aviso não pode sugerir que nada foi impresso.
+          onNotice({ tone: 'error', text: 'Etiqueta enviada para impressão, mas o registro no histórico falhou (sem rede?). A contagem de impressões pode ficar desatualizada.' });
+        } else {
+          // Com resposta (ex.: 409 etiqueta encerrada): o servidor recusou; a etiqueta impressa não vale.
+          onNotice({ tone: 'error', text: `${extractError(err)} Não use a etiqueta impressa.` });
+          void load();
+        }
+      }
     } finally {
       setBusyId(null);
     }
@@ -432,15 +442,18 @@ function RecentLabels({ onNotice }: { onNotice: (notice: Notice) => void }) {
     return (
       <EmptyBlock
         icon={<Tag className="h-14 w-14 text-slate-300" />}
-        title="Nenhuma etiqueta ainda"
-        text="As etiquetas geradas aparecem aqui para reimpressão."
+        title="Nenhuma etiqueta ativa"
+        text="As etiquetas ativas aparecem aqui para reimpressão. As já encerradas ficam no histórico do painel."
       />
     );
   }
 
   return (
     <div className="mx-auto max-w-4xl space-y-3">
-      {labels.map((label) => (
+      {labels.map((label) => {
+        const daysPast = daysOverdue(label.discardAt, today);
+        const expired = daysPast > 0;
+        return (
         <div key={label.id} className="flex flex-col gap-3 rounded-3xl border border-slate-200 bg-white p-4 shadow-card sm:flex-row sm:items-center sm:gap-4">
           <div className="min-w-0 flex-1">
             <div className="line-clamp-2 break-words text-xl font-extrabold sm:text-2xl">{label.productName ?? label.product?.name ?? '—'}</div>
@@ -448,21 +461,36 @@ function RecentLabels({ onNotice }: { onNotice: (notice: Notice) => void }) {
               <span>Cód. <strong className="font-mono text-charcoal-800">{label.shortCode}</strong></span>
               <span>Lote <strong className="text-charcoal-800">{label.lot}</strong></span>
               <span>{STORAGE_LABEL[label.storageType]}</span>
-              <span>Descarte <strong className="text-brand-700">{formatBR(label.discardAt)}</strong></span>
+              <span>Descarte <strong className={expired ? 'text-rose-700' : 'text-brand-700'}>{formatBR(label.discardAt)}</strong></span>
               <span>{formatDateTimeBR(label.createdAt)}</span>
             </div>
+            {expired && (
+              <div className="mt-2 inline-block rounded-md bg-rose-50 px-2.5 py-1 text-base font-bold text-rose-700">{labelExpiredText(daysPast)}</div>
+            )}
           </div>
-          <button
-            type="button"
-            disabled={busyId !== null}
-            onClick={() => void reprint(label)}
-            className="btn btn-primary h-14 w-full shrink-0 gap-2 px-6 text-lg font-extrabold sm:h-16 sm:w-auto"
-          >
-            {busyId === label.id ? <Spinner size="sm" className="text-white" /> : <Printer className="h-6 w-6" />}
-            Reimprimir
-          </button>
+          {expired ? (
+            <button
+              type="button"
+              onClick={() => navigate('/totem/descartar')}
+              className="btn btn-danger h-14 w-full shrink-0 gap-2 px-6 text-lg font-extrabold sm:h-16 sm:w-auto"
+            >
+              <AlarmClock className="h-6 w-6" />
+              Ver em Para descartar
+            </button>
+          ) : (
+            <button
+              type="button"
+              disabled={busyId !== null}
+              onClick={() => void reprint(label)}
+              className="btn btn-primary h-14 w-full shrink-0 gap-2 px-6 text-lg font-extrabold sm:h-16 sm:w-auto"
+            >
+              {busyId === label.id ? <Spinner size="sm" className="text-white" /> : <Printer className="h-6 w-6" />}
+              Reimprimir
+            </button>
+          )}
         </div>
-      ))}
+        );
+      })}
     </div>
   );
 }

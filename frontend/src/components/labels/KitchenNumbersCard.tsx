@@ -6,8 +6,8 @@ import { LoadError } from '@/components/ui/LoadError';
 import { InlineLoader } from '@/components/ui/Spinner';
 import { shiftDate, useKitchenInfo } from '@/hooks/useKitchenInfo';
 import type { LabelMetrics } from '@/types';
-import { formatBR } from '@/utils/date';
-import { formatFlowSeconds, percentOf } from '@/utils/flowTime';
+import { formatBR, kitchenDayOf } from '@/utils/date';
+import { flowMedianNote, formatFlowSeconds, percentOf } from '@/utils/flowTime';
 import { cn } from '@/utils/cn';
 
 const PERIODS = [7, 14, 30] as const;
@@ -35,7 +35,7 @@ export function KitchenNumbersCard() {
     let active = true;
     let params: { from: string; to: string } | undefined;
     if (days !== 7) {
-      const base = today ?? (kitchenGaveUp ? new Date().toLocaleDateString('en-CA') : undefined);
+      const base = today ?? (kitchenGaveUp ? kitchenDayOf() : undefined);
       if (!base) return undefined; // espera o "hoje" da cozinha
       params = { from: shiftDate(base, -(days - 1)), to: base };
     }
@@ -86,7 +86,7 @@ export function KitchenNumbersCard() {
         <>
           <dl className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">
             <Figure label="Etiquetas" value={String(data.total)} />
-            <Figure label="Tempo mediano" value={formatFlowSeconds(data.flowMedianMs)} note={`${data.withFlow} medições${data.ambientCount ? ` · inclui ${data.ambientCount} em temperatura ambiente, sem a etapa da temperatura` : ''}`} />
+            <Figure label="Tempo mediano" value={formatFlowSeconds(data.flowMedianMs)} note={flowMedianNote(data.withFlow, data.ambientCount ?? 0)} />
             <Figure
               label="Tempo p90"
               value={data.withFlow < 10 ? 'poucas medições' : formatFlowSeconds(data.flowP90Ms)}
@@ -103,7 +103,7 @@ export function KitchenNumbersCard() {
             Medido no totem, do toque no produto até criar a etiqueta (sem o diálogo de impressão). Etiquetas antigas não têm o dado de tempo nem de origem da temperatura.
           </p>
           {(data.discardedFlows ?? 0) > 0 && (
-            <p className="mt-1 text-[11px] text-slate-600">{data.discardedFlows} medições acima de 10 min ignoradas.</p>
+            <p className="mt-1 text-[11px] text-slate-600">{data.discardedFlows === 1 ? '1 medição acima de 10 min ignorada.' : `${data.discardedFlows} medições acima de 10 min ignoradas.`}</p>
           )}
 
           <div className="mt-4 overflow-x-auto">

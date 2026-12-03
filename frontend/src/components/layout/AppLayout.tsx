@@ -1,4 +1,4 @@
-import { ReactNode, useState } from 'react';
+import { ReactNode, useEffect, useState } from 'react';
 import { NavLink, useNavigate, useLocation } from 'react-router';
 import {
   LayoutDashboard,
@@ -8,9 +8,6 @@ import {
   Menu,
   X,
   ChefHat,
-  Search,
-  Bell,
-  Sparkles,
   Tablet,
   Users,
   KeyRound,
@@ -44,6 +41,16 @@ export function AppLayout({ children }: { children: ReactNode }) {
   const [mobileOpen, setMobileOpen] = useState(false);
   const [changingPassword, setChangingPassword] = useState(false);
 
+  // Esc fecha a gaveta do celular.
+  useEffect(() => {
+    if (!mobileOpen) return;
+    function onKey(event: KeyboardEvent) {
+      if (event.key === 'Escape') setMobileOpen(false);
+    }
+    document.addEventListener('keydown', onKey);
+    return () => document.removeEventListener('keydown', onKey);
+  }, [mobileOpen]);
+
   function handleLogout() {
     logout();
     navigate('/login');
@@ -52,8 +59,8 @@ export function AppLayout({ children }: { children: ReactNode }) {
   // Get current page name for top bar context
   const getPageInfo = () => {
     if (location.pathname === '/') return { title: 'Dashboard', subtitle: 'Visão geral de produtos e etiquetas' };
-    if (location.pathname.startsWith('/products')) return { title: 'Controle de Produtos', subtitle: 'Estoque, validade e manipulação' };
-    if (location.pathname.startsWith('/labels')) return { title: 'Etiquetas & Descarte', subtitle: 'Geração, impressão e rastreabilidade' };
+    if (location.pathname.startsWith('/products')) return { title: 'Controle de produtos', subtitle: 'Estoque, validade e manipulação' };
+    if (location.pathname.startsWith('/labels')) return { title: 'Etiquetas e descarte', subtitle: 'Geração, impressão e rastreabilidade' };
     if (location.pathname.startsWith('/rules')) return { title: 'Regras de validade', subtitle: 'Prazos com fonte, responsável e versões' };
     if (location.pathname.startsWith('/reports')) return { title: 'Relatório do período', subtitle: 'Etiquetas criadas, para imprimir ou salvar em PDF' };
     if (location.pathname.startsWith('/contingency')) return { title: 'Plano B', subtitle: 'Etiquetas de papel usadas quando a rede caiu' };
@@ -63,10 +70,12 @@ export function AppLayout({ children }: { children: ReactNode }) {
   };
 
   const pageInfo = getPageInfo();
+  const TopTitle = location.pathname.startsWith('/contingency') || location.pathname.startsWith('/equipment') ? 'h1' : 'p';
   const todayFormatted = new Intl.DateTimeFormat('pt-BR', {
     weekday: 'long',
     day: 'numeric',
     month: 'long',
+    timeZone: 'America/Manaus',
   }).format(new Date());
 
   const chefName = user?.name ? `Chef ${user.name.split(' ')[0]}` : 'Chef Operador';
@@ -77,8 +86,9 @@ export function AppLayout({ children }: { children: ReactNode }) {
       {/* ── Sidebar ─────────────────────────────────── */}
       <aside className={cn(
         'fixed inset-y-0 left-0 z-40 flex flex-col w-64 bg-white border-r border-slate-200/80 shadow-card print:hidden',
-        'transition-transform duration-200 ease-in-out',
-        mobileOpen ? 'translate-x-0' : '-translate-x-full',
+        'transition-[transform,visibility] duration-200 ease-in-out',
+        // Gaveta fechada no celular: fora da tela e fora da ordem de Tab (invisible tira o foco).
+        mobileOpen ? 'visible translate-x-0' : 'invisible -translate-x-full lg:visible',
         'lg:relative lg:translate-x-0',
       )}>
         {/* Brand / Logo */}
@@ -213,9 +223,10 @@ export function AppLayout({ children }: { children: ReactNode }) {
 
           {/* Desktop Title & Date context */}
           <div className="hidden lg:block min-w-0">
-            <h1 className="text-lg font-bold text-charcoal-800 tracking-tight leading-none truncate">
+            {/* Só Plano B e Temperaturas não têm h1 próprio no desktop; nas demais a barra é texto, para não haver dois h1. */}
+            <TopTitle className="text-lg font-bold text-charcoal-800 tracking-tight leading-none truncate">
               {pageInfo.title}
-            </h1>
+            </TopTitle>
             <p className="text-xs text-slate-600 mt-1 capitalize font-medium">
               {todayFormatted} • {pageInfo.subtitle}
             </p>

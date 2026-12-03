@@ -8,13 +8,12 @@ import { LoadError } from '@/components/ui/LoadError';
 import { PageLoader, Spinner } from '@/components/ui/Spinner';
 import { useToastContext } from '@/components/ui/Toast';
 import { formatBR, formatDateTimeBR } from '@/utils/date';
-import { REASON_LABEL, REASON_OPTIONS } from '@/utils/labelStatus';
+import { REASON_LABEL, REASON_OPTIONS, STORAGE_FULL_LABEL } from '@/utils/labelStatus';
 import { setKitchenPrintName } from '@/utils/labelTemplates';
 import {
   REPORT_HEADER_MAX, reportClosedDetail, reportKitchenTitle, reportLotText, reportPeriodText, reportSituation,
 } from '@/utils/report';
 
-const STORAGE_LABEL = { REFRIGERADO: 'Refrigerado', CONGELADO: 'Congelado', AMBIENTE: 'Ambiente' } as const;
 const COLUMNS = ['Código', 'Criada em', 'Produto', 'Lote', 'Abertura', 'Descarte', 'Armaz. / Temp.', 'Responsável', 'Situação'];
 
 /** Relatório do período para imprimir ou "Salvar como PDF" no navegador. Só ADMIN (rota sob AdminRoute). */
@@ -241,7 +240,7 @@ const ReportRows = memo(function ReportRows({ rows, today }: { rows: ReportRow[]
                       <td className="border border-slate-300 px-1.5 py-1">{reportLotText(row)}</td>
                       <td className="border border-slate-300 px-1.5 py-1">{formatBR(row.openedAt)}</td>
                       <td className="border border-slate-300 px-1.5 py-1">{formatBR(row.discardAt)}</td>
-                      <td className="border border-slate-300 px-1.5 py-1">{row.storageType === 'AMBIENTE' ? STORAGE_LABEL.AMBIENTE : `${STORAGE_LABEL[row.storageType]} · ${row.storageTemp}`}</td>
+                      <td className="border border-slate-300 px-1.5 py-1">{row.storageType === 'AMBIENTE' ? STORAGE_FULL_LABEL.AMBIENTE : `${STORAGE_FULL_LABEL[row.storageType]} · ${row.storageTemp}`}</td>
                       <td className="border border-slate-300 px-1.5 py-1">
                         {row.responsibleName ?? '—'}
                         {row.handlerVerified && (
