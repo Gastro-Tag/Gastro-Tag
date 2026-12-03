@@ -1,4 +1,4 @@
-import React, { createContext, useContext, ReactNode } from 'react';
+import React, { createContext, useContext, useEffect, ReactNode } from 'react';
 import { CheckCircle2, AlertCircle, Info, AlertTriangle, X } from 'lucide-react';
 import { useToast, Toast, ToastType } from '@/hooks/useToast';
 import { cn } from '@/utils/cn';
@@ -14,8 +14,9 @@ export function useToastContext() {
 }
 
 // ── Provider ─────────────────────────────────────────────
-export function ToastProvider({ children }: { children: ReactNode }) {
-  const { toasts, toast, dismiss } = useToast();
+export function ToastProvider({ children, subscribeNavigation }: { children: ReactNode; subscribeNavigation?: (onChange: () => void) => () => void }) {
+  const { toasts, toast, dismiss, clearErrors } = useToast();
+  useEffect(() => subscribeNavigation?.(clearErrors), [subscribeNavigation, clearErrors]);
 
   return (
     <ToastContext.Provider value={{ toast }}>
@@ -51,20 +52,21 @@ function ToastItem({ toast, onDismiss }: { toast: Toast; onDismiss: (id: string)
 
   return (
     <div
+      role={toast.type === 'error' ? 'alert' : 'status'}
       className={cn(
-        'pointer-events-auto flex items-center gap-3 px-4 py-3 rounded-2xl shadow-card-lg bg-white border',
-        'w-full min-w-0 max-w-sm break-words text-xs font-bold text-charcoal-800 sm:min-w-[280px]',
-        style.border,
+        'pointer-events-auto flex items-start gap-3 px-4 py-3 rounded-2xl shadow-card-lg bg-white border',
+        'w-full min-w-0 max-w-sm break-words text-sm font-semibold text-charcoal-800 sm:min-w-[280px]',
+        toast.type === 'error' ? 'border-rose-300' : style.border,
       )}
     >
-      <Icon className={cn('w-4 h-4 shrink-0', style.iconColor)} />
+      <Icon className={cn('mt-0.5 w-4 h-4 shrink-0', style.iconColor)} />
       <span className="flex-1 leading-snug">{toast.message}</span>
       <button
         onClick={() => onDismiss(toast.id)}
-        className="text-slate-400 hover:text-charcoal-800 p-1 rounded-lg transition-colors"
+        className="-my-1 -mr-2 flex h-9 w-9 shrink-0 items-center justify-center rounded-lg text-slate-500 hover:text-charcoal-800 hover:bg-slate-100 transition-colors"
         aria-label="Fechar notificação"
       >
-        <X className="w-3.5 h-3.5" />
+        <X className="w-4 h-4" />
       </button>
     </div>
   );

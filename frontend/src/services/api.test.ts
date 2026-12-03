@@ -166,6 +166,11 @@ describe('extractError', () => {
     const err = new AxiosError('x', '500', undefined, {}, { status: 503, data: {} } as any);
     expect(extractError(err)).toMatch(/indisponível/);
   });
+  it('4xx sem texto do servidor (ex.: proxy) nunca mostra o inglês do axios (C16)', () => {
+    const err = new AxiosError('Request failed with status code 404', '404', undefined, {}, { status: 404, data: '<html>Not Found</html>' } as any);
+    expect(extractError(err)).not.toMatch(/Request failed/);
+    expect(extractError(err)).toMatch(/^Não foi possível/);
+  });
   it('erro desconhecido', () => {
     expect(extractError(new Error('x'))).toBe('Erro desconhecido.');
   });

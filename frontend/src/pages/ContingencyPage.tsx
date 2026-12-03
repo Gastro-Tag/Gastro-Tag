@@ -514,7 +514,7 @@ function CloseRecordDialog({ record, initialOutcome, onCancel, onClosed }: {
           <button type="button" className="btn btn-outline" onClick={onCancel} disabled={submitting}>Cancelar</button>
           <button type="submit" className={outcome === 'USADO' ? 'btn btn-primary' : 'btn btn-danger'} disabled={!canSubmit}>
             {submitting && <Spinner size="sm" className="text-white" />}
-            {outcome === 'USADO' ? 'Marcar como usado' : 'Confirmar descarte'}
+            {outcome === 'USADO' ? 'Confirmar uso' : 'Confirmar descarte'}
           </button>
         </div>
       </form>

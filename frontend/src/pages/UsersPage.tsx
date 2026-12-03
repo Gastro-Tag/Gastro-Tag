@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useId, useState } from 'react';
-import { Download, Eraser, Hash, KeyRound, Pencil, Plus, Power, ShieldCheck, User as UserIcon } from 'lucide-react';
+import { Download, Eraser, Hash, KeyRound, LockOpen, Pencil, Plus, Power, ShieldCheck, Trash2, User as UserIcon } from 'lucide-react';
 import { userApi } from '@/services';
 import { extractError } from '@/services/api';
 import type { ManagedUser, UserRole } from '@/types';
@@ -8,6 +8,7 @@ import { EmptyState } from '@/components/ui/EmptyState';
 import { InlineLoader, Spinner } from '@/components/ui/Spinner';
 import { LoadError } from '@/components/ui/LoadError';
 import { PasswordInput } from '@/components/ui/PasswordInput';
+import { MoreMenu, type MoreMenuItem } from '@/components/ui/MoreMenu';
 import { useToastContext } from '@/components/ui/Toast';
 import { useAuthStore } from '@/store/authStore';
 import { cn } from '@/utils/cn';
@@ -109,6 +110,29 @@ export function UsersPage() {
     }
   }
 
+  function moreActions(user: ManagedUser, isSelf: boolean): MoreMenuItem[] {
+    const items: MoreMenuItem[] = [];
+    if (!user.pseudonymized) {
+      if (user.hasPin) {
+        items.push({ key: 'unlock', label: <><LockOpen className="h-3.5 w-3.5" aria-hidden="true" /> Desbloquear PIN</>, onSelect: () => setToUnlockPin(user) });
+        items.push({ key: 'remove-pin', label: <><Trash2 className="h-3.5 w-3.5" aria-hidden="true" /> Remover PIN</>, onSelect: () => setToRemovePin(user) });
+      }
+      if (!isSelf) {
+        items.push({ key: 'toggle', label: <><Power className="h-3.5 w-3.5" aria-hidden="true" /> {user.active ? 'Desativar' : 'Reativar'}</>, onSelect: () => setToToggle(user) });
+      }
+    }
+    items.push({
+      key: 'export',
+      label: <><Download className="h-3.5 w-3.5" aria-hidden="true" /> Exportar dados</>,
+      disabled: exportingId === user.id,
+      onSelect: () => void exportData(user),
+    });
+    if (!user.pseudonymized && !isSelf) {
+      items.push({ key: 'pseudonymize', danger: true, label: <><Eraser className="h-3.5 w-3.5" aria-hidden="true" /> Remover dados pessoais</>, onSelect: () => setToPseudonymize(user) });
+    }
+    return items;
+  }
+
   return (
     <div className="space-y-6">
       <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
@@ -165,31 +189,13 @@ export function UsersPage() {
                       <button className="btn btn-outline btn-sm" onClick={() => setDialog({ kind: 'pin', user })}>
                         <Hash className="h-3.5 w-3.5" /> {user.hasPin ? 'Trocar PIN' : 'Definir PIN'}
                       </button>
-                      {user.hasPin && (
-                        <button className="btn btn-ghost btn-sm" onClick={() => setToUnlockPin(user)}>
-                          Desbloquear PIN
-                        </button>
-                      )}
-                      {user.hasPin && (
-                        <button className="btn btn-ghost btn-sm" onClick={() => setToRemovePin(user)}>
-                          Remover PIN
-                        </button>
-                      )}
-                      {!isSelf && (
-                        <button className="btn btn-ghost btn-sm" onClick={() => setToToggle(user)}>
-                          <Power className="h-3.5 w-3.5" /> {user.active ? 'Desativar' : 'Reativar'}
-                        </button>
-                      )}
                     </>
                   )}
-                  <button className="btn btn-outline btn-sm" disabled={exportingId === user.id} onClick={() => void exportData(user)}>
-                    {exportingId === user.id ? <Spinner size="sm" /> : <Download className="h-3.5 w-3.5" />} Exportar dados
-                  </button>
-                  {!user.pseudonymized && !isSelf && (
-                    <button className="btn btn-danger btn-sm" onClick={() => setToPseudonymize(user)}>
-                      <Eraser className="h-3.5 w-3.5" /> Remover dados pessoais
-                    </button>
+                  {/* Ações raras ficam no menu: não cobrem o nome e "Remover dados pessoais" não fica ao lado das comuns. */}
+                  {exportingId === user.id && (
+                    <span role="status" className="inline-flex items-center gap-1.5 text-xs font-semibold text-slate-600"><Spinner size="sm" /> Gerando arquivo…</span>
                   )}
+                  <MoreMenu ariaLabel={`Mais ações de ${user.name}`} items={moreActions(user, isSelf)} />
                 </div>
               </div>
             );

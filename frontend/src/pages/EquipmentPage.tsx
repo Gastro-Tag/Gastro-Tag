@@ -132,7 +132,7 @@ export function EquipmentPage() {
   return (
     <div className="mx-auto max-w-5xl space-y-4">
       <div className="lg:hidden">
-        <h1 className="page-title">Temperaturas</h1>
+        <h1 className="page-title">Temperaturas dos equipamentos</h1>
         <p className="page-subtitle">Leituras digitadas por geladeira e freezer</p>
       </div>
 

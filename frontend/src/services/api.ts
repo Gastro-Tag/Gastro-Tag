@@ -108,7 +108,9 @@ export function extractError(err: unknown): string {
     if (!err.response) return 'Sem conexão com o servidor. Verifique a rede e tente novamente.';
     const message = (err.response.data as any)?.error?.message;
     if (message) return message;
-    return err.response.status >= 500 ? 'Servidor indisponível. Tente novamente em instantes.' : err.message;
+    return err.response.status >= 500
+      ? 'Servidor indisponível. Tente novamente em instantes.'
+      : 'Não foi possível concluir a ação. Tente novamente; se continuar, avise o administrador.';
   }
   return 'Erro desconhecido.';
 }
