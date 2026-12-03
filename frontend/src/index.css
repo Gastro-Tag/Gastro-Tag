@@ -125,12 +125,14 @@
     font-weight: 700; text-transform: uppercase; print-color-adjust: exact; -webkit-print-color-adjust: exact;
   }
   .print-code { font: 8pt monospace; text-transform: none; }
+  .print-kitchen { padding: 5px 12px; text-align: center; font-size: 9pt; font-weight: 700; text-transform: uppercase; border-bottom: 1px solid #111; overflow-wrap: anywhere; }
   .print-content { padding: 10px 12px; }
   .print-logo { text-align: center; padding-bottom: 8px; margin-bottom: 8px; border-bottom: 1px solid #ccc; }
   .print-logo img { max-height: 34px; max-width: 100%; object-fit: contain; }
   .print-content h1 { margin: 0 0 2px; font-size: 15pt; font-weight: 700; }
   .print-brand { margin: 0 0 10px; color: #555; font-size: 9pt; }
   .print-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin: 0 0 10px; }
+  .print-grid .print-wide { grid-column: 1 / -1; }
   .print-grid dt { color: #777; font-size: 7pt; font-weight: 700; text-transform: uppercase; }
   .print-grid dd { margin: 2px 0 0; font-size: 10pt; font-weight: 600; }
   .print-discard {
@@ -206,6 +208,10 @@
 
 /* Modelos resumidos: sem logo, marca e assinatura; mostram validade do fabricante e aviso de regra curtos. */
 .pt-wide { grid-column: 1 / -1; }
+/* Hora do registro: não quebra no meio; se faltar espaço, vai inteira para a linha de baixo. */
+.pt-time { white-space: nowrap; }
+.pt-kitchen { font-weight: 700; text-transform: uppercase; color: #333; overflow-wrap: anywhere; }
+.print-t100x60 .pt-kitchen { font-size: max(6pt, calc(7pt * var(--pt-scale, 1))); }
 .print-t60x40 .pt-discard strong, .print-t50x30 .pt-discard strong { white-space: nowrap; }
 /* Data de descarte: o maior elemento, fora de --pt-scale. Só cai ao piso (--pt-ds, ver DATE_FLOOR em printLabel.ts)
    quando, sem isso, a etiqueta cresceria ou perderia o armazenamento; o restante encolhe antes. */

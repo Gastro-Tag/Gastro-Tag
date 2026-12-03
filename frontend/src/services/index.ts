@@ -117,10 +117,10 @@ export const productApi = {
 
 // ── Lots ────────────────────────────────────────────────
 export const lotApi = {
-  create: (productId: string, data: { code: string; expiryDate: string }) =>
+  create: (productId: string, data: { code: string; expiryDate: string; supplier?: string }) =>
     api.post<ApiResponse<ProductLot>>(`/products/${productId}/lots`, data),
 
-  update: (productId: string, lotId: string, data: { code?: string; expiryDate?: string }) =>
+  update: (productId: string, lotId: string, data: { code?: string; expiryDate?: string; supplier?: string }) =>
     api.put<ApiResponse<ProductLot>>(`/products/${productId}/lots/${lotId}`, data),
 
   remove: (productId: string, lotId: string) =>

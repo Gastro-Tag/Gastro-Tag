@@ -66,6 +66,8 @@ export interface ProductLot {
   computedStatus:  'valid' | 'expiring' | 'expired';
   /** Lote criado na migração: a validade antiga ainda precisa ser conferida. */
   needsReview:     boolean;
+  /** Fornecedor/fabricante informado no cadastro do lote (opcional). */
+  supplier?:       string | null;
 }
 
 export interface Product {
@@ -135,6 +137,8 @@ export interface Label {
   /** Fonte da regra no momento da etiqueta (ou aviso de prazo sem regra validada). */
   ruleSource?: string | null;
   lotId?: string | null;
+  /** Fornecedor do lote cadastrado, copiado na criação; nulo na validade informada na hora e nas etiquetas antigas. */
+  lotSupplier?: string | null;
   /** Só vem em GET /labels (lista). Ausente em getById, /labels/due e nas respostas de criar/dividir/encerrar. */
   lotSource?: LotSource;
   ruleId?: string | null;
@@ -300,6 +304,8 @@ export interface KitchenInfo {
   requireValidatedRule?: boolean;
   /** Modelo de etiqueta padrão da cozinha; null = não definido. */
   labelTemplate?: LabelTemplateId | null;
+  /** Nome da cozinha para o topo da etiqueta (A4 e 100×60); nulo = não configurado. */
+  kitchenName?: string | null;
   /** Registro de temperatura dos equipamentos ligado (item 14); ausente = tratar como desligado. */
   equipmentTemperatureEnabled?: boolean;
 }

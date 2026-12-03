@@ -87,6 +87,18 @@ export function setKitchenLabelTemplate(value: unknown): void {
   window.dispatchEvent(new Event(LABEL_TEMPLATE_EVENT));
 }
 
+// Nome da cozinha para o topo da etiqueta (GET /auth/me). Em memória, como o modelo; sem ele a etiqueta sai sem a linha.
+let kitchenNameForPrint: string | null = null;
+
+/** Guarda o nome da cozinha da impressão (vazio ou inválido vira nulo). */
+export function setKitchenPrintName(value: unknown): void {
+  kitchenNameForPrint = typeof value === 'string' && value.trim() ? value.trim() : null;
+}
+
+export function getKitchenPrintName(): string | null {
+  return kitchenNameForPrint;
+}
+
 /** Remove a exceção deste aparelho: passa a valer o padrão da cozinha. */
 export function clearLabelTemplateId(): void {
   unsavedTemplateId = null;

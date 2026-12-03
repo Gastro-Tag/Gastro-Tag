@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useState } from 'react';
 import { authApi } from '@/services';
 import {
-  LABEL_TEMPLATE_EVENT, clearLabelTemplateId, getLabelTemplateChoice, saveLabelTemplateId, setKitchenLabelTemplate,
+  LABEL_TEMPLATE_EVENT, clearLabelTemplateId, getLabelTemplateChoice, saveLabelTemplateId, setKitchenLabelTemplate, setKitchenPrintName,
   type LabelTemplateId,
 } from '@/utils/labelTemplates';
 
@@ -17,6 +17,7 @@ function refreshKitchenTemplate(): Promise<void> {
     .then(({ data }) => {
       const source = data.meta ?? data.data;
       if (source && 'labelTemplate' in source) setKitchenLabelTemplate(source.labelTemplate);
+      if (source && 'kitchenName' in source) setKitchenPrintName(source.kitchenName);
       lastFetch = Date.now();
     })
     .catch(() => { /* sem o padrão, a impressão segue (exceção > A4) */ })

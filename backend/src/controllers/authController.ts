@@ -58,13 +58,14 @@ export const AuthController = {
     // requireValidatedRule: a tela avisa antes; quem recusa a etiqueta sem regra é o servidor.
     // labelTemplate: padrão da cozinha; a exceção do aparelho (se houver) vale antes dele, no navegador.
     // equipmentTemperatureEnabled: o frontend mostra o registro de temperatura dos equipamentos só se ligado.
-    const { requireValidatedRule, labelTemplate, equipmentTemperatureEnabled } = await SettingsService.get();
+    // kitchenName: nome da cozinha no topo da etiqueta impressa (A4 e 100×60); null = não configurado.
+    const { requireValidatedRule, labelTemplate, equipmentTemperatureEnabled, kitchenName } = await SettingsService.get();
     res.json({
       success: true,
       data: req.user,
       meta: {
         kitchenToday: kitchenToday().toISOString().slice(0, 10), maxBackdateDays: MAX_BACKDATE_DAYS, requireValidatedRule,
-        labelTemplate, equipmentTemperatureEnabled,
+        labelTemplate, equipmentTemperatureEnabled, kitchenName,
       },
     });
   },

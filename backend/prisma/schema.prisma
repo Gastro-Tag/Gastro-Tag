@@ -114,6 +114,7 @@ model ProductLot {
   productId  String   @map("product_id")
   code       String
   expiryDate DateTime @map("expiry_date") @db.Date
+  supplier   String? // fornecedor ou fabricante (opcional; nulo nos lotes antigos)
   active     Boolean  @default(true)
   createdAt  DateTime @default(now()) @map("created_at")
   updatedAt  DateTime @updatedAt @map("updated_at")
@@ -133,6 +134,8 @@ model Label {
   userId                 String             @map("user_id")
   lot                    String
   lotId                  String?            @map("lot_id") // nulo: validade informada na hora
+  // Cópia do fornecedor do lote cadastrado na criação; nulo na validade informada na hora e nas antigas.
+  lotSupplier            String?            @map("lot_supplier")
   openedAt               DateTime           @map("opened_at") @db.Date
   discardAt              DateTime           @map("discard_at") @db.Date
   storageType            StorageType        @map("storage_type")

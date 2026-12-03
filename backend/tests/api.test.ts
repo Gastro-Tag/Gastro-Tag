@@ -568,6 +568,84 @@ describe('API integration flow', () => {
       expect(free.body.data.cappedByOriginalExpiry).toBe(false);
     });
 
+    it('stores the lot supplier and copies it to the label, its split children and the CSV', async () => {
+      const lots = (body: object) => request(app).post(`/api/products/${productId}/lots`)
+        .set('Authorization', asAdmin()).send(body);
+      const editLot = (id: string, body: object) => request(app).put(`/api/products/${productId}/lots/${id}`)
+        .set('Authorization', asAdmin()).send(body);
+
+      // Validação: trim, vazio → null, até 80, só texto, corpo estrito.
+      const created = await lots({ code: 'LOTE-FORN', expiryDate: daysFromToday(30), supplier: '  Laticínios Teste  ' });
+      expect(created.status).toBe(201);
+      expect(created.body.data.supplier).toBe('Laticínios Teste');
+      const blank = await lots({ code: 'LOTE-FORN-VAZIO', expiryDate: daysFromToday(30), supplier: '   ' });
+      expect(blank.status).toBe(201);
+      expect(blank.body.data.supplier).toBeNull();
+      const without = await lots({ code: 'LOTE-FORN-SEM', expiryDate: daysFromToday(30) });
+      expect(without.body.data.supplier).toBeNull();
+      expect((await lots({ code: 'LOTE-FORN-80', expiryDate: daysFromToday(30), supplier: 'x'.repeat(80) })).status).toBe(201);
+      const tooLong = await lots({ code: 'LOTE-FORN-81', expiryDate: daysFromToday(30), supplier: ` ${'x'.repeat(81)} ` });
+      expect(tooLong.status).toBe(422);
+      expect(tooLong.body.error.message).toBe('O fornecedor deve ter no máximo 80 caracteres.');
+      expect((await lots({ code: 'LOTE-FORN-NUM', expiryDate: daysFromToday(30), supplier: 12 })).status).toBe(422);
+      expect((await lots({ code: 'LOTE-FORN-EXTRA', expiryDate: daysFromToday(30), fabricante: 'X' })).status).toBe(422);
+      expect((await editLot(created.body.data.id, { fabricante: 'X' })).status).toBe(422);
+
+      // A lista de lotes do produto e a prévia trazem o fornecedor.
+      const product = await getProduct();
+      expect(product.lots.find((lot: { id: string }) => lot.id === created.body.data.id).supplier).toBe('Laticínios Teste');
+      const preview = await previewOf({ lotId: created.body.data.id });
+      expect(preview.body.data.lot).toMatchObject({ code: 'LOTE-FORN', supplier: 'Laticínios Teste' });
+
+      // A etiqueta guarda a cópia; editar o lote depois não muda a etiqueta.
+      const label = await createLabel({ lotId: created.body.data.id });
+      expect(label.status).toBe(201);
+      expect(label.body.data.lotSupplier).toBe('Laticínios Teste');
+      const typed = await createLabel({ lot: 'EMB-1', originalExpiryDate: daysFromToday(30) });
+      expect(typed.status).toBe(201);
+      expect(typed.body.data.lotSupplier).toBeNull();
+      const noSupplier = await createLabel({ lotId: without.body.data.id });
+      expect(noSupplier.body.data.lotSupplier).toBeNull();
+
+      const kept = await editLot(created.body.data.id, { code: 'LOTE-FORN' });
+      expect(kept.body.data.supplier).toBe('Laticínios Teste');
+      const renamed = await editLot(created.body.data.id, { supplier: '=Fornecedor Novo' });
+      expect(renamed.status).toBe(200);
+      expect(renamed.body.data.supplier).toBe('=Fornecedor Novo');
+      const saved = await request(app).get(`/api/labels/${label.body.data.id}`).set('Authorization', asAdmin()).expect(200);
+      expect(saved.body.data.lotSupplier).toBe('Laticínios Teste');
+
+      // Dividir: as filhas copiam o fornecedor da origem (não o atual do lote).
+      const split = await request(app).post(`/api/labels/${label.body.data.id}/split`).set('Authorization', asAdmin())
+        .send({ count: 2, storageType: 'REFRIGERADO', storageTemperature: 4, responsibleName: 'Fracionador' });
+      expect(split.status).toBe(201);
+      for (const child of split.body.data.children) expect(child.lotSupplier).toBe('Laticínios Teste');
+
+      // A nova etiqueta do lote editado leva o fornecedor atual; o CSV protege contra fórmula.
+      const afterEdit = await createLabel({ lotId: created.body.data.id });
+      expect(afterEdit.body.data.lotSupplier).toBe('=Fornecedor Novo');
+      const list = await request(app).get('/api/labels').query({ productId, limit: '100' }).set('Authorization', asAdmin());
+      const listed = list.body.data.find((item: { id: string }) => item.id === label.body.data.id);
+      expect(listed.lotSupplier).toBe('Laticínios Teste');
+
+      const csv = await request(app).get('/api/labels/export.csv').query({ productId })
+        .set('Authorization', asAdmin()).buffer(true).parse((res, done) => {
+          let data = ''; res.on('data', (chunk) => { data += chunk; }); res.on('end', () => done(null, data));
+        });
+      expect(csv.status).toBe(200);
+      const lines = (csv.body as string).replace(/^﻿/, '').trim().split('\r\n');
+      const header = lines[0].split(';');
+      expect(header.at(-1)).toBe('"Fornecedor"');
+      const supplierOf = (code: string) => lines.find((line) => line.startsWith(`"${code}"`))!.split(';').at(-1);
+      expect(supplierOf(label.body.data.shortCode)).toBe('"Laticínios Teste"');
+      expect(supplierOf(afterEdit.body.data.shortCode)).toBe(`"'=Fornecedor Novo"`);
+      expect(supplierOf(typed.body.data.shortCode)).toBe('""');
+
+      // null limpa o fornecedor do lote.
+      const cleared = await editLot(created.body.data.id, { supplier: null });
+      expect(cleared.body.data.supplier).toBeNull();
+    });
+
     it('keeps on the label the lot and the expiry used, even after the lot changes', async () => {
       const lot = (await createLot('LOTE-C', daysFromToday(3))).body.data;
       const label = await createLabel({ lotId: lot.id });
@@ -1707,7 +1785,7 @@ describe('etapa G1: operador com PIN, limite de abertura, descarte do dia, CSV e
       expect(me.body.data.sub).toBe(operatorId);
       expect(me.body.meta).toEqual({
         kitchenToday: today(), maxBackdateDays: 2, requireValidatedRule: false, labelTemplate: null,
-        equipmentTemperatureEnabled: false,
+        equipmentTemperatureEnabled: false, kitchenName: null,
       });
     });
 
@@ -1814,7 +1892,7 @@ describe('etapa G1: operador com PIN, limite de abertura, descarte do dia, CSV e
       expect([...body.subarray(0, 3)]).toEqual([0xef, 0xbb, 0xbf]);
 
       const rows = rowsOf(body);
-      expect(rows[0].split(';')).toHaveLength(25);
+      expect(rows[0].split(';')).toHaveLength(26);
       expect(rows[0]).toContain('"Código";"Produto";"Marca";"Lote";"Lote cadastrado";"Validade do fabricante"');
       const row = rows.find((line) => line.startsWith(`"${formula.shortCode}"`))!;
       expect(row).toBeTruthy();
@@ -2965,12 +3043,12 @@ describe('medição de tempo e origem da temperatura', () => {
     expect(res.status).toBe(200);
     const rows = (res.body as Buffer).toString('utf8').replace(/^﻿/, '').split('\r\n').filter(Boolean);
     const header = rows[0].split(';');
-    expect(header).toHaveLength(25);
-    expect(header.slice(-3)).toEqual(['"Criada em"', '"Tempo (s)"', '"Origem da temperatura"']);
+    expect(header).toHaveLength(26);
+    expect(header.slice(-4)).toEqual(['"Criada em"', '"Tempo (s)"', '"Origem da temperatura"', '"Fornecedor"']);
     // Colunas anteriores no mesmo lugar.
     expect(header[4]).toBe('"Lote cadastrado"');
     expect(header[10]).toBe('"Temperatura"');
-    const tail = (code: string) => rows.find((line) => line.startsWith(`"${code}"`))!.split(';').slice(-2);
+    const tail = (code: string) => rows.find((line) => line.startsWith(`"${code}"`))!.split(';').slice(-3, -1);
     expect(tail(suggested.shortCode)).toEqual(['"12,3"', '"Sugerida"']);
     expect(tail(typed.shortCode)).toEqual(['"0,9"', '"Digitada"']);
     expect(tail(plain.shortCode)).toEqual(['""', '""']);
@@ -3179,6 +3257,9 @@ describe('relatório do período para imprimir', () => {
     expect(set.body.data).toMatchObject({ kitchenName: 'Cozinha Central', technicalResponsible: 'Nutricionista de Teste' });
     const got = await request(app).get('/api/settings').set('Authorization', operatorAuth);
     expect(got.body.data).toMatchObject({ kitchenName: 'Cozinha Central', technicalResponsible: 'Nutricionista de Teste' });
+    // O nome da cozinha vai para a etiqueta impressa: /auth/me o entrega a qualquer conta logada.
+    const me = await request(app).get('/api/auth/me').set('Authorization', operatorAuth);
+    expect(me.body.meta.kitchenName).toBe('Cozinha Central');
     expect((await report({})).body.data.kitchen)
       .toEqual({ name: 'Cozinha Central', technicalResponsible: 'Nutricionista de Teste' });
 
@@ -3186,6 +3267,7 @@ describe('relatório do período para imprimir', () => {
     const blank = await putSettings({ kitchenName: '   ' });
     expect(blank.status).toBe(200);
     expect(blank.body.data).toMatchObject({ kitchenName: null, technicalResponsible: 'Nutricionista de Teste' });
+    expect((await request(app).get('/api/auth/me').set('Authorization', operatorAuth)).body.meta.kitchenName).toBeNull();
     const cleared = await putSettings({ technicalResponsible: null });
     expect(cleared.body.data).toMatchObject({ kitchenName: null, technicalResponsible: null });
 
