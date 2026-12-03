@@ -96,17 +96,18 @@ export function DueTodayPanel() {
                         </div>
                         {group.key !== 'tomorrow' && (
                           <div className="mt-2 flex flex-wrap gap-2">
-                            <button
-                              type="button" className="btn btn-danger btn-sm gap-1.5"
-                              onClick={() => setClosing({ label, outcome: 'DESCARTADO', reason: 'PRAZO_VENCIDO' })}
-                            >
-                              <Trash2 className="h-3.5 w-3.5" /> Descartei
-                            </button>
+                            {/* Vence hoje: Usei e Descartei com o mesmo peso. Vencida: só Descartei, em destaque (igual ao totem). */}
                             {group.key === 'today' && (
                               <button type="button" className="btn btn-outline btn-sm" onClick={() => setClosing({ label, outcome: 'USADO' })}>
                                 Usei
                               </button>
                             )}
+                            <button
+                              type="button" className={cn('btn btn-sm gap-1.5', group.key === 'today' ? 'btn-outline' : 'btn-danger')}
+                              onClick={() => setClosing({ label, outcome: 'DESCARTADO', reason: 'PRAZO_VENCIDO' })}
+                            >
+                              <Trash2 className="h-3.5 w-3.5" /> Descartei
+                            </button>
                           </div>
                         )}
                       </li>

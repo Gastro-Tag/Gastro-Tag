@@ -93,6 +93,17 @@ export const productApi = {
   list: (filters?: ProductFilters) =>
     api.get<PaginatedResponse<Product>>('/products', { params: filters }),
 
+  /** Todos os produtos ativos por nome (a API pagina em até 100); para em `maxPages` páginas. */
+  listAll: async (maxPages = 50): Promise<Product[]> => {
+    const all: Product[] = [];
+    for (let page = 1; page <= maxPages; page += 1) {
+      const { data } = await api.get<PaginatedResponse<Product>>('/products', { params: { page, limit: 100, sort: 'name', order: 'asc' } });
+      all.push(...data.data);
+      if (!data.meta.hasNext) break;
+    }
+    return all;
+  },
+
   getById: (id: string) =>
     api.get<ApiResponse<Product>>(`/products/${id}`),
 

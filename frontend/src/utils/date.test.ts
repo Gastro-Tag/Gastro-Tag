@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { daysUntilLabel, productStatusLabel, weekdayShort } from './date';
+import { daysOverdue, daysUntil, daysUntilLabel, kitchenDayOf, productStatusLabel, weekdayShort } from './date';
 
 describe('daysUntilLabel (lote)', () => {
   it('vencido', () => {
@@ -47,5 +47,31 @@ describe('weekdayShort', () => {
     expect(weekdayShort('')).toBe('');
     expect(weekdayShort('2026-02-30')).toBe('');
     expect(weekdayShort('abc')).toBe('');
+  });
+});
+
+describe('kitchenDayOf (fuso da cozinha)', () => {
+  it('usa America/Manaus (UTC-4), não o fuso do aparelho', () => {
+    // 02:00 UTC ainda é o dia anterior em Manaus.
+    expect(kitchenDayOf(new Date('2026-12-03T02:00:00Z'))).toBe('2026-12-02');
+    expect(kitchenDayOf(new Date('2026-12-03T04:00:00Z'))).toBe('2026-12-03');
+    expect(kitchenDayOf(new Date('2026-12-03T23:30:00Z'))).toBe('2026-12-03');
+  });
+});
+
+describe('daysUntil / daysOverdue', () => {
+  it('conta a partir do dia da cozinha informado', () => {
+    expect(daysUntil('2026-12-05', '2026-12-03')).toBe(2);
+    expect(daysUntil('2026-12-03', '2026-12-03')).toBe(0);
+    expect(daysUntil('2026-12-01', '2026-12-03')).toBe(-2);
+  });
+  it('atravessa virada de mês e de ano', () => {
+    expect(daysUntil('2027-01-01', '2026-12-31')).toBe(1);
+  });
+  it('vencida só quando passou do descarte', () => {
+    expect(daysOverdue('2026-12-03', '2026-12-03')).toBe(0);
+    expect(daysOverdue('2026-12-04', '2026-12-03')).toBe(0);
+    expect(daysOverdue('2026-12-02', '2026-12-03')).toBe(1);
+    expect(daysOverdue('2026-11-29T00:00:00.000Z', '2026-12-03')).toBe(4);
   });
 });

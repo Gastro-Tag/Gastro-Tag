@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { OUTCOME_LABEL, REASON_LABEL, REASON_OPTIONS, outcomeText } from './labelStatus';
+import { OUTCOME_LABEL, REASON_LABEL, REASON_OPTIONS, outcomeText, printCountText } from './labelStatus';
 
 describe('outcomeText', () => {
   it('vazio para etiqueta ativa', () => {
@@ -24,5 +24,14 @@ describe('constantes', () => {
     expect(REASON_OPTIONS).toEqual(['PRAZO_VENCIDO', 'ALTERACAO_SENSORIAL', 'EMBALAGEM_DANIFICADA', 'OUTRO']);
     expect(Object.keys(OUTCOME_LABEL)).toHaveLength(3);
     expect(REASON_LABEL.OUTRO).toBe('Outro');
+  });
+});
+
+describe('printCountText', () => {
+  it('zero, uma e várias vezes', () => {
+    expect(printCountText(0)).toBe('Ainda não impressa');
+    expect(printCountText(undefined)).toBe('Ainda não impressa');
+    expect(printCountText(1)).toBe('Impressa 1 vez');
+    expect(printCountText(3)).toBe('Impressa 3 vezes');
   });
 });

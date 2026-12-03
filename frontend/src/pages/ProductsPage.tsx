@@ -12,10 +12,12 @@ import { EmptyState }  from '@/components/ui/EmptyState';
 import { Pagination }  from '@/components/ui/Pagination';
 import { ConfirmDialog } from '@/components/ui/ConfirmDialog';
 import { InlineLoader } from '@/components/ui/Spinner';
+import { LoadError } from '@/components/ui/LoadError';
 import { useToastContext } from '@/components/ui/Toast';
 import { useDebounce }   from '@/hooks/useDebounce';
 import { formatBR, productStatusLabel } from '@/utils/date';
 import { cn } from '@/utils/cn';
+import { diasText } from '@/utils/vencimento';
 import { extractError } from '@/services/api';
 import { useAuthStore } from '@/store/authStore';
 
@@ -42,6 +44,8 @@ export function ProductsPage() {
   const [products, setProducts]     = useState<Product[]>([]);
   const [meta, setMeta]             = useState({ total: 0, totalPages: 1, page: 1 });
   const [loading, setLoading]       = useState(true);
+  const [loadError, setLoadError]   = useState('');
+  const [removing, setRemoving]     = useState(false);
   const [categories, setCategories] = useState<string[]>([]);
   const [toDelete, setToDelete]     = useState<Product | null>(null);
   const [filtersOpen, setFiltersOpen] = useState(false);
@@ -66,6 +70,7 @@ export function ProductsPage() {
   // ── Fetch ──────────────────────────────────────────────
   const fetchProducts = useCallback(async () => {
     setLoading(true);
+    setLoadError('');
     try {
       const filters: ProductFilters = {
         search:   debouncedSearch || undefined,
@@ -90,17 +95,18 @@ export function ProductsPage() {
       setProducts(res.data.data);
       setMeta({ total: res.data.meta.total, totalPages: res.data.meta.totalPages, page: res.data.meta.page });
     } catch (err) {
-      toast(extractError(err), 'error');
+      setLoadError(extractError(err));
     } finally {
       setLoading(false);
     }
-  }, [debouncedSearch, status, storage, category, sort, order, page, setParams, toast]);
+  }, [debouncedSearch, status, storage, category, sort, order, page, setParams]);
 
   useEffect(() => { fetchProducts(); }, [fetchProducts]);
 
   // ── Delete ─────────────────────────────────────────────
   async function confirmDelete() {
-    if (!toDelete) return;
+    if (!toDelete || removing) return;
+    setRemoving(true);
     try {
       await productApi.remove(toDelete.id);
       toast(`"${toDelete.name}" desativado.`, 'success');
@@ -108,6 +114,8 @@ export function ProductsPage() {
       fetchProducts();
     } catch (err) {
       toast(extractError(err), 'error');
+    } finally {
+      setRemoving(false);
     }
   }
 
@@ -121,7 +129,7 @@ export function ProductsPage() {
 
       {showLabelHint && !loading && products.length > 0 && (
         <p role="status" className="notice rounded-2xl bg-brand-50 px-4 py-3 text-sm font-bold text-charcoal-800">
-          Escolha o produto e toque em Etiquetar.
+          Escolha o produto para etiquetar: toque em Etiquetar no produto.
         </p>
       )}
 
@@ -129,7 +137,7 @@ export function ProductsPage() {
       <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
         <div>
           <h1 className="text-2xl sm:text-3xl font-extrabold text-charcoal-800 tracking-tight">
-            Controle de Produtos
+            Controle de produtos
           </h1>
           <p className="text-xs sm:text-sm text-slate-500 mt-1 font-medium">
             {meta.total} {meta.total === 1 ? 'produto cadastrado' : 'produtos cadastrados no catálogo'}
@@ -141,7 +149,7 @@ export function ProductsPage() {
             onClick={() => navigate('/products/new')}
           >
             <Plus className="w-4 h-4 text-brand-400" />
-            <span>Novo Produto</span>
+            <span>Novo produto</span>
           </button>
         )}
       </div>
@@ -232,10 +240,10 @@ export function ProductsPage() {
                 Ordenar por
               </label>
               <select value={sort} onChange={(e) => changeFilter(setSort)(e.target.value)} className="input text-xs">
-                <option value="name">Nome do Produto</option>
+                <option value="name">Nome do produto</option>
                 <option value="brand">Marca</option>
-                <option value="date">Data de Validade</option>
-                <option value="created">Data de Cadastro</option>
+                <option value="date">Data de validade</option>
+                <option value="created">Data de cadastro</option>
               </select>
             </div>
             <div>
@@ -254,6 +262,8 @@ export function ProductsPage() {
       {/* ── Product List ────────────────────────────── */}
       {loading ? (
         <InlineLoader text="Carregando produtos…" />
+      ) : loadError ? (
+        <LoadError title="Não foi possível carregar os produtos." message={loadError} onRetry={() => void fetchProducts()} />
       ) : products.length === 0 ? (
         <EmptyState
           icon="📦"
@@ -261,7 +271,7 @@ export function ProductsPage() {
           desc={debouncedSearch ? `Sem resultados para "${debouncedSearch}".` : 'Cadastre seu primeiro produto para começar a rotulagem.'}
           action={isAdmin ? (
             <button className="btn btn-primary" onClick={() => navigate('/products/new')}>
-              <Plus className="w-4 h-4 text-brand-400" /> Cadastrar Produto
+              <Plus className="w-4 h-4 text-brand-400" /> Cadastrar produto
             </button>
           ) : undefined}
         />
@@ -290,6 +300,7 @@ export function ProductsPage() {
         body={`Desativar "${toDelete?.name}"? O produto deixa de aparecer na lista e não pode mais ser etiquetado. Etiquetas, lotes e regras já registrados continuam no histórico. Por enquanto não há botão para reativar pela tela.`}
         confirmLabel="Desativar"
         danger
+        busy={removing}
         onConfirm={confirmDelete}
         onCancel={() => setToDelete(null)}
       />
@@ -351,21 +362,21 @@ function ProductCard({ product: p, onLabel, onEdit, onLots, onDelete }: {
             {p.daysValidRefrigerated > 0 && (
               <span className="tag">
                 <Refrigerator className="w-3 h-3" />
-                <span>Refr.: {p.daysValidRefrigerated}d</span>
+                <span>Refrigerado: {diasText(p.daysValidRefrigerated)}</span>
               </span>
             )}
 
             {p.daysValidFrozen > 0 && (
               <span className="tag">
                 <Snowflake className="w-3 h-3" />
-                <span>Cong.: {p.daysValidFrozen}d</span>
+                <span>Congelado: {diasText(p.daysValidFrozen)}</span>
               </span>
             )}
 
             {(p.daysValidAmbient ?? 0) > 0 && (
               <span className="tag">
                 <Package className="w-3 h-3" />
-                <span>Amb.: {p.daysValidAmbient}d</span>
+                <span>Ambiente: {diasText(p.daysValidAmbient ?? 0)}</span>
               </span>
             )}
 

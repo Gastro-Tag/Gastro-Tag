@@ -11,7 +11,7 @@ import { Modal } from '@/components/ui/Modal';
 import { PageLoader, Spinner } from '@/components/ui/Spinner';
 import { useToastContext } from '@/components/ui/Toast';
 import { shiftDate, useKitchenInfo } from '@/hooks/useKitchenInfo';
-import { formatDateTimeBR } from '@/utils/date';
+import { formatDateTimeBR, kitchenDayOf } from '@/utils/date';
 import {
   ACTION_PENDING_LABEL, CORRECTIVE_ACTIONS, CORRECTIVE_ACTION_LABEL, CORRECTIVE_NOTE_MAX, EQUIPMENT_STORAGE_LABEL, NO_READING_TODAY,
   correctiveActionLabel, equipmentRangeText, inactiveSectionTitle, isActionPending, isBeforeActionFeature, missingToday, normalizeCorrectiveNote, pendingTodayText,
@@ -374,13 +374,19 @@ function History({ equipment, kitchenToday, onActionSaved }: { equipment: Equipm
     }
   }, []);
 
-  // Padrão: últimos 7 dias da cozinha, assim que o "hoje" do servidor chega.
+  // Padrão: últimos 7 dias da cozinha, assim que o "hoje" do servidor chega. Se /auth/me demorar ou falhar,
+  // depois de 4 s usa o dia da cozinha (America/Manaus) calculado no aparelho, para o histórico não ficar vazio.
   useEffect(() => {
-    if (!kitchenToday || from) return;
-    const start = shiftDate(kitchenToday, -6);
-    setFrom(start);
-    setTo(kitchenToday);
-    void load({ from: start, to: kitchenToday, equipmentId: '' });
+    if (from) return undefined;
+    function start(today: string) {
+      const first = shiftDate(today, -6);
+      setFrom(first);
+      setTo(today);
+      void load({ from: first, to: today, equipmentId: '' });
+    }
+    if (kitchenToday) { start(kitchenToday); return undefined; }
+    const timer = window.setTimeout(() => start(kitchenDayOf()), 4000);
+    return () => window.clearTimeout(timer);
   }, [kitchenToday, from, load]);
 
   return (

@@ -4,6 +4,7 @@ import { extractError } from '@/services/api';
 import { Spinner } from '@/components/ui/Spinner';
 import { PasswordInput } from '@/components/ui/PasswordInput';
 import { useToastContext } from '@/components/ui/Toast';
+import { Modal } from '@/components/ui/Modal';
 
 export function ChangePasswordDialog({ onClose }: { onClose: () => void }) {
   const { toast } = useToastContext();
@@ -32,10 +33,8 @@ export function ChangePasswordDialog({ onClose }: { onClose: () => void }) {
   const field = 'block text-xs font-bold uppercase tracking-wider text-slate-500';
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4" role="dialog" aria-modal="true" aria-label="Trocar minha senha">
-      <form onSubmit={handleSubmit} className="w-full max-w-md space-y-4 rounded-3xl border border-slate-200/80 bg-white p-6 shadow-card-lg">
-        <h2 className="text-base font-bold text-charcoal-800">Trocar minha senha</h2>
-
+    <Modal title="Trocar minha senha" onClose={onClose} busy={saving} widthClass="max-w-md">
+      <form onSubmit={handleSubmit} className="space-y-4">
         {error && (
           <p role="alert" className="rounded-xl bg-rose-50 px-3 py-2 text-sm font-semibold text-rose-700">{error}</p>
         )}
@@ -56,12 +55,12 @@ export function ChangePasswordDialog({ onClose }: { onClose: () => void }) {
         <p className="text-xs text-slate-500">Este aparelho continua conectado; os outros precisarão entrar de novo.</p>
 
         <div className="flex justify-end gap-2 pt-2">
-          <button type="button" onClick={onClose} className="btn btn-ghost">Cancelar</button>
+          <button type="button" onClick={onClose} disabled={saving} className="btn btn-ghost">Cancelar</button>
           <button type="submit" disabled={saving} className="btn btn-primary">
             {saving ? <Spinner size="sm" className="text-white" /> : 'Salvar'}
           </button>
         </div>
       </form>
-    </div>
+    </Modal>
   );
 }

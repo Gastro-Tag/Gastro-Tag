@@ -1,5 +1,6 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { useNavigate, useSearchParams } from 'react-router';
+import { isAxiosError } from 'axios';
 import { CalendarDays, Download, RefreshCw, Search, Tag, AlarmClock } from 'lucide-react';
 import { labelApi } from '@/services';
 import type { CloseLabelResult, Label, LabelExportParams, LabelListParams, LabelStatus, LotSource, SplitResult, StorageType } from '@/types';
@@ -54,10 +55,14 @@ export function LabelsPage() {
   const [exporting, setExporting] = useState(false);
   const isAdmin = useAuthStore((state) => state.user?.role) === 'ADMIN';
   const debouncedSearch = useDebounce(search, 400);
+  // Só a última busca vale: mudar o filtro na página 3 dispara duas buscas e a antiga não pode sobrescrever a nova.
+  const labelsRequest = useRef(0);
 
   useEffect(() => { setPage(1); }, [debouncedSearch, from, to, storageType, status, due, lotSource, discardToday]);
 
   const fetchLabels = useCallback(async () => {
+    const request = ++labelsRequest.current;
+    const isCurrent = () => request === labelsRequest.current;
     if (from && to && from > to) {
       setLabels([]);
       setMeta({ total: 0, totalPages: 1, page: 1 });
@@ -79,6 +84,7 @@ export function LabelsPage() {
           labelApi.list({ ...base, status: 'ATIVA', due: 'expired', page: 1, limit: 100 }),
           labelApi.list({ ...base, status: 'ATIVA', due: 'today', page: 1, limit: 100 }),
         ]);
+        if (!isCurrent()) return;
         const merged = [...expired.data.data, ...today.data.data]
           .sort((a, b) => a.discardAt.localeCompare(b.discardAt));
         setLabels(merged);
@@ -90,14 +96,15 @@ export function LabelsPage() {
           status: status || undefined,
           due: status === 'ATIVA' && due ? due : undefined,
         });
+        if (!isCurrent()) return;
         setLabels(data.data);
         setTruncated(false);
         setMeta({ total: data.meta.total, totalPages: data.meta.totalPages, page: data.meta.page });
       }
     } catch (error) {
-      setLoadError(extractError(error));
+      if (isCurrent()) setLoadError(extractError(error));
     } finally {
-      setLoading(false);
+      if (isCurrent()) setLoading(false);
     }
   }, [page, debouncedSearch, from, to, storageType, status, due, lotSource, discardToday, toast]);
 
@@ -106,11 +113,23 @@ export function LabelsPage() {
   async function reprint(label: Label) {
     try {
       printLabel(label, localStorage.getItem('gastrotag_logo'));
+    } catch {
+      toast('Não foi possível abrir a impressão. Confira a impressora e tente de novo.', 'error');
+      return;
+    }
+    try {
       await labelApi.registerPrint(label.id);
       toast('Reimpressão registrada com sucesso.', 'success');
       void fetchLabels();
     } catch (error) {
-      toast(extractError(error), 'error');
+      if (isAxiosError(error) && !error.response) {
+        // Sem resposta (rede): a impressão já saiu, o aviso não pode sugerir que nada foi impresso.
+        toast('Etiqueta enviada para impressão, mas o registro no histórico falhou. A contagem de impressões pode ficar desatualizada.', 'warning');
+      } else {
+        // Com resposta (ex.: 409 etiqueta encerrada): o servidor recusou; a etiqueta impressa não vale.
+        toast(`${extractError(error)} Não use a etiqueta impressa.`, 'error');
+        void fetchLabels();
+      }
     }
   }
 
@@ -150,7 +169,7 @@ export function LabelsPage() {
       <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
         <div>
           <h1 className="text-2xl sm:text-3xl font-extrabold text-charcoal-800 tracking-tight">
-            Histórico de Etiquetas
+            Histórico de etiquetas
           </h1>
           <p className="text-xs sm:text-sm text-slate-500 mt-1 font-medium">
             {meta.total} {meta.total === 1 ? 'etiqueta registrada' : 'etiquetas registradas'}
@@ -210,11 +229,11 @@ export function LabelsPage() {
         </label>
         <select
           className="input text-xs"
-          aria-label="Condição de Armazenamento"
+          aria-label="Armazenamento"
           value={storageType}
           onChange={(e) => setStorageType(e.target.value as StorageType | '')}
         >
-          <option value="">Todo Armazenamento</option>
+          <option value="">Todos os armazenamentos</option>
           <option value="REFRIGERADO">Refrigerado</option>
           <option value="CONGELADO">Congelado</option>
           <option value="AMBIENTE">Ambiente</option>
@@ -289,13 +308,13 @@ export function LabelsPage() {
 
       {discardToday && (
         <p className="text-xs font-semibold text-slate-500">
-          Etiquetas ativas vencidas ou que vencem hoje, da mais antiga para a mais recente.
-          {truncated && ' Mostrando as primeiras 100 de cada grupo: refine a busca para ver as demais.'}
+          Etiquetas ativas vencidas ou que vencem hoje, em ordem de descarte.
+          {truncated && ' Há mais do que 100 em um dos grupos: aparecem as 100 mais recentes de cada um. Refine a busca para ver as demais.'}
         </p>
       )}
 
       {/* Label List */}
-      {loading ? (
+      {loading && labels.length === 0 ? (
         <InlineLoader text="Carregando etiquetas…" />
       ) : loadError ? (
         <LoadError title="Não foi possível carregar as etiquetas." message={loadError} onRetry={() => void fetchLabels()} />
@@ -312,7 +331,7 @@ export function LabelsPage() {
         />
       ) : (
         <>
-          <div className="space-y-3">
+          <div className={cn('space-y-3 transition-opacity', loading && 'opacity-60')} aria-busy={loading}>
             {labels.map((label) => (
               <LabelCard
                 key={label.id}

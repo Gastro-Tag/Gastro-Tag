@@ -1,13 +1,13 @@
 import { useState } from 'react';
 import {
-  Printer, Refrigerator, Snowflake, Tag, Scissors, CheckCircle2, GitBranch, ShieldCheck, PackageOpen,
+  Printer, Tag, Scissors, CheckCircle2, GitBranch, ShieldCheck, PackageOpen,
 } from 'lucide-react';
 import { labelApi } from '@/services';
 import { StorageIcon } from '@/components/ui/StorageIcon';
 import { extractError } from '@/services/api';
 import type { Label, LabelChild } from '@/types';
 import { daysUntil, formatBR, formatDateTimeBR } from '@/utils/date';
-import { outcomeText } from '@/utils/labelStatus';
+import { outcomeText, printCountText } from '@/utils/labelStatus';
 import { isOtherPackage } from '@/utils/lotSource';
 import { cn } from '@/utils/cn';
 import { diasText, labelExpiredText } from '@/utils/vencimento';
@@ -137,7 +137,7 @@ export function LabelCard({ label, onReprint, onSplit, onCloseLabel, onSearchCod
             </span>
 
             <span className="text-slate-600">
-              Impresso {label.printCount}x {label.printedAt && `• ${formatDateTimeBR(label.printedAt)}`}
+              {printCountText(label.printCount)} {label.printedAt && `• ${formatDateTimeBR(label.printedAt)}`}
             </span>
           </div>
 

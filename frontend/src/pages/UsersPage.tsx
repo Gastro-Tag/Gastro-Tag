@@ -3,6 +3,7 @@ import { Download, Eraser, Hash, KeyRound, LockOpen, Pencil, Plus, Power, Shield
 import { userApi } from '@/services';
 import { extractError } from '@/services/api';
 import type { ManagedUser, UserRole } from '@/types';
+import { Modal } from '@/components/ui/Modal';
 import { ConfirmDialog } from '@/components/ui/ConfirmDialog';
 import { EmptyState } from '@/components/ui/EmptyState';
 import { InlineLoader, Spinner } from '@/components/ui/Spinner';
@@ -144,7 +145,7 @@ export function UsersPage() {
         </div>
         <button className="btn btn-primary shadow-sm" onClick={() => setDialog({ kind: 'create' })}>
           <Plus className="h-4 w-4 text-brand-400" />
-          <span>Novo Usuário</span>
+          <span>Novo usuário</span>
         </button>
       </div>
 
@@ -260,17 +261,10 @@ function PseudonymizeDialog({ user, onClose, onDone }: {
   onDone: (name: string) => void;
 }) {
   const inputId = useId();
-  const titleId = useId();
   const [typed, setTyped] = useState('');
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
   const enabled = canConfirmPseudonymize(typed, user.name) && !busy;
-
-  useEffect(() => {
-    function onKey(e: KeyboardEvent) { if (e.key === 'Escape' && !busy) onClose(); }
-    document.addEventListener('keydown', onKey);
-    return () => document.removeEventListener('keydown', onKey);
-  }, [busy, onClose]);
 
   async function submit(event: React.FormEvent) {
     event.preventDefault();
@@ -287,10 +281,8 @@ function PseudonymizeDialog({ user, onClose, onDone }: {
   }
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4">
-      <form onSubmit={submit} role="dialog" aria-modal="true" aria-labelledby={titleId} className="max-h-full w-full max-w-md space-y-4 overflow-y-auto rounded-3xl border border-slate-200/80 bg-white p-6 shadow-card-lg">
-        <h2 id={titleId} className="text-base font-bold text-charcoal-800">Remover dados pessoais de {user.name}</h2>
-
+    <Modal title={`Remover dados pessoais de ${user.name}`} onClose={onClose} busy={busy} widthClass="max-w-md">
+      <form onSubmit={submit} className="space-y-4">
         <div className="space-y-2 text-xs leading-relaxed text-slate-600">
           <p className="font-bold text-rose-700">Esta ação é irreversível.</p>
           <ul className="list-disc space-y-1 pl-4">
@@ -310,7 +302,7 @@ function PseudonymizeDialog({ user, onClose, onDone }: {
           <label htmlFor={inputId} className="block text-xs font-bold text-slate-500">
             Para confirmar, digite o nome exato: <span className="text-charcoal-800">{user.name}</span>
           </label>
-          <input id={inputId} autoFocus autoComplete="off" value={typed} onChange={(e) => setTyped(e.target.value)} className="input mt-1.5" />
+          <input id={inputId} autoComplete="off" value={typed} onChange={(e) => setTyped(e.target.value)} className="input mt-1.5" />
         </div>
 
         <div className="flex flex-col-reverse gap-2 pt-2 sm:flex-row sm:justify-end">
@@ -320,7 +312,7 @@ function PseudonymizeDialog({ user, onClose, onDone }: {
           </button>
         </div>
       </form>
-    </div>
+    </Modal>
   );
 }
 
@@ -373,10 +365,8 @@ function UserDialog({ dialog, isSelf, onClose, onSaved }: {
   }
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4" role="dialog" aria-modal="true" aria-label={title}>
-      <form onSubmit={handleSubmit} className="w-full max-w-md space-y-4 rounded-3xl border border-slate-200/80 bg-white p-6 shadow-card-lg">
-        <h2 className="text-base font-bold text-charcoal-800">{title}</h2>
-
+    <Modal title={title} onClose={onClose} busy={saving} widthClass="max-w-md">
+      <form onSubmit={handleSubmit} className="space-y-4">
         {error && (
           <p role="alert" className="rounded-xl bg-rose-50 px-3 py-2 text-sm font-semibold text-rose-700">{error}</p>
         )}
@@ -413,7 +403,7 @@ function UserDialog({ dialog, isSelf, onClose, onSaved }: {
             <label htmlFor={pinId} className="block text-xs font-bold uppercase tracking-wider text-slate-500">PIN (4 a 6 dígitos)</label>
             <input
               id={pinId} type="password" inputMode="numeric" pattern="\d{4,6}" minLength={4} maxLength={6} required
-              autoComplete="new-password" autoFocus value={pin}
+              autoComplete="new-password" value={pin}
               onChange={(e) => setPin(e.target.value.replace(/\D/g, ''))}
               className="input mt-1.5 tracking-[0.3em]"
             />
@@ -424,12 +414,12 @@ function UserDialog({ dialog, isSelf, onClose, onSaved }: {
         )}
 
         <div className="flex justify-end gap-2 pt-2">
-          <button type="button" onClick={onClose} className="btn btn-ghost">Cancelar</button>
+          <button type="button" onClick={onClose} disabled={saving} className="btn btn-ghost">Cancelar</button>
           <button type="submit" disabled={saving} className="btn btn-primary">
             {saving ? <Spinner size="sm" className="text-white" /> : 'Salvar'}
           </button>
         </div>
       </form>
-    </div>
+    </Modal>
   );
 }

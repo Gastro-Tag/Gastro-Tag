@@ -9,7 +9,7 @@ import { Modal } from '@/components/ui/Modal';
 import { PageLoader, Spinner } from '@/components/ui/Spinner';
 import { useToastContext } from '@/components/ui/Toast';
 import { formatBR, formatDateTimeBR } from '@/utils/date';
-import { REASON_LABEL, REASON_OPTIONS } from '@/utils/labelStatus';
+import { REASON_LABEL, REASON_OPTIONS, STORAGE_FULL_LABEL } from '@/utils/labelStatus';
 import { normalizeText } from '@/utils/totem';
 import { outageDurationText } from '@/utils/outage';
 import {
@@ -17,21 +17,6 @@ import {
   validateContingencyForm, type ContingencyForm,
 } from '@/utils/contingency';
 import { cn } from '@/utils/cn';
-
-const STORAGE_LABEL = { REFRIGERADO: 'Refrigerado', CONGELADO: 'Congelado', AMBIENTE: 'Ambiente' } as const;
-const PRODUCT_PAGE_LIMIT = 100;
-const PRODUCT_MAX_PAGES = 10;
-
-/** Todos os produtos ativos (a API pagina em até 100). */
-async function loadAllProducts(): Promise<Product[]> {
-  const all: Product[] = [];
-  for (let page = 1; page <= PRODUCT_MAX_PAGES; page += 1) {
-    const { data } = await productApi.list({ page, limit: PRODUCT_PAGE_LIMIT, sort: 'name', order: 'asc' });
-    all.push(...data.data);
-    if (!data.meta.hasNext) break;
-  }
-  return all;
-}
 
 /** Plano B: o que a cozinha abriu com etiqueta de papel durante uma queda de rede. Só ADMIN. Não imprime etiqueta. */
 export function ContingencyPage() {
@@ -59,19 +44,23 @@ export function ContingencyPage() {
     }
   }, []);
 
+  // Alternar "Em uso" / "Todos" depressa: só a última resposta vale.
+  const recordsRequest = useRef(0);
   const loadRecords = useCallback(async (all: boolean) => {
+    const request = ++recordsRequest.current;
     try {
       const { data } = await contingencyApi.list(all ? 'all' : 'open');
+      if (request !== recordsRequest.current) return;
       setRecords(data.data);
       setRecordsError('');
     } catch (err) {
-      setRecordsError(extractError(err));
+      if (request === recordsRequest.current) setRecordsError(extractError(err));
     }
   }, []);
 
   const loadProducts = useCallback(async () => {
     try {
-      setProducts(await loadAllProducts());
+      setProducts(await productApi.listAll());
       setProductsError('');
     } catch (err) {
       setProductsError(extractError(err));
@@ -94,6 +83,8 @@ export function ContingencyPage() {
     try {
       await contingencyApi.reviewOutage(outage.id);
       toast('Queda marcada como revisada.', 'success');
+      // Queda revisada sai da lista de pendentes: o formulário não pode continuar ligado a ela.
+      setLinkedOutageId((current) => (current === outage.id ? '' : current));
       await loadOutages();
     } catch (err) {
       toast(extractError(err), 'error');
@@ -215,7 +206,7 @@ function RecordRow({ record, onClose }: { record: ContingencyRecord; onClose: (o
             {record.productName}{record.productBrand ? ` · ${record.productBrand}` : ''}
           </p>
           <p className="text-xs text-slate-600">
-            Lote {record.lot} · {STORAGE_LABEL[record.storageType]} · aberto em {formatDateTimeBR(record.openedAt)} por {record.responsibleName}
+            Lote {record.lot} · {STORAGE_FULL_LABEL[record.storageType]} · aberto em {formatDateTimeBR(record.openedAt)} por {record.responsibleName}
             {record.paperRef ? ` · ref. da folha: ${record.paperRef}` : ''}
           </p>
           <p className={cn('mt-1 text-sm font-bold', overdue ? 'text-rose-700' : 'text-charcoal-800')}>

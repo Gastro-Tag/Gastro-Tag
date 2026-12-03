@@ -75,7 +75,7 @@ export function DashboardPage() {
       <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
         <div>
           <h1 className="text-2xl sm:text-3xl font-extrabold text-charcoal-800 tracking-tight">
-            Controle de Produtos
+            Dashboard
           </h1>
           <p className="text-xs sm:text-sm text-slate-500 mt-1 font-medium">
             Monitoramento de validades e etiquetas
@@ -90,7 +90,7 @@ export function DashboardPage() {
               className="btn btn-outline py-2.5 px-4 text-xs sm:text-sm"
             >
               <Plus className="w-4 h-4 text-slate-500" />
-              <span>Cadastrar Produto</span>
+              <span>Cadastrar produto</span>
             </button>
           )}
           <button
@@ -202,7 +202,7 @@ export function DashboardPage() {
                 <div className="w-8 h-8 rounded-xl bg-orange-50 text-brand-600 flex items-center justify-center">
                   <Tag className="w-4 h-4" />
                 </div>
-                <h3 className="font-bold text-charcoal-800 text-base">Atividade de Rotulagem</h3>
+                <h3 className="font-bold text-charcoal-800 text-base">Atividade de rotulagem</h3>
               </div>
               <button
                 onClick={() => navigate('/labels')}
@@ -220,13 +220,13 @@ export function DashboardPage() {
                 badge="Geral"
               />
               <MetricRow
-                label="Manipulados hoje"
+                label="Etiquetas hoje"
                 value={labels.today}
                 badge="Hoje"
                 highlight={labels.today > 0}
               />
               <MetricRow
-                label="Manipulados nesta semana"
+                label="Etiquetas nesta semana"
                 value={labels.thisWeek}
               />
             </div>
@@ -277,7 +277,7 @@ export function DashboardPage() {
                 <TrendingUp className="w-4 h-4" />
               </div>
               <div>
-                <h3 className="font-bold text-charcoal-800 text-base">Produtos Mais Etiquetados</h3>
+                <h3 className="font-bold text-charcoal-800 text-base">Produtos mais etiquetados</h3>
                 <p className="text-xs text-slate-600">Itens com maior rotatividade e manipulação na cozinha</p>
               </div>
             </div>

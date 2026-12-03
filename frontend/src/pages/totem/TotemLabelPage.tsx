@@ -371,7 +371,7 @@ export function TotemLabelPage() {
         <div role="alert" className="flex items-start gap-3 rounded-2xl bg-rose-50 p-3 text-base font-bold text-rose-800 sm:p-4 sm:text-lg">
           <AlertTriangle className="h-9 w-9 shrink-0 rounded-md bg-rose-600 p-2 text-white" />
           <span className="min-w-0 break-words">
-            {expiredLots.map((item) => `Lote ${item.code} venceu em ${formatBR(item.expiryDate)}`).join('; ')}. Não use: descarte.
+            {expiredLots.map((item) => `Lote ${item.code} vencido em ${formatBR(item.expiryDate)}`).join('; ')}. Não use: descarte.
           </span>
         </div>
       )}

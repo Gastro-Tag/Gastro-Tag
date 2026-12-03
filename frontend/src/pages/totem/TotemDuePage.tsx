@@ -19,7 +19,7 @@ import { cn } from '@/utils/cn';
 import { FefoNotice } from '@/components/labels/FefoNotice';
 import { useActiveByProduct } from '@/hooks/useActiveByProduct';
 import { earlierWarning } from '@/utils/fefo';
-import { labelExpiredText } from '@/utils/vencimento';
+import { labelExpiredText, pluralize } from '@/utils/vencimento';
 
 type Notice = { text: string; tone: 'ok' | 'error' | 'warn' };
 type Pending = { label: Label; outcome: LabelOutcome };
@@ -208,7 +208,7 @@ export function TotemDuePage() {
 
       {hiddenCount > 0 && (
         <p role="alert" className="rounded-2xl bg-amber-50 p-3 text-base font-semibold text-amber-900">
-          Há mais {hiddenCount} etiquetas além das mostradas. Resolva estas e atualize a lista.
+          Há mais {pluralize(hiddenCount, 'etiqueta', 'etiquetas')} além das mostradas. Resolva estas e atualize a lista.
         </p>
       )}
 
@@ -273,7 +273,7 @@ export function TotemDuePage() {
                 className={cn('btn h-16 flex-[2] gap-2 text-lg font-extrabold sm:h-20 sm:text-xl', pending.outcome === 'DESCARTADO' ? 'btn-danger' : 'btn-accent')}
               >
                 {submitting ? <Spinner size="sm" className="text-white" /> : pending.outcome === 'DESCARTADO' ? <Trash2 className="h-6 w-6" /> : <CheckCircle2 className="h-6 w-6" />}
-                {pending.outcome === 'DESCARTADO' ? 'Confirmar descarte' : 'Confirmar'}
+                {pending.outcome === 'DESCARTADO' ? 'Confirmar descarte' : 'Confirmar uso'}
               </button>
             </div>
           </div>
@@ -304,17 +304,17 @@ function DueCard({ label, expired, kitchenToday, onDiscard, onUsed }: {
       </div>
       <div className={cn('mt-auto grid gap-2 sm:gap-3', expired ? 'grid-cols-1' : 'grid-cols-2')}>
         {/* Vencida: só Descartei, em destaque. Vence hoje: Usei e Descartei têm o mesmo peso (usar é um caso comum). */}
+        {!expired && (
+          <button type="button" onClick={onUsed} className="btn btn-outline h-16 gap-2 text-lg font-extrabold sm:h-20 sm:text-xl">
+            <CheckCircle2 className="h-6 w-6" /> Usei
+          </button>
+        )}
         <button
           type="button" onClick={onDiscard}
           className={cn('btn h-16 gap-2 text-lg font-extrabold sm:h-20 sm:text-xl', expired ? 'btn-danger' : 'btn-outline')}
         >
           <Trash2 className="h-6 w-6" /> Descartei
         </button>
-        {!expired && (
-          <button type="button" onClick={onUsed} className="btn btn-outline h-16 gap-2 text-lg font-extrabold sm:h-20 sm:text-xl">
-            <CheckCircle2 className="h-6 w-6" /> Usei
-          </button>
-        )}
       </div>
     </div>
   );

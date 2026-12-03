@@ -94,8 +94,8 @@ function TotemShell() {
   );
   useEffect(() => () => logoGesture.cancel(), [logoGesture]);
 
-  const clock = new Intl.DateTimeFormat('pt-BR', { hour: '2-digit', minute: '2-digit' }).format(now);
-  const date = new Intl.DateTimeFormat('pt-BR', { weekday: 'long', day: 'numeric', month: 'long' }).format(now);
+  const clock = new Intl.DateTimeFormat('pt-BR', { hour: '2-digit', minute: '2-digit', timeZone: 'America/Manaus' }).format(now);
+  const date = new Intl.DateTimeFormat('pt-BR', { weekday: 'long', day: 'numeric', month: 'long', timeZone: 'America/Manaus' }).format(now);
 
   return (
     <div className="totem-root flex h-[100dvh] flex-col bg-white text-charcoal-800">

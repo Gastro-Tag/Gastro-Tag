@@ -1,10 +1,12 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { useNavigate, useParams } from 'react-router';
+import { isAxiosError } from 'axios';
 import { ArrowLeft, Save, AlertCircle, Refrigerator, Snowflake, FileText, Package } from 'lucide-react';
 import { productApi } from '@/services';
 import { useToastContext } from '@/components/ui/Toast';
 import { Spinner, PageLoader } from '@/components/ui/Spinner';
 import { ConfirmDialog } from '@/components/ui/ConfirmDialog';
+import { LoadError } from '@/components/ui/LoadError';
 import { extractError } from '@/services/api';
 import {
   CATEGORY_MAX_LENGTH, OTHER_CATEGORY, buildCategoryOptions, findSimilarCategory, isSameCategory,
@@ -18,6 +20,8 @@ export function ProductFormPage() {
 
   const [loading,    setLoading]    = useState(isEdit);
   const [submitting, setSubmitting] = useState(false);
+  const [loadError,  setLoadError]  = useState('');
+  const [loadTry,    setLoadTry]    = useState(0);
 
   const [categories,  setCategories]  = useState<string[]>([]);
   const [otherText,   setOtherText]   = useState('');
@@ -43,10 +47,14 @@ export function ProductFormPage() {
       .catch(() => undefined);
   }, []);
 
-  // Load for edit
+  // Load for edit: 404 volta à lista; outras falhas mostram "Tentar de novo" (nunca um formulário em branco).
   useEffect(() => {
     if (!isEdit) return;
+    let active = true;
+    setLoading(true);
+    setLoadError('');
     productApi.getById(id).then((r) => {
+      if (!active) return;
       const p = r.data.data;
       setForm({
         name:                  p.name,
@@ -58,8 +66,19 @@ export function ProductFormPage() {
         unit:                  p.unit ?? '',
         notes:                 p.notes ?? '',
       });
-    }).finally(() => setLoading(false));
-  }, [id, isEdit]);
+      setLoading(false);
+    }).catch((error) => {
+      if (!active) return;
+      if (isAxiosError(error) && error.response?.status === 404) {
+        toast('Produto não encontrado.', 'warning');
+        navigate('/products', { replace: true });
+        return;
+      }
+      setLoadError(extractError(error));
+      setLoading(false);
+    });
+    return () => { active = false; };
+  }, [id, isEdit, loadTry, navigate, toast]);
 
   function set(field: string, value: string) {
     setForm((prev) => ({ ...prev, [field]: value }));
@@ -151,19 +170,26 @@ export function ProductFormPage() {
   }
 
   if (loading) return <PageLoader />;
+  if (loadError) {
+    return (
+      <div className="max-w-3xl">
+        <LoadError title="Não foi possível carregar o produto." message={loadError} onRetry={() => setLoadTry((value) => value + 1)} />
+      </div>
+    );
+  }
 
   return (
     <div className="max-w-3xl space-y-6">
       {/* Header */}
       <div>
         <button
-          onClick={() => navigate(-1)}
+          onClick={() => navigate('/products')}
           className="inline-flex items-center gap-1.5 text-xs font-bold text-slate-500 hover:text-charcoal-800 mb-3 transition-colors"
         >
           <ArrowLeft className="w-4 h-4" />
           <span>Voltar para Produtos</span>
         </button>
-        <h1 className="page-title">{isEdit ? 'Editar Produto' : 'Novo Produto'}</h1>
+        <h1 className="page-title">{isEdit ? 'Editar produto' : 'Novo produto'}</h1>
         <p className="page-subtitle">Preencha as informações do produto e suas regras de descarte após abertura.</p>
       </div>
 
@@ -176,12 +202,12 @@ export function ProductFormPage() {
               <Package className="w-4 h-4" />
             </div>
             <h2 className="text-sm font-bold text-charcoal-800 uppercase tracking-wider">
-              Identificação do Produto
+              Identificação do produto
             </h2>
           </div>
 
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-            <Field label="Nome do Produto" required>
+            <Field label="Nome do produto" required>
               <input
                 value={form.name}
                 onChange={(e) => set('name', e.target.value)}
@@ -247,7 +273,7 @@ export function ProductFormPage() {
               )}
             </Field>
 
-            <Field label="Unidade de Medida">
+            <Field label="Unidade de medida">
               <input
                 value={form.unit}
                 onChange={(e) => set('unit', e.target.value)}
@@ -265,7 +291,7 @@ export function ProductFormPage() {
               <Refrigerator className="w-4 h-4" />
             </div>
             <h2 className="text-sm font-bold text-charcoal-800 uppercase tracking-wider">
-              Prazo Após a Abertura
+              Prazo após a abertura
             </h2>
           </div>
 
@@ -339,7 +365,7 @@ export function ProductFormPage() {
               <FileText className="w-4 h-4" />
             </div>
             <h2 className="text-sm font-bold text-charcoal-800 uppercase tracking-wider">
-              Instruções e Observações Técnicas
+              Instruções e observações técnicas
             </h2>
           </div>
           <textarea
@@ -359,12 +385,12 @@ export function ProductFormPage() {
             className="btn btn-primary px-6 py-3"
           >
             {submitting ? <Spinner size="sm" className="text-white" /> : <Save className="w-4 h-4 text-brand-400" />}
-            <span>{isEdit ? 'Salvar Alterações' : 'Cadastrar Produto'}</span>
+            <span>{isEdit ? 'Salvar alterações' : 'Cadastrar produto'}</span>
           </button>
           <button
             type="button"
             className="btn btn-outline px-5 py-3"
-            onClick={() => navigate(-1)}
+            onClick={() => navigate('/products')}
           >
             Cancelar
           </button>

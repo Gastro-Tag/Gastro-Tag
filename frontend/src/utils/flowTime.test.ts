@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { FLOW_PLAUSIBLE_MAX_MS, elapsedFlowMs, flowStartFromState, formatFlowSeconds, percentOf } from './flowTime';
+import { FLOW_PLAUSIBLE_MAX_MS, elapsedFlowMs, flowMedianNote, flowStartFromState, formatFlowSeconds, percentOf } from './flowTime';
 
 describe('elapsedFlowMs', () => {
   it('devolve a diferença arredondada em ms inteiros', () => {
@@ -37,5 +37,18 @@ describe('formatFlowSeconds e percentOf', () => {
   it('percentual sem base devolve null', () => {
     expect(percentOf(1, 3)).toBe(33);
     expect(percentOf(0, 0)).toBeNull();
+  });
+});
+
+describe('flowMedianNote', () => {
+  it('com 0 medições não cita temperatura ambiente', () => {
+    expect(flowMedianNote(0, 3)).toBe('0 medições');
+  });
+  it('plural da contagem', () => {
+    expect(flowMedianNote(1, 0)).toBe('1 medição');
+    expect(flowMedianNote(5, 0)).toBe('5 medições');
+  });
+  it('com medições e ambiente, cita o ambiente', () => {
+    expect(flowMedianNote(4, 2)).toBe('4 medições · inclui 2 em temperatura ambiente, sem a etapa da temperatura');
   });
 });
