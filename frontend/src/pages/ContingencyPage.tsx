@@ -13,12 +13,12 @@ import { REASON_LABEL, REASON_OPTIONS, STORAGE_FULL_LABEL } from '@/utils/labelS
 import { normalizeText } from '@/utils/totem';
 import { outageDurationText } from '@/utils/outage';
 import {
-  CONTINGENCY_OUTCOME_LABEL, EMPTY_CONTINGENCY_FORM, blocksEmUso, buildContingencyDTO, previewSummary, toLocalInput,
+  CONTINGENCY_OUTCOME_LABEL, EMPTY_CONTINGENCY_FORM, blocksEmUso, buildContingencyDTO, clockSkewText, isFromTotem, previewSummary, toLocalInput,
   validateContingencyForm, type ContingencyForm,
 } from '@/utils/contingency';
 import { cn } from '@/utils/cn';
 
-/** Plano B: o que a cozinha abriu com etiqueta de papel durante uma queda de rede. Só ADMIN. Não imprime etiqueta. */
+/** Registros de contingência: o que a cozinha abriu com etiqueta de papel durante uma queda de rede (digitado aqui ou gravado pelo totem). Só ADMIN. Não imprime etiqueta. */
 export function ContingencyPage() {
   const { toast } = useToastContext();
   const formRef = useRef<HTMLDivElement>(null);
@@ -104,8 +104,8 @@ export function ContingencyPage() {
   return (
     <div className="space-y-6">
       <div className="lg:hidden">
-        <h1 className="page-title">Plano B</h1>
-        <p className="page-subtitle">Etiquetas de papel usadas quando a rede caiu</p>
+        <h1 className="page-title">Registros de contingência</h1>
+        <p className="page-subtitle">O que foi registrado enquanto o sistema estava fora do ar.</p>
       </div>
 
       <div role="note" className="flex items-start gap-3 rounded-2xl notice p-4 text-sm">
@@ -113,6 +113,7 @@ export function ContingencyPage() {
         <p>
           <strong>Isto não imprime etiqueta.</strong> Aqui você lança no sistema o que a cozinha abriu com etiqueta de papel
           quando a rede caiu. O que ainda está em uso deve ganhar etiqueta do sistema assim que possível.
+          Os registros feitos no totem sem sistema chegam sozinhos, com o selo “Totem”, quando a rede volta.
         </p>
       </div>
 
@@ -164,7 +165,7 @@ export function ContingencyPage() {
 
       <section aria-labelledby="records-title" className="card p-5">
         <div className="mb-3 flex flex-wrap items-center justify-between gap-3">
-          <h2 id="records-title" className="section-label mb-0">Registros do plano B</h2>
+          <h2 id="records-title" className="section-label mb-0">Registros de contingência</h2>
           <div role="group" aria-label="Filtro dos registros" className="flex gap-2">
             <button type="button" aria-pressed={!showAll} className={cn('btn btn-sm', !showAll ? 'btn-primary' : 'btn-outline')} onClick={() => changeFilter(false)}>Em uso</button>
             <button type="button" aria-pressed={showAll} className={cn('btn btn-sm', showAll ? 'btn-primary' : 'btn-outline')} onClick={() => changeFilter(true)}>Todos</button>
@@ -173,7 +174,7 @@ export function ContingencyPage() {
         {recordsError ? (
           <LoadError title="Não foi possível carregar os registros." message={recordsError} onRetry={() => void loadRecords(showAll)} />
         ) : records.length === 0 ? (
-          <EmptyState icon={<ClipboardList className="h-7 w-7 text-slate-400" />} title={showAll ? 'Nenhum registro ainda' : 'Nada em uso no plano B'} desc="Os lançamentos de etiqueta de papel aparecem aqui." />
+          <EmptyState icon={<ClipboardList className="h-7 w-7 text-slate-400" />} title={showAll ? 'Nenhum registro ainda' : 'Nada em uso nos registros de contingência'} desc="Os lançamentos de etiqueta de papel e os registros do totem aparecem aqui." />
         ) : (
           <ul className="space-y-3">
             {records.map((record) => (
@@ -198,17 +199,21 @@ export function ContingencyPage() {
 function RecordRow({ record, onClose }: { record: ContingencyRecord; onClose: (outcome: 'USADO' | 'DESCARTADO') => void }) {
   const open = record.outcome === 'EM_USO';
   const overdue = open && record.expired;
+  const fromTotem = isFromTotem(record);
+  const clockWarning = clockSkewText(record);
   return (
     <li className={cn('rounded-xl border p-3', overdue ? 'border-rose-200 bg-rose-50' : 'border-slate-200 bg-white')}>
       <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
         <div className="min-w-0">
           <p className="text-sm font-bold text-charcoal-800">
             {record.productName}{record.productBrand ? ` · ${record.productBrand}` : ''}
+            {fromTotem && <span className="ml-2 rounded-md bg-slate-100 px-2 py-0.5 text-xs font-bold text-slate-700">Totem</span>}
           </p>
           <p className="text-xs text-slate-600">
             Lote {record.lot} · {STORAGE_FULL_LABEL[record.storageType]} · aberto em {formatDateTimeBR(record.openedAt)} por {record.responsibleName}
-            {record.paperRef ? ` · ref. da folha: ${record.paperRef}` : ''}
+            {record.paperRef ? (fromTotem ? ` · Código no papel: ${record.paperRef}` : ` · ref. da folha: ${record.paperRef}`) : ''}
           </p>
+          {clockWarning && <p className="text-xs font-semibold text-amber-700">{clockWarning}. Confira o horário da abertura.</p>}
           <p className={cn('mt-1 text-sm font-bold', overdue ? 'text-rose-700' : 'text-charcoal-800')}>
             Descarte {formatBR(record.discardAt)}
             {overdue && <span className="ml-2 inline-flex items-center gap-1"><AlertTriangle className="h-4 w-4" aria-hidden="true" /> Vencido</span>}

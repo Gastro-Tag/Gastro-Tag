@@ -76,6 +76,33 @@ const previewSchema = z.strictObject({
   outcome: recordFields.outcome.optional(),
 }).refine(...reasonMatchesOutcome).refine(...otherNeedsNote);
 
+// Envio do totem: só a chave primeiro, para o reenvio ser resolvido antes de qualquer outra checagem.
+const syncKeySchema = z.object({
+  requestId: z.string({ error: 'Informe o requestId do registro.' }).uuid('requestId inválido.'),
+});
+
+const syncSchema = z.strictObject({
+  requestId: syncKeySchema.shape.requestId,
+  productId: recordFields.productId,
+  storageType: recordFields.storageType,
+  lotId: z.string().uuid('Lote inválido.').optional(),
+  lot: recordFields.lot.optional(),
+  originalExpiryDate: dateSchema.optional(),
+  openedAt: recordFields.openedAt,
+  responsibleName: recordFields.responsibleName,
+  paperRef: z.string({ error: 'Informe o código do registro no aparelho.' }).trim()
+    .min(1, 'Informe o código do registro no aparelho.').max(80, 'O código deve ter no máximo 80 caracteres.')
+    .refine(noNul, 'Código inválido.'),
+  deviceRecordedAt: z.iso.datetime({ offset: true, error: 'Informe a hora do aparelho (ISO, com fuso).' })
+    .transform((value) => new Date(value)),
+  deviceSentAt: z.iso.datetime({ offset: true, error: 'Informe a hora do aparelho no envio (ISO, com fuso).' })
+    .transform((value) => new Date(value)),
+}).refine(
+  (data) => (data.lotId !== undefined) !== (data.lot !== undefined || data.originalExpiryDate !== undefined)
+    && (data.lotId !== undefined || (data.lot !== undefined && data.originalExpiryDate !== undefined)),
+  { message: 'Informe o lote cadastrado ou o lote e a validade da embalagem (só um dos dois).' },
+);
+
 const recordListSchema = z.object({
   status: z.enum(['open', 'all'], { error: 'Use status=open ou status=all.' }).optional().default('all'),
 });
@@ -114,6 +141,24 @@ export const ContingencyController = {
   async createRecord(req: Request, res: Response) {
     const data = recordSchema.parse(req.body);
     res.status(201).json({ success: true, data: await ContingencyService.createRecord(data, actor(req)) });
+  },
+
+  /** Registro gravado no totem sem servidor. Reenvio do mesmo `requestId` (de qualquer conta) → 200 com o já gravado. */
+  async syncRecord(req: Request, res: Response) {
+    const { requestId } = syncKeySchema.parse(req.body);
+    const existing = await ContingencyService.findSynced(requestId);
+    if (existing) {
+      res.status(200).json({ success: true, data: existing });
+      return;
+    }
+    const data = syncSchema.parse(req.body);
+    const { record, replayed } = await ContingencyService.syncRecord(data, actor(req));
+    res.status(replayed ? 200 : 201).json({ success: true, data: record });
+  },
+
+  async catalog(_req: Request, res: Response) {
+    res.set('Cache-Control', 'no-store');
+    res.json({ success: true, ...await ContingencyService.catalog() });
   },
 
   async listRecords(req: Request, res: Response) {

@@ -21,6 +21,7 @@ import { TotemLabelPage }   from '@/pages/totem/TotemLabelPage';
 import { TotemSplitPage }   from '@/pages/totem/TotemSplitPage';
 import { TotemDuePage }     from '@/pages/totem/TotemDuePage';
 import { TotemEquipmentPage } from '@/pages/totem/TotemEquipmentPage';
+import { TotemOfflinePage } from '@/pages/totem/TotemOfflinePage';
 
 export const router = createBrowserRouter([
   // Erro inesperado fora das áreas (login, 404): tela cheia. Cada área tem o seu errorElement abaixo,
@@ -44,6 +45,7 @@ export const router = createBrowserRouter([
               { path: '/totem/etiqueta/:productId/dividir', element: <TotemSplitPage /> },
               { path: '/totem/descartar',            element: <TotemDuePage /> },
               { path: '/totem/temperaturas',          element: <TotemEquipmentPage /> },
+              { path: '/totem/sem-sistema',           element: <TotemOfflinePage /> },
             ],
           },
         ],

@@ -1,4 +1,4 @@
-// Plano B: o totem mede quanto tempo ficou sem rede para avisar o gerente (que lança as etiquetas de papel).
+// Contingência: o totem mede quanto tempo ficou sem rede para avisar o gerente (que lança as etiquetas de papel).
 // Tudo aqui é local ao aparelho e nunca bloqueia a etiqueta. O valor é uma estimativa, não uma prova.
 
 export const OFFLINE_KEY = 'gastrotag:totem:offlineSince';

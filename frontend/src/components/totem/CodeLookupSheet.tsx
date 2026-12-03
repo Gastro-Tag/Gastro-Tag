@@ -21,11 +21,15 @@ import { diasText, labelExpiredText } from '@/utils/vencimento';
 
 const deviceToday = kitchenDayOf;
 
-/** "Código": teclado só com o alfabeto do código; ao achar, abre a folha da etiqueta. */
-export function CodeLookupSheet({ onClose, onClosedLabel }: { onClose: () => void; onClosedLabel?: () => void }) {
+/**
+ * Folha da etiqueta pelo código. Sem `code`: teclado só com o alfabeto do código. Com `code` (já digitado na busca
+ * única da tela inicial): consulta direto e abre a folha, ou mostra o erro do servidor.
+ */
+export function CodeLookupSheet({ code, onClose, onClosedLabel }: { code?: string; onClose: () => void; onClosedLabel?: () => void }) {
   const [label, setLabel] = useState<Label | null>(null);
 
   if (label) return <CodeLabelSheet label={label} onClose={onClose} onClosedLabel={onClosedLabel} />;
+  if (code) return <CodeAutoLookup code={code} onFound={setLabel} onClose={onClose} />;
   return (
     <KeyboardSheet
       title="Buscar pelo código"
@@ -49,6 +53,31 @@ export function CodeLookupSheet({ onClose, onClosedLabel }: { onClose: () => voi
         }
       }}
     />
+  );
+}
+
+function CodeAutoLookup({ code, onFound, onClose }: { code: string; onFound: (label: Label) => void; onClose: () => void }) {
+  const [error, setError] = useState('');
+  useEffect(() => {
+    let active = true;
+    setError('');
+    labelApi.byCode(normalizeCode(code))
+      .then(({ data }) => { if (active) onFound(data.data); })
+      .catch((err) => { if (active) setError(extractError(err)); });
+    return () => { active = false; };
+  }, [code, onFound]);
+  return (
+    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/55 p-3" role="dialog" aria-modal="true" aria-label={`Etiqueta ${code}`}>
+      <div className="w-full max-w-md rounded-3xl bg-white p-5 text-center shadow-2xl">
+        <p className="text-2xl font-extrabold">Etiqueta <span className="font-mono">{code}</span></p>
+        {error ? (
+          <p role="alert" className="mt-3 rounded-xl bg-rose-50 px-3 py-2 text-lg font-bold text-rose-700">{error}</p>
+        ) : (
+          <div className="mt-4 flex items-center justify-center gap-3 text-lg font-bold text-slate-600"><Spinner size="md" /> Buscando…</div>
+        )}
+        <button type="button" onClick={onClose} className="btn btn-outline mt-5 h-14 w-full text-lg">Fechar</button>
+      </div>
+    </div>
   );
 }
 

@@ -27,7 +27,7 @@ const navItems = [
   { to: '/labels',   label: 'Etiquetas',  icon: Tag             },
   { to: '/rules',    label: 'Regras de validade', icon: BookOpenCheck, adminOnly: true },
   { to: '/reports',  label: 'Relatório',  icon: FileText, adminOnly: true },
-  { to: '/contingency', label: 'Plano B', icon: ClipboardList, adminOnly: true },
+  { to: '/contingency', label: 'Queda de rede', icon: ClipboardList, adminOnly: true },
   { to: '/equipment', label: 'Temperaturas', icon: Thermometer, adminOnly: true },
   { to: '/users',    label: 'Usuários',   icon: Users, adminOnly: true },
   { to: '/totem',    label: 'Modo Totem', icon: Tablet          },
@@ -63,7 +63,7 @@ export function AppLayout({ children }: { children: ReactNode }) {
     if (location.pathname.startsWith('/labels')) return { title: 'Etiquetas e descarte', subtitle: 'Geração, impressão e rastreabilidade' };
     if (location.pathname.startsWith('/rules')) return { title: 'Regras de validade', subtitle: 'Prazos com fonte, responsável e versões' };
     if (location.pathname.startsWith('/reports')) return { title: 'Relatório do período', subtitle: 'Etiquetas criadas, para imprimir ou salvar em PDF' };
-    if (location.pathname.startsWith('/contingency')) return { title: 'Plano B', subtitle: 'Etiquetas de papel usadas quando a rede caiu' };
+    if (location.pathname.startsWith('/contingency')) return { title: 'Registros de contingência', subtitle: 'O que foi registrado enquanto o sistema estava fora do ar.' };
     if (location.pathname.startsWith('/equipment')) return { title: 'Temperaturas dos equipamentos', subtitle: 'Leituras digitadas por geladeira e freezer' };
     if (location.pathname.startsWith('/users')) return { title: 'Usuários', subtitle: 'Contas, perfis e acesso ao sistema' };
     return { title: 'GastroTag', subtitle: 'Gestão Inteligente de Alimentos' };
@@ -223,7 +223,7 @@ export function AppLayout({ children }: { children: ReactNode }) {
 
           {/* Desktop Title & Date context */}
           <div className="hidden lg:block min-w-0">
-            {/* Só Plano B e Temperaturas não têm h1 próprio no desktop; nas demais a barra é texto, para não haver dois h1. */}
+            {/* Só Registros de contingência e Temperaturas não têm h1 próprio no desktop; nas demais a barra é texto, para não haver dois h1. */}
             <TopTitle className="text-lg font-bold text-charcoal-800 tracking-tight leading-none truncate">
               {pageInfo.title}
             </TopTitle>

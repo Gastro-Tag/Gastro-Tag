@@ -3626,7 +3626,7 @@ describe('dados do titular: exportar e remover dados pessoais', () => {
     expect(res.text).not.toMatch(/passwordHash|pinHash|tokenHash|previousHash|\$2[aby]\$/);
     const body = res.body;
     expect(body.notice).toContain('leituras de temperatura');
-    expect(body.notice).toContain('Plano B');
+    expect(body.notice).toContain('registros de contingência');
     const ids = (list: { items: { id: string }[] }) => list.items.map((item) => item.id);
 
     const { temperatureReadings: readings } = body;
@@ -4124,6 +4124,250 @@ describe('plano B: queda de conexão e registro de contingência', () => {
     expect(onlyOpen.body.data.every((item: Item) => item.outcome === 'EM_USO')).toBe(true);
     expect(onlyOpen.body.data.some((item: Item) => item.id === later.body.data.id)).toBe(true);
     expect((await listRecords('closed')).status).toBe(422);
+  });
+});
+
+describe('contingência no totem: catálogo e envio dos registros gravados sem servidor', () => {
+  const tag = randomUUID().slice(0, 8);
+  let adminAuth = '';
+  let operatorAuth = '';
+  let ruleProductId = '';
+  let categoryProductId = '';
+  let frozenOnlyId = '';
+  let inactiveId = '';
+  let category = '';
+  let productRuleId = '';
+  let lotId = '';
+  let otherLotId = '';
+  const DAY = 86_400_000;
+  const ago = (ms: number) => new Date(Date.now() - ms).toISOString();
+  const kitchenDayOf = (iso: string) => isoDate(kitchenToday(new Date(iso)));
+  const plusDays = (day: string, days: number) => isoDate(new Date(Date.parse(`${day}T00:00:00.000Z`) + days * DAY));
+  const syncBody = (body: object = {}) => ({
+    requestId: randomUUID(), productId: categoryProductId, storageType: 'REFRIGERADO',
+    lot: 'LOTE-TABLET', originalExpiryDate: daysFromToday(60), openedAt: ago(60_000),
+    responsibleName: 'Operador do turno', paperRef: 'T-0001', deviceRecordedAt: ago(55_000),
+    deviceSentAt: new Date().toISOString(),
+    ...body,
+  });
+  const sync = (body: object, auth = operatorAuth) =>
+    request(app).post('/api/contingency/records/sync').set('Authorization', auth).send(body);
+  const catalog = (auth = operatorAuth) => request(app).get('/api/contingency/catalog').set('Authorization', auth);
+
+  beforeAll(async () => {
+    const login = await request(app).post('/api/auth/login').set('X-Forwarded-For', '198.51.100.140')
+      .send({ email, password: 'TestPassword123!' });
+    adminAuth = `Bearer ${login.body.data.accessToken as string}`;
+    const operator = await request(app).post('/api/auth/login').set('X-Forwarded-For', '198.51.100.141')
+      .send({ email: operatorEmail, password: 'TestPassword123!' });
+    operatorAuth = `Bearer ${operator.body.data.accessToken as string}`;
+
+    // Prazos fictícios, só para o teste.
+    const product = async (data: object) => {
+      const created = await request(app).post('/api/products').set('Authorization', adminAuth)
+        .send({ brand: 'Teste', daysValidRefrigerated: 0, daysValidFrozen: 0, ...data });
+      expect(created.status).toBe(201);
+      productIds.push(created.body.data.id);
+      return created.body.data as { id: string; category: string | null };
+    };
+    const withRule = await product({
+      name: `Catálogo regra ${tag}`, category: `Catálogo ${tag}`, daysValidRefrigerated: 3, daysValidFrozen: 0,
+    });
+    ruleProductId = withRule.id;
+    category = withRule.category!;
+    categoryProductId = (await product({
+      name: `Catálogo categoria ${tag}`, category, daysValidRefrigerated: 2, daysValidAmbient: 4,
+    })).id;
+    frozenOnlyId = (await product({ name: `Catálogo só congelado ${tag}`, daysValidFrozen: 10 })).id;
+    inactiveId = (await product({ name: `Catálogo inativo ${tag}`, daysValidRefrigerated: 3 })).id;
+    await prisma.product.update({ where: { id: inactiveId }, data: { active: false } });
+
+    const rule = async (data: object) => {
+      const created = await request(app).post('/api/shelf-life-rules').set('Authorization', adminAuth)
+        .send({ ...ruleBody, ...data });
+      expect(created.status).toBe(201);
+      ruleIds.push(created.body.data.id);
+      return created.body.data.id as string;
+    };
+    productRuleId = await rule({ productId: ruleProductId, storageType: 'REFRIGERADO', shelfLifeDays: 5 });
+    await rule({ category, storageType: 'REFRIGERADO', shelfLifeDays: 7 });
+    await rule({ category, storageType: 'CONGELADO', shelfLifeDays: 20 });
+
+    const lot = (productId: string, code: string, expiry: string, active = true) => prisma.productLot.create({
+      data: { productId, code, expiryDate: new Date(`${expiry}T00:00:00.000Z`), active },
+    });
+    lotId = (await lot(ruleProductId, `L-OK-${tag}`, daysFromToday(30))).id;
+    await lot(ruleProductId, `L-HOJE-${tag}`, today());
+    await lot(ruleProductId, `L-VENCIDO-${tag}`, daysFromToday(-1));
+    await lot(ruleProductId, `L-INATIVO-${tag}`, daysFromToday(40), false);
+    otherLotId = (await lot(categoryProductId, `L-OUTRO-${tag}`, daysFromToday(30))).id;
+  });
+
+  it('gives any logged-in account the catalog: product rule > category rule > product days, valid lots only', async () => {
+    expect((await request(app).get('/api/contingency/catalog')).status).toBe(401);
+    const res = await catalog();
+    expect(res.status).toBe(200);
+    expect(res.headers['cache-control']).toBe('no-store');
+    expect(res.body.meta).toMatchObject({ today: today(), truncated: false, limit: 500 });
+    type Item = { id: string; shelfLife: Record<string, unknown>; lots: { code: string; expiryDate: string }[] };
+    const items = res.body.data as Item[];
+    const find = (id: string) => items.find((item) => item.id === id);
+    expect(find(inactiveId)).toBeUndefined();
+    expect(find(ruleProductId)).toMatchObject({
+      name: `Catálogo regra ${tag}`, brand: 'Teste', category,
+      shelfLife: {
+        REFRIGERADO: { shelfLifeDays: 5, ruleValidated: true },
+        CONGELADO: { shelfLifeDays: 20, ruleValidated: true },
+        AMBIENTE: null,
+      },
+    });
+    expect(find(categoryProductId)!.shelfLife).toEqual({
+      REFRIGERADO: { shelfLifeDays: 7, ruleValidated: true },
+      CONGELADO: { shelfLifeDays: 20, ruleValidated: true },
+      AMBIENTE: { shelfLifeDays: 4, ruleValidated: false },
+    });
+    expect(find(frozenOnlyId)!.shelfLife).toEqual({
+      REFRIGERADO: null, CONGELADO: { shelfLifeDays: 10, ruleValidated: false }, AMBIENTE: null,
+    });
+    // Lote vencido e lote encerrado ficam fora; o que vence hoje ainda entra. Mais próximo primeiro.
+    expect(find(ruleProductId)!.lots).toEqual([
+      { id: expect.any(String), code: `L-HOJE-${tag}`, expiryDate: today() },
+      { id: lotId, code: `L-OK-${tag}`, expiryDate: daysFromToday(30) },
+    ]);
+    expect(find(frozenOnlyId)!.lots).toEqual([]);
+
+    // Mesmo prazo que o servidor usa ao receber.
+    const preview = await request(app).post('/api/contingency/records/preview').set('Authorization', adminAuth).send({
+      productId: categoryProductId, storageType: 'REFRIGERADO', originalExpiryDate: daysFromToday(60), openedAt: ago(60_000),
+    });
+    expect(preview.body.data.shelfLifeDays).toBe(7);
+  });
+
+  it('stores a totem record from an operator (201) and answers a resend with the stored one (200)', async () => {
+    expect((await request(app).post('/api/contingency/records/sync').send(syncBody())).status).toBe(401);
+    const openedAt = ago(60_000);
+    const deviceRecordedAt = ago(50_000);
+    const body = syncBody({ productId: ruleProductId, lot: undefined, originalExpiryDate: undefined, lotId, openedAt, deviceRecordedAt, paperRef: 'T-0412' });
+    const created = await sync(body);
+    expect(created.status).toBe(201);
+    const openedDate = kitchenDayOf(openedAt);
+    expect(created.body.data).toMatchObject({
+      productId: ruleProductId, lot: `L-OK-${tag}`, originalExpiryDate: daysFromToday(30), openedAt, openedDate,
+      storageType: 'REFRIGERADO', shelfLifeDays: 5, discardAt: plusDays(openedDate, 4), ruleId: productRuleId,
+      ruleValidated: true, outcome: 'EM_USO', responsibleName: 'Operador do turno', paperRef: 'T-0412',
+      origin: 'TOTEM', deviceRecordedAt, requestId: body.requestId, createdById: operatorId, closedAt: null,
+      expired: false,
+    });
+
+    // Reenvio: resolvido antes de qualquer outra checagem (até com o corpo diferente).
+    const resend = await sync({ requestId: body.requestId, productId: randomUUID() });
+    expect(resend.status).toBe(200);
+    expect(resend.body.data.id).toBe(created.body.data.id);
+    expect(await prisma.contingencyRecord.count({ where: { requestId: body.requestId } })).toBe(1);
+
+    // A chave é o UUID, de qualquer conta: o mesmo requestId vindo de outra conta devolve o mesmo registro.
+    const fromAdmin = await sync(body, adminAuth);
+    expect(fromAdmin.status).toBe(200);
+    expect(fromAdmin.body.data.id).toBe(created.body.data.id);
+    expect(fromAdmin.body.data.createdById).toBe(operatorId);
+
+    // O painel vê a origem, o código do papel e a hora do aparelho.
+    const list = await request(app).get('/api/contingency/records').set('Authorization', adminAuth);
+    expect(list.body.data.find((item: { id: string }) => item.id === created.body.data.id))
+      .toMatchObject({ origin: 'TOTEM', paperRef: 'T-0412', deviceRecordedAt });
+    // Lançado no painel continua PAINEL, sem requestId nem hora do aparelho.
+    const panel = await request(app).post('/api/contingency/records').set('Authorization', adminAuth).send({
+      productId: ruleProductId, storageType: 'REFRIGERADO', lot: 'PAPEL', originalExpiryDate: daysFromToday(30),
+      openedAt: ago(60_000), responsibleName: 'Cozinheira do papel', outcome: 'EM_USO',
+    });
+    expect(panel.status).toBe(201);
+    expect(panel.body.data).toMatchObject({ origin: 'PAINEL', requestId: null, deviceRecordedAt: null, deviceClockSkewMs: null, paperRef: null });
+  });
+
+  it('stores the device clock skew measured at send time', async () => {
+    const late = await sync(syncBody({ deviceSentAt: new Date(Date.now() - 2 * 3_600_000).toISOString() }));
+    expect(late.status).toBe(201);
+    expect(Math.abs(late.body.data.deviceClockSkewMs + 7_200_000)).toBeLessThan(60_000);
+    const onTime = await sync(syncBody());
+    expect(Math.abs(onTime.body.data.deviceClockSkewMs)).toBeLessThan(60_000);
+    const { deviceSentAt: _omit, ...withoutSentAt } = syncBody();
+    expect((await sync(withoutSentAt)).status).toBe(422);
+  });
+
+  it('creates only one record when the same requestId arrives twice at the same time', async () => {
+    const body = syncBody();
+    const [first, second] = await Promise.all([sync(body), sync(body)]);
+    expect([first.status, second.status].sort()).toEqual([200, 201]);
+    expect(first.body.data.id).toBe(second.body.data.id);
+    expect(await prisma.contingencyRecord.count({ where: { requestId: body.requestId } })).toBe(1);
+  });
+
+  it('accepts a past discard as EM_USO (expired) where the panel would refuse it', async () => {
+    const openedAt = ago(10 * DAY);
+    const res = await sync(syncBody({ openedAt }));
+    expect(res.status).toBe(201);
+    expect(res.body.data).toMatchObject({ outcome: 'EM_USO', expired: true, shelfLifeDays: 7 });
+    const panel = await request(app).post('/api/contingency/records').set('Authorization', adminAuth).send({
+      productId: categoryProductId, storageType: 'REFRIGERADO', lot: 'PAPEL', originalExpiryDate: daysFromToday(60),
+      openedAt, responsibleName: 'Cozinheira do papel', outcome: 'EM_USO',
+    });
+    expect(panel.status).toBe(422);
+  });
+
+  it('refuses business errors with pt-BR messages', async () => {
+    const noDays = await sync(syncBody({ productId: frozenOnlyId, storageType: 'AMBIENTE' }));
+    expect(noDays.status).toBe(422);
+    expect(noDays.body.error.message).toBe('Produto não possui validade configurada para temperatura ambiente.');
+    const afterExpiry = await sync(syncBody({ originalExpiryDate: daysFromToday(-5), openedAt: ago(60_000) }));
+    expect(afterExpiry.status).toBe(422);
+    expect(afterExpiry.body.error.message).toBe('A data de abertura não pode ser posterior à validade original.');
+    expect((await sync(syncBody({ productId: randomUUID() }))).status).toBe(404);
+    expect((await sync(syncBody({ openedAt: ago(31 * DAY) }))).status).toBe(422);
+    // Relógio do tablet adiantado: até 5 min vale como agora; além disso, recusa.
+    const ahead = await sync(syncBody({ openedAt: new Date(Date.now() + 3 * 60_000).toISOString() }));
+    expect(ahead.status).toBe(201);
+    expect(Date.parse(ahead.body.data.openedAt)).toBeLessThanOrEqual(Date.now());
+    const future = await sync(syncBody({ openedAt: new Date(Date.now() + 10 * 60_000).toISOString() }));
+    expect(future.status).toBe(422);
+    expect(future.body.error.message).toBe('A abertura não pode ser no futuro.');
+    // Nada disso foi gravado.
+    expect(await prisma.contingencyRecord.count({ where: { productId: frozenOnlyId } })).toBe(0);
+  });
+
+  it('takes exactly one expiry source: a registered lot of the product or the typed one', async () => {
+    const both = await sync(syncBody({ lotId }));
+    expect(both.status).toBe(422);
+    expect(both.body.error.message).toBe('Informe o lote cadastrado ou o lote e a validade da embalagem (só um dos dois).');
+    expect((await sync(syncBody({ lot: undefined, originalExpiryDate: undefined }))).status).toBe(422);
+    expect((await sync(syncBody({ originalExpiryDate: undefined }))).status).toBe(422);
+    expect((await sync(syncBody({ lot: undefined, originalExpiryDate: undefined, lotId, extra: 1 }))).status).toBe(422);
+    // Lote de outro produto.
+    const wrongLot = await sync(syncBody({ productId: ruleProductId, lot: undefined, originalExpiryDate: undefined, lotId: otherLotId }));
+    expect(wrongLot.status).toBe(404);
+    // Validade digitada: guarda o lote e a validade como vieram.
+    const typed = await sync(syncBody({ lot: 'ABC123', originalExpiryDate: daysFromToday(45) }));
+    expect(typed.status).toBe(201);
+    expect(typed.body.data).toMatchObject({ lot: 'ABC123', originalExpiryDate: daysFromToday(45) });
+  });
+
+  it('links the record to the newest outage of the same account that covers the opening', async () => {
+    const openedAt = ago(3 * DAY);
+    const at = (ms: number) => new Date(Date.parse(openedAt) + ms);
+    const outage = (data: { startedAt: Date; reportedAt: Date; reportedById: string }) => prisma.connectivityOutage.create({
+      data: { ...data, durationMs: data.reportedAt.getTime() - data.startedAt.getTime(), reportedByName: 'Teste' },
+    });
+    const older = await outage({ startedAt: at(-5 * 3_600_000), reportedAt: at(3_600_000), reportedById: operatorId });
+    const newer = await outage({ startedAt: at(-3_600_000), reportedAt: at(2 * 3_600_000), reportedById: operatorId });
+    // De outra conta, cobrindo também: não conta.
+    await outage({ startedAt: at(-3_600_000), reportedAt: at(3 * 3_600_000), reportedById: userId });
+    expect(older.id).not.toBe(newer.id);
+
+    const linked = await sync(syncBody({ openedAt }));
+    expect(linked.status).toBe(201);
+    expect(linked.body.data.outageId).toBe(newer.id);
+    const outside = await sync(syncBody({ openedAt: ago(5 * DAY) }));
+    expect(outside.status).toBe(201);
+    expect(outside.body.data.outageId).toBeNull();
   });
 });
 

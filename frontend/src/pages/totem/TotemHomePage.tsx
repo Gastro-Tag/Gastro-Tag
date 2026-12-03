@@ -2,8 +2,8 @@ import { useCallback, useEffect, useMemo, useState } from 'react';
 import { useNavigate } from 'react-router';
 import { isAxiosError } from 'axios';
 import {
-  AlarmClock, AlertTriangle, CheckCircle2, Hash, History, PackageOpen, Printer,
-  Refrigerator, RefreshCw, Search, Snowflake, Tag, Thermometer, X,
+  AlarmClock, AlertTriangle, CheckCircle2, ClipboardList, Hash, History, PackageOpen, Printer,
+  Refrigerator, RefreshCw, Search, Snowflake, Tag, Thermometer, WifiOff, X,
 } from 'lucide-react';
 import { labelApi, productApi } from '@/services';
 import { extractError } from '@/services/api';
@@ -11,6 +11,8 @@ import type { Label, Product } from '@/types';
 import { Spinner } from '@/components/ui/Spinner';
 import { KeyboardSheet } from '@/components/totem/KeyboardSheet';
 import { CodeLookupSheet } from '@/components/totem/CodeLookupSheet';
+import { useTotemContext } from '@/components/totem/totemContext';
+import { asLabelCode, pendingText, rejectedText } from '@/utils/contingencyQueue';
 import { useDueLabels } from '@/hooks/useDueLabels';
 import { useKitchenInfo } from '@/hooks/useKitchenInfo';
 import { useEquipmentSummary } from '@/hooks/useEquipmentSummary';
@@ -22,6 +24,43 @@ import { StorageIcon } from '@/components/ui/StorageIcon';
 import { cn } from '@/utils/cn';
 
 type Tab = 'nova' | 'ultimas';
+
+/** Sistema fora do ar: o que fazer agora, sem nenhuma chamada à API. */
+function OfflineHome({ pending, rejected, onRegister, onRetry }: { pending: number; rejected: number; onRegister: () => void; onRetry: () => Promise<void> }) {
+  const [retrying, setRetrying] = useState(false);
+  const retry = useCallback(async () => {
+    setRetrying(true);
+    try { await onRetry(); } finally { setRetrying(false); }
+  }, [onRetry]);
+  // Uma falha passageira não pode prender o totem aqui: uma chamada leve a cada ~10 s; a primeira resposta OK limpa a faixa.
+  useEffect(() => {
+    const id = window.setInterval(() => { void onRetry(); }, 10_000);
+    return () => window.clearInterval(id);
+  }, [onRetry]);
+  return (
+    <div className="mx-auto flex min-h-full w-full max-w-2xl flex-col items-center justify-center gap-5 p-5 text-center">
+      <WifiOff className="h-16 w-16 rounded-2xl bg-amber-600 p-3 text-white" aria-hidden="true" />
+      <h1 className="text-3xl font-extrabold sm:text-4xl">Sistema fora do ar</h1>
+      <p className="text-lg font-medium text-slate-600 sm:text-xl">
+        Escreva a etiqueta à mão. O que você abrir fica registrado neste aparelho e sobe sozinho quando o sistema voltar.
+      </p>
+      <button
+        type="button"
+        onClick={onRegister}
+        className="btn btn-accent h-20 w-full gap-3 text-2xl font-extrabold sm:h-24 sm:text-3xl"
+      >
+        <ClipboardList className="h-8 w-8" aria-hidden="true" />
+        Registrar abertura sem sistema
+      </button>
+      <button type="button" disabled={retrying} onClick={() => void retry()} className="btn btn-outline h-14 w-full text-lg font-bold">
+        {retrying ? 'Tentando…' : 'Tentar de novo'}
+      </button>
+      {pending > 0 && <p className="text-xl font-extrabold text-slate-800">{pendingText(pending)}</p>}
+      {rejected > 0 && <p className="rounded-2xl bg-rose-50 px-4 py-2 text-lg font-extrabold text-rose-800">{rejectedText(rejected)}</p>}
+      <p className="text-base font-bold text-amber-800">Não recarregue esta página enquanto o sistema estiver fora do ar. Se ela fechar, use só o papel.</p>
+    </div>
+  );
+}
 type Notice = { text: string; tone: 'ok' | 'error' };
 
 export function TotemHomePage() {
@@ -32,7 +71,9 @@ export function TotemHomePage() {
   const [error, setError] = useState('');
   const [search, setSearch] = useState('');
   const [searchOpen, setSearchOpen] = useState(false);
-  const [codeOpen, setCodeOpen] = useState(false);
+  // Código da etiqueta aberto pela busca única ("Abrir etiqueta XXXXXXXX").
+  const [codeOpen, setCodeOpen] = useState<string | null>(null);
+  const { offline, pending, rejected } = useTotemContext();
   // Muda depois de encerrar pela folha do código: "Últimas etiquetas" recarrega.
   const [recentKey, setRecentKey] = useState(0);
   const [category, setCategory] = useState('');
@@ -56,12 +97,13 @@ export function TotemHomePage() {
     }
   }, []);
 
-  useEffect(() => { void load(); }, [load]);
+  // Com o sistema fora do ar a tela inicial é outra e não consulta nada; ao voltar, a lista carrega sozinha.
+  useEffect(() => { if (!offline) void load(); }, [offline, load]);
 
   // Inatividade: o shell avisa e a tela volta ao estado inicial.
   useEffect(() => {
     const reset = () => {
-      setTab('nova'); setSearch(''); setSearchOpen(false); setCodeOpen(false); setCategory(''); setNotice(null);
+      setTab('nova'); setSearch(''); setSearchOpen(false); setCodeOpen(null); setCategory(''); setNotice(null);
     };
     window.addEventListener('totem:idle', reset);
     return () => window.removeEventListener('totem:idle', reset);
@@ -103,19 +145,17 @@ export function TotemHomePage() {
     });
   }, [ordered, search, category]);
 
+  const codeQuery = asLabelCode(search);
+
+  // Sistema fora do ar: o topo e a grade dão lugar a um bloco único (a etiqueta em outro fluxo não é interrompida).
+  if (offline) return <OfflineHome pending={pending} rejected={rejected} onRegister={() => navigate('/totem/sem-sistema')} onRetry={due.reload} />;
+
   return (
     <div className="flex min-h-full flex-col">
-      {/* Abas */}
       {/* Fixo no topo só quando a tela tem altura de sobra; em telas baixas rola junto com a lista. */}
       <div className="sticky top-0 z-10 border-b border-slate-200 bg-white/95 px-3 pb-3 pt-3 backdrop-blur sm:px-5 sm:pt-4 [@media(max-height:700px)]:static">
         <div className="mx-auto w-full max-w-[1600px]">
-        <div className={cn('grid grid-cols-2 gap-2 sm:gap-3', equipment.enabled ? 'sm:grid-cols-3 lg:grid-cols-5' : 'sm:grid-cols-2 lg:grid-cols-4')}>
-          <TabButton active={tab === 'nova'} icon={<Tag className="h-5 w-5 shrink-0 sm:h-6 sm:w-6" />} onClick={() => setTab('nova')}>
-            Nova etiqueta
-          </TabButton>
-          <TabButton active={tab === 'ultimas'} icon={<History className="h-5 w-5 shrink-0 sm:h-6 sm:w-6" />} onClick={() => setTab('ultimas')}>
-            Últimas etiquetas
-          </TabButton>
+        <div className={cn('grid grid-cols-2 gap-2 sm:gap-3', equipment.enabled ? 'sm:grid-cols-3' : 'sm:grid-cols-2')}>
           <button
             type="button"
             onClick={() => navigate('/totem/descartar')}
@@ -135,14 +175,10 @@ export function TotemHomePage() {
               </span>
             )}
           </button>
-          <button
-            type="button"
-            onClick={() => setCodeOpen(true)}
-            className="flex h-14 min-w-0 touch-manipulation items-center justify-center gap-2 rounded-2xl bg-slate-100 px-2 text-base font-extrabold leading-tight text-slate-800 transition-colors active:scale-[0.99] active:bg-slate-200 sm:col-span-1 sm:h-16 sm:gap-3 sm:text-xl"
-          >
-            <Hash className="h-5 w-5 shrink-0 sm:h-6 sm:w-6" />
-            Código
-          </button>
+          {/* A grade de produtos é a tela inicial; "Últimas" abre a lista e toca-se de novo para voltar à grade. */}
+          <TabButton active={tab === 'ultimas'} icon={<History className="h-5 w-5 shrink-0 sm:h-6 sm:w-6" />} onClick={() => setTab(tab === 'ultimas' ? 'nova' : 'ultimas')}>
+            Últimas
+          </TabButton>
           {equipment.enabled && (
             <button
               type="button"
@@ -176,7 +212,7 @@ export function TotemHomePage() {
               >
                 <Search className="h-6 w-6 shrink-0 text-slate-400" />
                 <span className={cn('truncate', search ? 'text-charcoal-800' : 'text-slate-600')}>
-                  {search || 'Buscar produto ou marca'}
+                  {search || 'Buscar produto ou código da etiqueta'}
                 </span>
               </button>
               {search && (
@@ -227,6 +263,16 @@ export function TotemHomePage() {
       )}
 
       <div className="mx-auto w-full max-w-[1600px] flex-1 p-3 sm:p-5">
+        {tab === 'nova' && codeQuery && (
+          <button
+            type="button"
+            onClick={() => setCodeOpen(codeQuery)}
+            className="mb-3 flex min-h-[72px] w-full touch-manipulation items-center justify-center gap-3 rounded-3xl bg-charcoal-800 px-4 py-3 text-xl font-extrabold text-white shadow active:scale-[0.99] sm:mb-4 sm:text-2xl"
+          >
+            <Hash className="h-7 w-7 shrink-0" aria-hidden="true" />
+            Abrir etiqueta <span className="font-mono tracking-wider">{codeQuery}</span>
+          </button>
+        )}
         {tab === 'nova' ? (
           loading ? (
             <div className="flex h-64 items-center justify-center"><Spinner size="lg" /></div>
@@ -260,13 +306,13 @@ export function TotemHomePage() {
         )}
       </div>
 
-      {codeOpen && <CodeLookupSheet onClose={() => setCodeOpen(false)} onClosedLabel={() => { void due.reload(); setRecentKey((n) => n + 1); }} />}
+      {codeOpen && <CodeLookupSheet code={codeOpen} onClose={() => setCodeOpen(null)} onClosedLabel={() => { void due.reload(); setRecentKey((n) => n + 1); }} />}
 
       {searchOpen && (
         <KeyboardSheet
-          title="Buscar produto"
-          hint="A lista filtra enquanto você digita."
-          placeholder="Nome ou marca"
+          title="Buscar produto ou código da etiqueta"
+          hint="A lista filtra enquanto você digita. Para abrir uma etiqueta, digite o código (8 letras e números)."
+          placeholder="Nome, marca ou código"
           initialValue={search}
           required={false}
           confirmLabel="Ver resultados"

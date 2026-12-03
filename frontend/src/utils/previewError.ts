@@ -3,7 +3,7 @@ import { RULE_REQUIRED_CODE } from '@/utils/semRegra';
 /** Erro da prévia do descarte (etiqueta e Dividir) como o totem o guarda. */
 export interface PreviewErrorInfo { message: string; code?: string; network?: boolean }
 
-export const OFFLINE_PREVIEW_TEXT = 'Sem conexão: use a etiqueta de papel';
+export const OFFLINE_PREVIEW_TEXT = 'Sem conexão: registre a abertura sem sistema';
 export const SEE_ALERT_BELOW_TEXT = 'Veja o aviso abaixo';
 
 /**

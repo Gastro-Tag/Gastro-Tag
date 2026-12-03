@@ -85,3 +85,18 @@ describe('blocksEmUso', () => {
     expect(blocksEmUso(null, 'EM_USO')).toBe(false);
   });
 });
+
+describe('registros do totem no painel', () => {
+  it('aponta relógio do tablet só quando o desvio passa de 5 min', async () => {
+    const { clockSkewText, isFromTotem } = await import('./contingency');
+    expect(clockSkewText({})).toBeNull();
+    expect(clockSkewText({ deviceClockSkewMs: null })).toBeNull();
+    expect(clockSkewText({ deviceClockSkewMs: 5 * 60_000 })).toBeNull();
+    expect(clockSkewText({ deviceClockSkewMs: -5 * 60_000 })).toBeNull();
+    expect(clockSkewText({ deviceClockSkewMs: 12 * 60_000 })).toBe('Relógio do tablet adiantado 12 min');
+    expect(clockSkewText({ deviceClockSkewMs: -90 * 60_000 })).toBe('Relógio do tablet atrasado 90 min');
+    expect(isFromTotem({ origin: 'TOTEM' })).toBe(true);
+    expect(isFromTotem({ origin: 'PAINEL' })).toBe(false);
+    expect(isFromTotem({})).toBe(false);
+  });
+});

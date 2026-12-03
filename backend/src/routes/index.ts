@@ -132,9 +132,11 @@ router.post('/labels/:id/split', authenticate, LabelController.split);
 router.get('/settings', authenticate, SettingsController.get);
 router.put('/settings', authenticate, requireAdmin, SettingsController.update);
 
-// Plano B: o aviso de queda vem de qualquer aparelho logado (o totem roda com conta de operador);
-// listar, revisar e lançar registros de contingência é só do ADMIN.
+// Contingência (Plano B): o aviso de queda, a cópia do catálogo e o envio dos registros gravados no totem vêm de
+// qualquer aparelho logado (o totem roda com conta de operador); listar, revisar e lançar no painel é só do ADMIN.
 router.post('/contingency/outages', authenticate, ContingencyController.reportOutage);
+router.get('/contingency/catalog', authenticate, ContingencyController.catalog);
+router.post('/contingency/records/sync', authenticate, ContingencyController.syncRecord);
 router.get('/contingency/outages', authenticate, requireAdmin, ContingencyController.listOutages);
 router.post('/contingency/outages/:id/review', authenticate, requireAdmin, ContingencyController.reviewOutage);
 router.post('/contingency/records/preview', authenticate, requireAdmin, ContingencyController.previewRecord);

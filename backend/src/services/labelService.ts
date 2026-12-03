@@ -152,7 +152,7 @@ async function lockLabel(tx: Db, labelId: string) {
 
 /**
  * Regra ativa mais recente do produto; sem ela, a da categoria. Mesma busca na prévia, na etiqueta e no Dividir.
- * Ao mudar o critério, mude junto `hasActiveRuleFor` (lista de produtos sem regra).
+ * Ao mudar o critério, mude junto `hasActiveRuleFor` (lista de produtos sem regra) e `pickActiveRule` (catálogo do totem).
  */
 async function findActiveRule(db: Db, product: { id: string; category: string | null }, storageType: StorageType) {
   return await db.shelfLifeRule.findFirst({
@@ -203,6 +203,10 @@ const STORAGE_MESSAGE_NAMES: Record<StorageType, string> = {
 export const AMBIENT_STORAGE_TEMP = 'Ambiente';
 const AMBIENT_TEMPERATURE_ERROR = 'Produto em temperatura ambiente não leva temperatura.';
 
+/** Dias da regra; sem regra, os cadastrados no produto para o armazenamento (0: sem prazo). */
+const ruleOrProductDays = (rule: { shelfLifeDays: number } | null, product: ProductDays, storageType: StorageType) =>
+  rule?.shelfLifeDays ?? productShelfLifeDays(product, storageType);
+
 /** Prazo da regra; sem regra, o cadastrado no produto para o armazenamento. */
 function resolveShelfLifeDays(
   rule: ShelfLifeRule | null,
@@ -210,8 +214,7 @@ function resolveShelfLifeDays(
   storageType: StorageType,
   requireValidatedRule: boolean,
 ) {
-  const fallbackDays = productShelfLifeDays(product, storageType);
-  const shelfLifeDays = rule?.shelfLifeDays ?? fallbackDays;
+  const shelfLifeDays = ruleOrProductDays(rule, product, storageType);
   if (shelfLifeDays <= 0) {
     throw Errors.validation(`Produto não possui validade configurada para ${STORAGE_MESSAGE_NAMES[storageType]}.`);
   }
@@ -236,7 +239,7 @@ async function resolveShelfLife(
 }
 
 /**
- * Plano B (registro de contingência): mesma busca de regra e prazo da etiqueta, sem o bloqueio
+ * Registro de contingência (Plano B): mesma busca de regra e prazo da etiqueta, sem o bloqueio
  * "exigir regra validada". A embalagem já foi aberta no papel; o registro guarda o que aconteceu
  * e mostra "sem regra validada" quando o prazo vier do produto.
  */
@@ -247,6 +250,36 @@ export async function resolveShelfLifeUnblocked(
 ) {
   const rule = await findActiveRule(db, product, storageType);
   return { rule, shelfLifeDays: resolveShelfLifeDays(rule, product, storageType, false) };
+}
+
+type CatalogRule = { productId: string | null; category: string | null; storageType: StorageType; shelfLifeDays: number; createdAt: Date };
+
+/**
+ * Mesmo critério de `findActiveRule` (regra do produto mais recente; senão, a da categoria exatamente igual),
+ * em memória, sobre as regras ativas já carregadas. Ao mudar um, mude o outro (e `hasActiveRuleFor`).
+ */
+function pickActiveRule<R extends CatalogRule>(activeRules: R[], product: { id: string; category: string | null }, storageType: StorageType) {
+  const newest = (rules: R[]) => rules.reduce<R | null>(
+    (best, rule) => (!best || rule.createdAt.getTime() > best.createdAt.getTime() ? rule : best), null);
+  const sameStorage = activeRules.filter((rule) => rule.storageType === storageType);
+  return newest(sameStorage.filter((rule) => rule.productId === product.id))
+    ?? (product.category
+      ? newest(sameStorage.filter((rule) => rule.productId === null && rule.category === product.category))
+      : null);
+}
+
+/**
+ * Prazo como em `resolveShelfLifeUnblocked` (sem "exigir regra validada"), para a cópia do totem sem servidor:
+ * `null` quando o armazenamento não tem prazo (o servidor recusaria com 422).
+ */
+export function resolveShelfLifeFromRules(
+  activeRules: CatalogRule[],
+  product: { id: string; category: string | null } & ProductDays,
+  storageType: StorageType,
+) {
+  const rule = pickActiveRule(activeRules, product, storageType);
+  const shelfLifeDays = ruleOrProductDays(rule, product, storageType);
+  return shelfLifeDays > 0 ? { shelfLifeDays, ruleValidated: rule !== null } : null;
 }
 
 const TEMPERATURE_OUT_OF_RANGE_GUIDANCE = 'Confira o termômetro; se a temperatura estiver certa, siga o procedimento da cozinha e chame o responsável.';

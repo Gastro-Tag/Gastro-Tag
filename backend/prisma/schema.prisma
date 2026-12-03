@@ -297,6 +297,10 @@ model ContingencyRecord {
   createdByName          String             @map("created_by_name") // cópia do nome de quem lançou
   createdAt              DateTime           @default(now()) @map("created_at")
   outageId               String?            @map("outage_id")
+  requestId              String?            @unique @map("request_id") // chave de reenvio do totem, UUID (nulo nos lançados no painel)
+  origin                 ContingencyOrigin  @default(PAINEL) // PAINEL: lançado pelo ADMIN; TOTEM: gravado no tablet sem servidor
+  deviceRecordedAt       DateTime?          @map("device_recorded_at") // hora do aparelho ao gravar (auditoria do relógio)
+  deviceClockSkewMs      Int?               @map("device_clock_skew_ms") // hora do aparelho no envio − hora do servidor
 
   product   Product             @relation(fields: [productId], references: [id], onDelete: Restrict)
   rule      ShelfLifeRule?      @relation(fields: [ruleId], references: [id], onDelete: Restrict)
@@ -307,6 +311,11 @@ model ContingencyRecord {
   @@index([outcome])
   @@index([productId])
   @@map("contingency_records")
+}
+
+enum ContingencyOrigin {
+  PAINEL
+  TOTEM
 }
 
 enum ContingencyOutcome {

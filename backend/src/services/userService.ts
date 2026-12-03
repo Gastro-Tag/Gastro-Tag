@@ -127,14 +127,14 @@ function outageList(where: Prisma.ConnectivityOutageWhereInput) {
 const EXPORT_NOTICE = [
   'Este arquivo reúne os dados do usuário guardados no banco do GastroTag: cadastro, sessões de acesso,',
   'etiquetas ligadas à conta, regras cadastradas, alterações nas configurações da cozinha, leituras de temperatura',
-  'dos equipamentos ligadas à conta e registros do Plano B (contingência) lançados pela conta e quedas avisadas por ela.',
+  'dos equipamentos ligadas à conta e registros de contingência lançados ou enviados pela conta e quedas avisadas por ela.',
   'Os logs de acesso (método, caminho, IP e tempo da requisição, sem identificar o usuário) ficam nos logs do Docker,',
   'com rotação de cerca de 30 MB por serviço, e não entram neste arquivo.',
   'Os nomes copiados nas etiquetas (responsável e quem encerrou) são registros de rastreabilidade dos alimentos.',
   '"typedNameMatches" (em etiquetas e em leituras de temperatura) lista registros sem ligação com a conta em que o',
   'nome digitado (responsável ou quem registrou a ação corretiva) é igual ao nome do usuário e pode incluir outra',
   'pessoa com o mesmo nome. Cada lista traz no máximo 5000 itens ("truncated" indica corte).',
-  'No Plano B, quem abriu (como está no papel), quem encerrou um registro e quem revisou uma queda ficam guardados',
+  'Nos registros de contingência, quem abriu (como está no papel), quem encerrou um registro e quem revisou uma queda ficam guardados',
   'só pelo nome: "contingency.nameMatches" lista os que têm o nome igual ao do usuário e, como "typedNameMatches",',
   'pode incluir alguém com o mesmo nome.',
 ].join(' ');
