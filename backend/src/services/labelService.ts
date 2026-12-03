@@ -505,7 +505,7 @@ const CSV_HEADER = [
   'Armazenamento', 'Temperatura', 'Descarte', 'Prazo (dias)', 'Regra', 'Responsável', 'Operador com PIN',
   'Situação', 'Destino', 'Motivo', 'Observação', 'Encerrado em', 'Encerrado por', 'Criada em',
   // No fim, para não deslocar as colunas anteriores.
-  'Tempo (s)', 'Origem da temperatura',
+  'Tempo (s)', 'Origem da temperatura', 'Fornecedor',
 ];
 const STORAGE_LABELS: Record<StorageType, string> = {
   REFRIGERADO: 'Refrigerado', CONGELADO: 'Congelado', AMBIENTE: 'Ambiente',
@@ -677,7 +677,7 @@ async function computePreview(data: Omit<LabelInput, 'userId' | 'lot' | 'respons
   return {
     product: { id: product.id, name: product.name, brand: product.brand },
     storageType: data.storageType,
-    lot: lot ? { id: lot.id, code: lot.code } : null,
+    lot: lot ? { id: lot.id, code: lot.code, supplier: lot.supplier } : null,
     openedAt: parseDateOnly(openedAt),
     discardAt: calculation.discardAt,
     rule: previewRule(rule, shelfLifeDays),
@@ -712,6 +712,8 @@ export const LabelService = {
         const label = await prisma.label.create({
           data: {
             shortCode: generateShortCode(), productId: data.productId, userId: data.userId, lot, lotId: preview.lot?.id,
+            // Cópia do fornecedor do lote cadastrado; editar o lote depois não muda a etiqueta.
+            lotSupplier: preview.lot?.supplier ?? null,
             openedAt: preview.openedAt, discardAt: preview.discardAt,
             storageType: data.storageType,
             storageTemperature: preview.storageTemperature, storageTemp: preview.storageTemp!,
@@ -817,6 +819,7 @@ export const LabelService = {
       label.discardReason ? REASON_LABELS[label.discardReason] : '', label.closeNote ?? '',
       dateTime(label.closedAt), label.closedByName ?? '', dateTime(label.createdAt),
       csvSeconds(label.flowMs), label.temperatureSource ? TEMPERATURE_SOURCE_LABELS[label.temperatureSource] : '',
+      label.lotSupplier ?? '',
     ]);
     return {
       csv: toCsv(CSV_HEADER, rows),
@@ -1083,7 +1086,7 @@ export const LabelService = {
             const child = await tx.label.create({
               data: {
                 shortCode, productId: parent.productId, userId: actor.id,
-                lot: parent.lot, lotId: parent.lotId,
+                lot: parent.lot, lotId: parent.lotId, lotSupplier: parent.lotSupplier,
                 openedAt: parent.openedAt, discardAt: calculation.discardAt,
                 storageType: data.storageType,
                 storageTemperature: calculation.storageTemperature, storageTemp: calculation.storageTemp!,

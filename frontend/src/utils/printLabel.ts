@@ -1,6 +1,6 @@
 import type { Label, RuleSourceType } from '@/types';
 import { formatBR, weekdayShort } from './date';
-import { getLabelTemplate, loadLabelTemplateId, type LabelTemplate } from './labelTemplates';
+import { getKitchenPrintName, getLabelTemplate, loadLabelTemplateId, type LabelTemplate } from './labelTemplates';
 
 export function esc(value: unknown): string {
   return String(value ?? '').replace(/[&<>"']/g, (character) => ({
@@ -110,12 +110,47 @@ function storageShort(label: Label): string {
   return label.storageType === 'REFRIGERADO' ? 'Refrig.' : 'Congel.';
 }
 
-export function fullLabel(label: Label, logo: string): string {
+// Dia e hora da cozinha (mesmo fuso do formatDateTimeBR): en-CA formata o dia como YYYY-MM-DD.
+const KITCHEN_DAY = new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Manaus', year: 'numeric', month: '2-digit', day: '2-digit' });
+const KITCHEN_TIME = new Intl.DateTimeFormat('pt-BR', { timeZone: 'America/Manaus', hour: '2-digit', minute: '2-digit', hourCycle: 'h23' });
+// Só um instante de verdade (com hora) serve: uma data pura em createdAt viraria "00:00", hora falsa.
+const TIMESTAMP_PATTERN = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}/;
+
+/**
+ * Hora do registro da etiqueta (HH:mm, America/Manaus), só quando é verdadeira para a abertura: a abertura do dia
+ * é o mesmo dia da cozinha do registro. Abertura retroativa (ou qualquer dado duvidoso) devolve null: a etiqueta
+ * leva só a data. A hora é a do registro no sistema, não a de quando o produto foi aberto de fato.
+ */
+export function openingTime(label: Pick<Label, 'openedAt' | 'createdAt'> & Partial<Pick<Label, 'parentLabelId' | 'parent' | 'fractionedAt'>>): string | null {
+  // Filha do Dividir: o createdAt é a hora do Dividir, não a da abertura do produto.
+  if (label.parentLabelId || label.parent || label.fractionedAt) return null;
+  const created = label.createdAt;
+  if (typeof created !== 'string' || !TIMESTAMP_PATTERN.test(created)) return null;
+  const instant = new Date(created);
+  if (Number.isNaN(instant.getTime())) return null;
+  const openedDay = typeof label.openedAt === 'string' ? label.openedAt.slice(0, 10) : '';
+  if (!openedDay || openedDay !== KITCHEN_DAY.format(instant)) return null;
+  return KITCHEN_TIME.format(instant);
+}
+
+/** Data de abertura, com a hora do registro quando ela vale (`showTime` é a permissão do ajuste automático). */
+function openedHtml(label: Label, showTime = true): string {
+  const time = showTime ? openingTime(label) : null;
+  return `${esc(formatBR(label.openedAt))}${time ? ` <span class="pt-time">${esc(time)}</span>` : ''}`;
+}
+
+/** Fornecedor do lote cadastrado (vazio quando não há: validade informada na hora e etiquetas antigas). */
+function supplierOf(label: Label): string {
+  return typeof label.lotSupplier === 'string' ? label.lotSupplier.trim() : '';
+}
+
+export function fullLabel(label: Label, logo: string, kitchenName: string | null = null): string {
   const name = label.productName ?? label.product?.name ?? '';
   const brand = label.productBrand ?? label.product?.brand ?? '';
   const source = (label.ruleId && (label.ruleSource ?? label.rule?.source)) || `Prazo informado no produto (${label.shelfLifeDays ?? '—'} dias)`;
   return `
     <article class="print-label">
+      ${kitchenName ? `<div class="print-kitchen">${esc(kitchenName)}</div>` : ''}
       <header class="print-header">
         <span>Etiqueta de Identificação</span>
         <span class="print-code">Cód: ${esc(label.shortCode)}</span>
@@ -126,10 +161,11 @@ export function fullLabel(label: Label, logo: string): string {
         <p class="print-brand">Marca: ${esc(brand)}</p>
         <dl class="print-grid">
           <div><dt>Lote</dt><dd>${esc(label.lot)}</dd></div>
-          <div><dt>Data de abertura</dt><dd>${esc(formatBR(label.openedAt))}</dd></div>
+          <div><dt>Data de abertura</dt><dd>${openedHtml(label)}</dd></div>
           <div><dt>Armazenamento</dt><dd>${storageLabel(label)}</dd></div>
           ${isAmbient(label) ? '' : `<div><dt>Temperatura</dt><dd>${esc(label.storageTemp)}</dd></div>`}
           ${manufacturerExpiry(label) ? `<div><dt>Val. fabricante</dt><dd>${manufacturerExpiry(label)}</dd></div>` : ''}
+          ${supplierOf(label) ? `<div class="print-wide"><dt>Fornecedor</dt><dd>${esc(supplierOf(label))}</dd></div>` : ''}
         </dl>
         <div class="print-discard">
           <span>Descartar em</span>
@@ -160,10 +196,17 @@ const DATE_FLOOR: Partial<Record<LabelTemplate['variant'], number>> = { short: 1
 
 const LONG_LOT_CHARS = 12;
 
-interface CompactOptions { scale?: number; grow?: boolean; storage?: boolean; dateScale?: number }
+/**
+ * `time`, `kitchen` e `supplier` são permissões do ajuste automático (padrão: permitido); o dado só sai se existir.
+ * `kitchenName` e o fornecedor só valem no modelo completo (100×60); a hora vale em todos, se couber.
+ */
+interface CompactOptions {
+  scale?: number; grow?: boolean; storage?: boolean; dateScale?: number;
+  time?: boolean; kitchen?: boolean; supplier?: boolean; kitchenName?: string | null;
+}
 
 export function compactLabel(label: Label, template: LabelTemplate, logo: string, options: CompactOptions = {}): string {
-  const { scale = 1, grow = false, storage = true, dateScale = 1 } = options;
+  const { scale = 1, grow = false, storage = true, dateScale = 1, time = true, kitchen = true, supplier = true, kitchenName = null } = options;
   const name = label.productName ?? label.product?.name ?? '';
   const brand = label.productBrand ?? label.product?.brand ?? '';
   const source = (label.ruleId && (label.ruleSource ?? label.rule?.source)) || `Prazo informado no produto (${label.shelfLifeDays ?? '—'} dias)`;
@@ -171,6 +214,10 @@ export function compactLabel(label: Label, template: LabelTemplate, logo: string
   const minimal = template.variant === 'minimal';
   const nameSize = nameFontPt(name, full ? [14, 12, 10] : minimal ? [9, 8, 7] : [11, 9, 7.5]);
   const expiry = manufacturerExpiry(label);
+  const openedValue = openedHtml(label, time);
+  const kitchenHtml = full && kitchen && kitchenName ? `<p class="pt-kitchen">${esc(kitchenName)}</p>` : '';
+  const supplierValue = full && supplier ? supplierOf(label) : '';
+  const supplierItem = supplierValue ? `<div class="pt-wide"><dt>Fornecedor</dt><dd>${esc(supplierValue)}</dd></div>` : '';
   const logoHtml = `<img class="pt-logo" src="${esc(logo)}" alt="GastroTag" />`;
   const noRule = label.ruleId ? '' : `<p class="pt-cap">${NO_RULE_TEXT}</p>`;
   const cap = label.cappedByOriginalExpiry
@@ -200,7 +247,7 @@ export function compactLabel(label: Label, template: LabelTemplate, logo: string
       ${discard}
       <dl class="pt-grid">
         <div${longLot ? ' class="pt-wide"' : ''}><dt>Lote</dt><dd>${esc(label.lot)}</dd></div>
-        <div><dt>${minimal ? 'Abert.' : 'Abertura'}</dt><dd>${esc(formatBR(label.openedAt))}</dd></div>
+        <div><dt>${minimal ? 'Abert.' : 'Abertura'}</dt><dd>${openedValue}</dd></div>
         ${longLot ? expiryItem + storageItem : storageItem + expiryItem}
       </dl>
       ${fraction}
@@ -210,6 +257,7 @@ export function compactLabel(label: Label, template: LabelTemplate, logo: string
   }
   return `
     <article ${open}>
+      ${kitchenHtml}
       <div class="pt-top">
         ${logoHtml}
         <div class="pt-id">
@@ -220,10 +268,11 @@ export function compactLabel(label: Label, template: LabelTemplate, logo: string
       ${discard}
       <dl class="pt-grid">
         <div><dt>Lote</dt><dd>${esc(label.lot)}</dd></div>
-        <div><dt>Abertura</dt><dd>${esc(formatBR(label.openedAt))}</dd></div>
+        <div><dt>Abertura</dt><dd>${openedValue}</dd></div>
         <div><dt>Armazenamento</dt><dd>${storageLabel(label)}</dd></div>
         ${isAmbient(label) ? '' : `<div><dt>Temperatura</dt><dd>${esc(label.storageTemp)}</dd></div>`}
         ${expiry ? `<div><dt>Val. fab.</dt><dd>${expiry}</dd></div>` : ''}
+        ${supplierItem}
       </dl>
       <p class="pt-rule">Prazo aplicado: ${esc(label.shelfLifeDays ?? '—')} dias. Fonte: ${esc(source)}.</p>
       ${fraction}
@@ -258,10 +307,36 @@ export function discardLineFits(article: HTMLElement): boolean {
 
 interface CompactFit { options: CompactOptions }
 
+// Acréscimos da rodada W2 (hora, nome da cozinha, fornecedor): nunca empurram o resto. Um nível só vale se a escala
+// resultante for >= a escala medida sem acréscimos (a data não encolhe por causa deles), com armazenamento e data inteira.
+
+const SUPPLIER_MIN_SCALE = 0.8;
+// "Um passo" do fornecedor = 0,1 de escala (ex.: 1,0 → 0,9).
+const SUPPLIER_STEP = 0.1;
+
+interface Extras { time: boolean; kitchen: boolean; supplier: boolean }
+
+/**
+ * Combinações de acréscimos a tentar, da mais completa à mais enxuta (sem nenhum acréscimo = caminho de sempre).
+ * Ordem de cessão: primeiro a hora, depois o nome da cozinha; o fornecedor (dado de rastreio) é o último a sair.
+ */
+export function extrasLevels(label: Label, template: LabelTemplate, kitchenName: string | null): Extras[] {
+  const full = template.variant === 'full';
+  const all: Extras = { time: openingTime(label) !== null, kitchen: full && !!kitchenName, supplier: full && supplierOf(label) !== '' };
+  const steps: Extras[] = [all, { ...all, time: false }, { ...all, time: false, kitchen: false }];
+  const seen = new Set<string>();
+  return steps.filter((step) => {
+    const key = `${step.time}${step.kitchen}${step.supplier}`;
+    if (seen.has(key) || key === 'falsefalsefalse') return false;
+    seen.add(key);
+    return true;
+  });
+}
+
 // Mede a etiqueta térmica fora da tela e reduz a escala da fonte até caber na altura.
 // Na mínima, armazenamento/temperatura só ficam se couberem. Se nem na escala mínima
 // couber, deixa a altura crescer (o resto sai na etiqueta seguinte), sem cortar nada.
-function fitCompact(label: Label, template: LabelTemplate, logo: string): CompactFit {
+export function fitCompact(label: Label, template: LabelTemplate, logo: string, kitchenName: string | null = null): CompactFit {
   const probe = document.createElement('div');
   probe.setAttribute('aria-hidden', 'true');
   probe.style.cssText = 'position:fixed;left:-10000px;top:0;visibility:hidden;pointer-events:none;';
@@ -270,10 +345,10 @@ function fitCompact(label: Label, template: LabelTemplate, logo: string): Compac
   const stage = document.createElement('div');
   probe.append(limit, stage);
   document.body.appendChild(probe);
-  const tryFit = (storage: boolean, dateScale: number): number | null => {
+  const tryFit = (storage: boolean, dateScale: number, extras: Extras, minScale = SCALE_MIN): number | null => {
     const maxHeight = limit.getBoundingClientRect().height;
-    for (let scale = 1; scale >= SCALE_MIN - 1e-9; scale = Math.round((scale - SCALE_STEP) * 100) / 100) {
-      stage.innerHTML = compactLabel(label, template, logo, { scale, storage, dateScale });
+    for (let scale = 1; scale >= minScale - 1e-9; scale = Math.round((scale - SCALE_STEP) * 100) / 100) {
+      stage.innerHTML = compactLabel(label, template, logo, { scale, storage, dateScale, kitchenName, ...extras });
       const article = stage.firstElementChild as HTMLElement;
       article.style.height = 'auto';
       if (article.getBoundingClientRect().height <= maxHeight + 0.5 && article.scrollWidth <= article.clientWidth + 1 && discardLineFits(article)) return scale;
@@ -285,13 +360,25 @@ function fitCompact(label: Label, template: LabelTemplate, logo: string): Compac
     // só então (50×30) some o armazenamento.
     const floor = DATE_FLOOR[template.variant];
     const dateSteps = floor ? [1, floor] : [1];
-    for (const storage of template.variant === 'minimal' ? [true, false] : [true]) {
-      for (const dateScale of dateSteps) {
-        const scale = tryFit(storage, dateScale);
-        if (scale !== null) return { options: { scale, storage, dateScale } };
+    // Acréscimos primeiro, com data inteira e armazenamento; se não couberem assim, saem antes de qualquer cessão.
+    const none: Extras = { time: false, kitchen: false, supplier: false };
+    const baseScale = tryFit(true, 1, none);
+    if (baseScale !== null) {
+      for (const extras of extrasLevels(label, template, kitchenName)) {
+        // Só o fornecedor (dado que a CVS 3/2026 pede) pode descer UM passo abaixo da escala base, nunca abaixo de 0,8.
+        const supplierOnly = !extras.time && !extras.kitchen && extras.supplier;
+        const minScale = supplierOnly ? Math.max(Math.round((baseScale - SUPPLIER_STEP) * 100) / 100, SUPPLIER_MIN_SCALE) : baseScale;
+        const scale = tryFit(true, 1, extras, Math.min(minScale, baseScale));
+        if (scale !== null) return { options: { scale, storage: true, dateScale: 1, kitchenName, ...extras } };
       }
     }
-    return { options: { scale: SCALE_MIN, grow: true, storage: template.variant !== 'minimal', dateScale: floor ?? 1 } };
+    for (const storage of template.variant === 'minimal' ? [true, false] : [true]) {
+      for (const dateScale of dateSteps) {
+        const scale = tryFit(storage, dateScale, none);
+        if (scale !== null) return { options: { scale, storage, dateScale, kitchenName, ...none } };
+      }
+    }
+    return { options: { scale: SCALE_MIN, grow: true, storage: template.variant !== 'minimal', dateScale: floor ?? 1, kitchenName, ...none } };
   } finally {
     probe.remove();
   }
@@ -310,10 +397,12 @@ export function printLabel(labelOrLabels: Label | Label[], logoUrl: string | nul
 
   const template = getLabelTemplate(loadLabelTemplateId());
   const logo = safeLogoSource(logoUrl);
-  const fit = template.compact && template.widthMm && template.heightMm ? fitCompact(label, template, logo) : null;
+  // Nome da cozinha: só A4 e 100×60 usam; se o /auth/me falhou, fica nulo e a etiqueta sai sem a linha.
+  const kitchenName = getKitchenPrintName();
+  const fit = template.compact && template.widthMm && template.heightMm ? fitCompact(label, template, logo, kitchenName) : null;
   const render = (item: Label) => (template.compact
     ? compactLabel(item, template, logo, fit?.options)
-    : fullLabel(item, logo));
+    : fullLabel(item, logo, kitchenName));
   const count = Math.min(Math.max(Math.trunc(copies) || 1, 1), 20);
   root.innerHTML = labels.flatMap((item) => Array.from({ length: count }, () => render(item))).join('');
   injectPageStyle(template);
@@ -345,9 +434,6 @@ export function printLabel(labelOrLabels: Label | Label[], logoUrl: string | nul
 
 const TEST_DAYS_AHEAD = 2;
 
-// Dia da cozinha (mesmo fuso do formatDateTimeBR): en-CA formata como YYYY-MM-DD.
-const KITCHEN_DAY = new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Manaus', year: 'numeric', month: '2-digit', day: '2-digit' });
-
 function kitchenToday(now: Date): string {
   return KITCHEN_DAY.format(now);
 }
@@ -361,7 +447,8 @@ export function buildTestLabel(now: Date = new Date()): Label {
     id: 'teste', shortCode: 'TESTE', productId: 'teste', userId: 'teste', lot: 'TESTE',
     openedAt: today, discardAt: discard, storageType: 'REFRIGERADO', storageTemp: '4,0 °C',
     productName: 'TESTE — NÃO USAR', productBrand: 'Etiqueta de teste', responsibleName: 'Teste de impressão',
-    shelfLifeDays: TEST_DAYS_AHEAD, ruleId: null, rule: null, printCount: 0, createdAt: today, status: 'ATIVA',
+    // createdAt com a hora de agora e abertura = hoje: a etiqueta de teste exercita também a linha com hora.
+    shelfLifeDays: TEST_DAYS_AHEAD, ruleId: null, rule: null, printCount: 0, createdAt: now.toISOString(), status: 'ATIVA',
   } as unknown as Label;
 }
 

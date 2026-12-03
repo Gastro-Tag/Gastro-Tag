@@ -11,7 +11,7 @@ import { StatusBadge } from '@/components/ui/StatusBadge';
 import { useToastContext } from '@/components/ui/Toast';
 import { daysUntilLabel, formatBR } from '@/utils/date';
 
-const EMPTY_FORM = { code: '', expiryDate: '' };
+const EMPTY_FORM = { code: '', expiryDate: '', supplier: '' };
 
 export function ProductLotsPage() {
   const { id = '' } = useParams<{ id: string }>();
@@ -44,7 +44,7 @@ export function ProductLotsPage() {
 
   function startEdit(lot: ProductLot) {
     setEditing(lot);
-    setForm({ code: lot.code, expiryDate: lot.expiryDate.slice(0, 10) });
+    setForm({ code: lot.code, expiryDate: lot.expiryDate.slice(0, 10), supplier: lot.supplier ?? '' });
   }
 
   function resetForm() {
@@ -57,10 +57,10 @@ export function ProductLotsPage() {
     setSubmitting(true);
     try {
       if (editing) {
-        await lotApi.update(id, editing.id, form);
+        await lotApi.update(id, editing.id, { ...form, supplier: form.supplier.trim() });
         toast('Lote atualizado. Etiquetas já emitidas não mudam.', 'success');
       } else {
-        await lotApi.create(id, form);
+        await lotApi.create(id, { ...form, supplier: form.supplier.trim() });
         toast('Lote cadastrado.', 'success');
       }
       resetForm();
@@ -149,6 +149,23 @@ export function ProductLotsPage() {
               required
             />
           </div>
+          <div className="sm:col-span-2">
+            <label htmlFor="lot-supplier" className="block text-xs font-bold uppercase tracking-wider text-slate-600 mb-1.5">
+              Fornecedor (opcional)
+            </label>
+            <input
+              id="lot-supplier"
+              value={form.supplier}
+              onChange={(e) => setForm((value) => ({ ...value, supplier: e.target.value }))}
+              className="input"
+              placeholder="Ex: Laticínios Boa Vista"
+              maxLength={80}
+              aria-describedby="lot-supplier-help"
+            />
+            <p id="lot-supplier-help" className="mt-1 text-xs text-slate-500">
+              Sai na etiqueta A4 e na térmica 100 × 60 mm. Etiquetas já emitidas não mudam.
+            </p>
+          </div>
         </div>
 
         <div className="flex items-center gap-3">
@@ -189,6 +206,11 @@ export function ProductLotsPage() {
                 <p className="mt-1 text-xs text-slate-500">
                   Validade: <strong className="text-charcoal-800">{formatBR(lot.expiryDate)}</strong>
                 </p>
+                {lot.supplier && (
+                  <p className="mt-0.5 text-xs text-slate-500">
+                    Fornecedor: <strong className="text-charcoal-800">{lot.supplier}</strong>
+                  </p>
+                )}
               </div>
               <div className="flex items-center gap-2 shrink-0">
                 <button className="btn btn-outline btn-sm px-3 text-slate-600" onClick={() => startEdit(lot)}>

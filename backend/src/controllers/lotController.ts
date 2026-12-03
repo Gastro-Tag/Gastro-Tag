@@ -5,12 +5,24 @@ import { parseDateOnly } from '../domain/shelfLife';
 
 const noNullByte = (value: string) => !value.includes('\u0000');
 
-const lotFields = z.object({
+/**
+ * Fornecedor ou fabricante (opcional): trim, até 80 caracteres. Vazio (depois do trim) ou null fica sem
+ * fornecedor; na edição, null ou vazio limpa e ausente mantém.
+ */
+const supplierField = z.string({ error: 'Informe o fornecedor como texto ou null.' })
+  .trim()
+  .max(80, 'O fornecedor deve ter no máximo 80 caracteres.')
+  .refine(noNullByte, 'Fornecedor inválido.')
+  .nullable().optional()
+  .transform((value) => (value === '' ? null : value));
+
+const lotFields = z.strictObject({
   code: z.string().trim().min(1, 'Informe o código do lote.').max(60).toUpperCase()
     .refine(noNullByte, 'Código de lote inválido.'),
   expiryDate: z.string().refine((value) => {
     try { parseDateOnly(value); return true; } catch { return false; }
   }, 'Informe uma data real no formato YYYY-MM-DD.'),
+  supplier: supplierField,
 });
 
 const updateSchema = lotFields.partial();

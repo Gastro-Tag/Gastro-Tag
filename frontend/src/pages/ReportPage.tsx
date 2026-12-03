@@ -9,6 +9,7 @@ import { PageLoader, Spinner } from '@/components/ui/Spinner';
 import { useToastContext } from '@/components/ui/Toast';
 import { formatBR, formatDateTimeBR } from '@/utils/date';
 import { REASON_LABEL, REASON_OPTIONS } from '@/utils/labelStatus';
+import { setKitchenPrintName } from '@/utils/labelTemplates';
 import {
   REPORT_HEADER_MAX, reportClosedDetail, reportKitchenTitle, reportLotText, reportPeriodText, reportSituation,
 } from '@/utils/report';
@@ -68,6 +69,7 @@ export function ReportPage() {
         ...current,
         kitchen: { name: saved.kitchenName ?? null, technicalResponsible: saved.technicalResponsible ?? null },
       });
+      setKitchenPrintName(saved.kitchenName);
       setNameDraft(saved.kitchenName ?? '');
       setRespDraft(saved.technicalResponsible ?? '');
       toast('Cabeçalho do relatório salvo.', 'success');

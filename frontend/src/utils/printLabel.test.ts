@@ -1,7 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import type { Label } from '@/types';
-import { PRINTING_CLASS, boxFits, buildTestLabel, compactLabel, discardLineFits, fullLabel, printLabel, printTestLabel, weekdayBlock } from './printLabel';
-import { getLabelTemplate, saveLabelTemplateId, clearLabelTemplateId } from './labelTemplates';
+import { PRINTING_CLASS, boxFits, buildTestLabel, compactLabel, discardLineFits, extrasLevels, fullLabel, openingTime, printLabel, printTestLabel, weekdayBlock } from './printLabel';
+import { getLabelTemplate, saveLabelTemplateId, clearLabelTemplateId, setKitchenPrintName, getKitchenPrintName } from './labelTemplates';
 
 const base = {
   id: '1', shortCode: 'AB12CD', productId: 'p', userId: 'u', lot: 'L1', openedAt: '2026-11-17',
@@ -278,5 +278,113 @@ describe('checagem de largura da linha do descarte', () => {
     expect(discardLineFits(document.querySelector('article') as HTMLElement)).toBe(true);
     line.getBoundingClientRect = rect(4, 208);
     expect(discardLineFits(document.querySelector('article') as HTMLElement)).toBe(false);
+  });
+});
+
+describe('hora da abertura (só quando verdadeira)', () => {
+  // 12:11 UTC = 08:11 em Manaus (UTC-4), dia 02/12.
+  const today = { ...base, openedAt: '2026-12-02', createdAt: '2026-12-02T12:11:00.000Z' } as Label;
+  const retro = { ...today, openedAt: '2026-12-01' } as Label;
+
+  it('abertura no dia do registro (fuso de Manaus) devolve HH:mm', () => {
+    expect(openingTime(today)).toBe('08:11');
+  });
+  it('abertura retroativa não tem hora', () => {
+    expect(openingTime(retro)).toBeNull();
+  });
+  it('02:00 UTC ainda é o dia anterior em Manaus (22:00)', () => {
+    const night = { ...today, openedAt: '2026-12-01', createdAt: '2026-12-02T02:00:00.000Z' } as Label;
+    expect(openingTime(night)).toBe('22:00');
+    // abertura em 02/12 com registro às 02:00 UTC (dia 01 em Manaus) seria hora falsa: só a data.
+    expect(openingTime({ ...night, openedAt: '2026-12-02' } as Label)).toBeNull();
+  });
+  it('registro sem hora (data pura) ou inválido nunca vira "00:00"', () => {
+    expect(openingTime({ ...today, createdAt: '2026-12-02' } as Label)).toBeNull();
+    expect(openingTime({ ...today, createdAt: 'lixo' } as Label)).toBeNull();
+    expect(openingTime({ ...today, createdAt: undefined } as unknown as Label)).toBeNull();
+  });
+  it('aparece nos 4 modelos quando vale e some na retroativa', () => {
+    expect(fullLabel(today, '/logo.png')).toContain('02/12/2026 <span class="pt-time">08:11</span>');
+    for (const id of ['t100x60', 't60x40', 't50x30']) {
+      expect(compactLabel(today, t(id), '/logo.png')).toContain('<span class="pt-time">08:11</span>');
+      expect(compactLabel(retro, t(id), '/logo.png')).not.toContain('pt-time');
+    }
+    expect(fullLabel(retro, '/logo.png')).not.toContain('pt-time');
+  });
+  it('o ajuste pode negar a hora (time: false) e a data da abertura continua', () => {
+    const html = compactLabel(today, t('t50x30'), '/logo.png', { time: false });
+    expect(html).not.toContain('pt-time');
+    expect(html).toContain('<dd>02/12/2026</dd>');
+  });
+  it('filha do Dividir não leva hora (createdAt é a hora do Dividir)', () => {
+    for (const child of [{ parentLabelId: 'p1' }, { parent: { id: 'p1', shortCode: 'ZZ99ZZ' } }, { fractionedAt: '2026-12-02' }]) {
+      const label = { ...today, ...child } as Label;
+      expect(openingTime(label)).toBeNull();
+      expect(fullLabel(label, '/logo.png')).not.toContain('pt-time');
+      expect(compactLabel(label, t('t50x30'), '/logo.png')).not.toContain('pt-time');
+    }
+  });
+  it('a etiqueta de teste leva a hora de agora (dia da cozinha), exercitando a linha com hora', () => {
+    const test = buildTestLabel(new Date('2026-12-02T12:11:00Z'));
+    expect(openingTime(test)).toBe('08:11');
+    expect(fullLabel(test, '/logo.png')).toContain('<span class="pt-time">08:11</span>');
+  });
+});
+
+describe('fornecedor e nome da cozinha (só A4 e 100x60)', () => {
+  const withSupplier = { ...base, lotSupplier: 'Laticínios <i>Boa</i> Vista' } as Label;
+  it('A4 mostra o fornecedor e o nome da cozinha, com escape', () => {
+    const html = fullLabel(withSupplier, '/logo.png', 'Cozinha <b>X</b>');
+    expect(html).toContain('<dt>Fornecedor</dt><dd>Laticínios &lt;i&gt;Boa&lt;/i&gt; Vista</dd>');
+    expect(html).toContain('<div class="print-kitchen">Cozinha &lt;b&gt;X&lt;/b&gt;</div>');
+  });
+  it('100x60 mostra o fornecedor e o nome da cozinha', () => {
+    const html = compactLabel(withSupplier, t('t100x60'), '/logo.png', { kitchenName: 'Cozinha Central' });
+    expect(html).toContain('<dt>Fornecedor</dt><dd>Laticínios');
+    expect(html).toContain('<p class="pt-kitchen">Cozinha Central</p>');
+  });
+  it('60x40 e 50x30 não mudam: sem fornecedor nem cozinha', () => {
+    for (const id of ['t60x40', 't50x30']) {
+      const html = compactLabel(withSupplier, t(id), '/logo.png', { kitchenName: 'Cozinha Central' });
+      expect(html).not.toContain('Fornecedor');
+      expect(html).not.toContain('Cozinha Central');
+      expect(html).toBe(compactLabel(base, t(id), '/logo.png'));
+    }
+  });
+  it('sem fornecedor ou sem nome configurado, nada é impresso', () => {
+    expect(fullLabel(base, '/logo.png')).not.toContain('Fornecedor');
+    expect(fullLabel(base, '/logo.png')).not.toContain('print-kitchen');
+    expect(compactLabel({ ...base, lotSupplier: '  ' } as Label, t('t100x60'), '/logo.png', { kitchenName: null })).not.toContain('Fornecedor');
+    expect(compactLabel(base, t('t100x60'), '/logo.png')).not.toContain('pt-kitchen');
+  });
+  it('o ajuste pode negar fornecedor/cozinha (supplier/kitchen: false)', () => {
+    const html = compactLabel(withSupplier, t('t100x60'), '/logo.png', { kitchenName: 'C', kitchen: false, supplier: false });
+    expect(html).not.toContain('Fornecedor');
+    expect(html).not.toContain('pt-kitchen');
+  });
+  it('nome da cozinha em memória: vazio vira nulo', () => {
+    setKitchenPrintName('  Casa  ');
+    expect(getKitchenPrintName()).toBe('Casa');
+    setKitchenPrintName('   ');
+    expect(getKitchenPrintName()).toBeNull();
+    setKitchenPrintName(undefined);
+    expect(getKitchenPrintName()).toBeNull();
+  });
+});
+
+describe('ordem de cessão dos acréscimos', () => {
+  const full = { ...base, openedAt: '2026-12-02', createdAt: '2026-12-02T12:11:00.000Z', lotSupplier: 'F' } as Label;
+  const keys = (label: Label, id: string, kitchen: string | null) =>
+    extrasLevels(label, t(id), kitchen).map((e) => [e.time, e.kitchen, e.supplier].map((v) => (v ? 'T' : 'F')).join(''));
+  it('100x60: tudo, sem hora, sem cozinha; o fornecedor é o último a sair', () => {
+    expect(keys(full, 't100x60', 'K')).toEqual(['TTT', 'FTT', 'FFT']);
+  });
+  it('50x30 e 60x40: só a hora, sem fornecedor nem cozinha', () => {
+    expect(keys(full, 't50x30', 'K')).toEqual(['TFF']);
+    expect(keys(full, 't60x40', 'K')).toEqual(['TFF']);
+  });
+  it('sem acréscimos não há nível: vale o caminho de sempre', () => {
+    const retro = { ...base, createdAt: '2026-11-17' } as Label;
+    for (const id of ['t100x60', 't60x40', 't50x30']) expect(keys(retro, id, null)).toEqual([]);
   });
 });
