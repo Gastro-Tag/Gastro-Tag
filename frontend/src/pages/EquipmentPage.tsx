@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from 'react';
-import { AlertTriangle, Pencil, Plus, Power, Thermometer } from 'lucide-react';
+import { AlertTriangle, ChevronDown, ChevronRight, Pencil, Plus, Power, RotateCcw, Thermometer } from 'lucide-react';
 import { equipmentApi, settingsApi } from '@/services';
 import { extractError } from '@/services/api';
 import type {
@@ -14,8 +14,8 @@ import { shiftDate, useKitchenInfo } from '@/hooks/useKitchenInfo';
 import { formatDateTimeBR } from '@/utils/date';
 import {
   ACTION_PENDING_LABEL, CORRECTIVE_ACTIONS, CORRECTIVE_ACTION_LABEL, CORRECTIVE_NOTE_MAX, EQUIPMENT_STORAGE_LABEL, NO_READING_TODAY,
-  correctiveActionLabel, equipmentRangeText, isActionPending, isBeforeActionFeature, missingToday, normalizeCorrectiveNote, pendingTodayText,
-  validateEquipmentForm, withoutActionText,
+  correctiveActionLabel, equipmentRangeText, inactiveSectionTitle, isActionPending, isBeforeActionFeature, missingToday, normalizeCorrectiveNote, pendingTodayText,
+  splitEquipment, validateEquipmentForm, withoutActionText,
 } from '@/utils/equipment';
 import { formatTemperatureShort } from '@/utils/temperature';
 import { cn } from '@/utils/cn';
@@ -37,6 +37,8 @@ export function EquipmentPage() {
   const [editing, setEditing] = useState<Equipment | 'new' | null>(null);
   const [deactivating, setDeactivating] = useState<Equipment | null>(null);
   const [deactivateBusy, setDeactivateBusy] = useState(false);
+  const [showInactive, setShowInactive] = useState(false);
+  const [reactivatingId, setReactivatingId] = useState<string | null>(null);
 
   const loadSettings = useCallback(async () => {
     try {
@@ -102,6 +104,21 @@ export function EquipmentPage() {
     }
   }
 
+  async function reactivate(item: Equipment) {
+    if (reactivatingId) return;
+    setReactivatingId(item.id);
+    try {
+      await equipmentApi.reactivate(item.id);
+      toast(settings?.equipmentTemperatureEnabled ? `${item.name} reativado. Volta a aparecer no totem.` : `${item.name} reativado.`, 'success');
+      void loadEquipment();
+      void loadToday();
+    } catch (err) {
+      toast(extractError(err), 'error'); // 409 de nome em uso vem em pt-BR do servidor
+    } finally {
+      setReactivatingId(null);
+    }
+  }
+
   function saved(message: string) {
     toast(message, 'success');
     setEditing(null);
@@ -110,6 +127,7 @@ export function EquipmentPage() {
   }
 
   const enabled = settings?.equipmentTemperatureEnabled === true;
+  const { active: activeEquipment, inactive: inactiveEquipment } = splitEquipment(equipment ?? []);
 
   return (
     <div className="mx-auto max-w-5xl space-y-4">
@@ -162,13 +180,15 @@ export function EquipmentPage() {
           <div className="mt-3"><LoadError title="Não foi possível carregar os equipamentos" message={equipmentError} onRetry={() => void loadEquipment()} /></div>
         ) : !equipment ? (
           <PageLoader />
-        ) : equipment.length === 0 ? (
+        ) : activeEquipment.length === 0 ? (
           <p className="mt-3 rounded-xl border border-dashed border-slate-300 p-6 text-center text-sm text-slate-500">
-            Nenhum equipamento cadastrado. Cadastre cada geladeira ou freezer com a faixa de temperatura que a cozinha definiu.
+            {inactiveEquipment.length === 0
+              ? 'Nenhum equipamento cadastrado. Cadastre cada geladeira ou freezer com a faixa de temperatura que a cozinha definiu.'
+              : 'Nenhum equipamento ativo. Cadastre um novo ou reative um dos desativados abaixo.'}
           </p>
         ) : (
           <ul className="mt-3 divide-y divide-slate-100">
-            {equipment.map((item) => (
+            {activeEquipment.map((item) => (
               <li key={item.id} className="flex flex-wrap items-center gap-3 py-3">
                 <Thermometer className="h-5 w-5 shrink-0 text-slate-400" aria-hidden="true" />
                 <div className="min-w-0 flex-1">
@@ -177,21 +197,50 @@ export function EquipmentPage() {
                     {EQUIPMENT_STORAGE_LABEL[item.storageType]} · faixa {equipmentRangeText(item.minTemperature, item.maxTemperature)}
                   </div>
                 </div>
-                {item.active ? (
-                  <div className="flex gap-2">
-                    <button type="button" className="btn btn-outline btn-sm" aria-label={`Editar ${item.name}`} onClick={() => setEditing(item)}>
-                      <Pencil className="h-3.5 w-3.5" aria-hidden="true" /> Editar
-                    </button>
-                    <button type="button" className="btn btn-outline btn-sm" aria-label={`Desativar ${item.name}`} onClick={() => setDeactivating(item)}>
-                      <Power className="h-3.5 w-3.5" aria-hidden="true" /> Desativar
-                    </button>
-                  </div>
-                ) : (
-                  <span className="badge badge-neutral">Desativado</span>
-                )}
+                <div className="flex gap-2">
+                  <button type="button" className="btn btn-outline btn-sm" aria-label={`Editar ${item.name}`} onClick={() => setEditing(item)}>
+                    <Pencil className="h-3.5 w-3.5" aria-hidden="true" /> Editar
+                  </button>
+                  <button type="button" className="btn btn-outline btn-sm" aria-label={`Desativar ${item.name}`} onClick={() => setDeactivating(item)}>
+                    <Power className="h-3.5 w-3.5" aria-hidden="true" /> Desativar
+                  </button>
+                </div>
               </li>
             ))}
           </ul>
+        )}
+
+        {equipment && inactiveEquipment.length > 0 && (
+          <div className="mt-4 border-t border-slate-100 pt-3">
+            <button
+              type="button" className="flex min-h-11 items-center gap-1.5 text-sm font-bold text-slate-700"
+              aria-expanded={showInactive} aria-controls="temp-desativados" onClick={() => setShowInactive((v) => !v)}
+            >
+              {showInactive ? <ChevronDown className="h-4 w-4" aria-hidden="true" /> : <ChevronRight className="h-4 w-4" aria-hidden="true" />}
+              {inactiveSectionTitle(inactiveEquipment.length)}
+            </button>
+            {showInactive && (
+              <ul id="temp-desativados" className="divide-y divide-slate-100">
+                {inactiveEquipment.map((item) => (
+                  <li key={item.id} className="flex flex-wrap items-center gap-3 py-3">
+                    <Thermometer className="h-5 w-5 shrink-0 text-slate-300" aria-hidden="true" />
+                    <div className="min-w-0 flex-1">
+                      <div className="break-words text-sm font-bold text-slate-500">{item.name}</div>
+                      <div className="text-xs text-slate-500">
+                        {EQUIPMENT_STORAGE_LABEL[item.storageType]} · faixa {equipmentRangeText(item.minTemperature, item.maxTemperature)}
+                      </div>
+                    </div>
+                    <button
+                      type="button" className="btn btn-outline btn-sm" aria-label={`Reativar ${item.name}`}
+                      disabled={reactivatingId !== null} onClick={() => void reactivate(item)}
+                    >
+                      <RotateCcw className="h-3.5 w-3.5" aria-hidden="true" /> {reactivatingId === item.id ? 'Reativando…' : 'Reativar'}
+                    </button>
+                  </li>
+                ))}
+              </ul>
+            )}
+          </div>
         )}
       </section>
 

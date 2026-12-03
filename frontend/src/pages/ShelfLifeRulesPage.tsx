@@ -19,6 +19,7 @@ import { useToastContext } from '@/components/ui/Toast';
 import { formatBR, formatDateTimeBR } from '@/utils/date';
 import { formatTemperatureRange } from '@/utils/temperature';
 import { cn } from '@/utils/cn';
+import { GUARDA_BACKUP_TEXT, GUARDA_NORM_TEXT, GUARDA_RETENTION_TEXT, GUARDA_TITLE } from '@/utils/guarda';
 import { PrintTestPanel } from '@/components/labels/PrintTestPanel';
 import { LABEL_TEMPLATES, setKitchenLabelTemplate, type LabelTemplateId } from '@/utils/labelTemplates';
 import { EXPIRY_MONTHS_MAX, EXPIRY_MONTHS_MIN, parseExpiryMonths, toastAvisoValidade } from '@/utils/expiryWarning';
@@ -461,6 +462,7 @@ export function ShelfLifeRulesPage() {
           {settings && <KitchenTemplateCard settings={settings} busy={settingsBusy} onSave={(value) => void saveLabelTemplate(value)} />}
 
           {settings && <ExpiryWarningCard settings={settings} busy={settingsBusy} onSave={(value) => void saveExpiryMonths(value)} />}
+          <GuardaCard />
           <p className="text-xs leading-relaxed text-slate-500">
             O cabeçalho do relatório (nome da cozinha e responsável técnico) fica em <Link to="/reports" className="font-semibold text-brand-700 underline">Relatório</Link>.
             O registro de temperatura dos equipamentos fica em <Link to="/equipment" className="font-semibold text-brand-700 underline">Temperaturas</Link>.
@@ -534,6 +536,17 @@ export function ShelfLifeRulesPage() {
 }
 
 // ── Produtos sem regra validada ───────────────────────────
+function GuardaCard() {
+  return (
+    <section className="card bg-white p-4 sm:p-5" aria-labelledby="guarda-titulo">
+      <h2 id="guarda-titulo" className="text-base font-bold text-charcoal-800">{GUARDA_TITLE}</h2>
+      <p className="mt-1 text-sm leading-relaxed text-slate-700">{GUARDA_RETENTION_TEXT}</p>
+      <p className="mt-2 text-sm leading-relaxed text-slate-700">{GUARDA_BACKUP_TEXT}</p>
+      <p className="mt-2 text-xs leading-relaxed text-slate-500">{GUARDA_NORM_TEXT}</p>
+    </section>
+  );
+}
+
 function RequireRuleCard({ settings, error, busy, onRetry, onToggle }: {
   settings: AppSettings | null;
   error: string;

@@ -55,14 +55,88 @@ async function labelList(where: Prisma.LabelWhereInput) {
   return { items, total, truncated: total > items.length };
 }
 
+/** Mesmo limite e mesmo formato `{ items, total, truncated }` das listas de etiquetas. */
+async function cappedList<T>(find: (take: number) => Promise<T[]>, count: () => Promise<number>) {
+  const [items, total] = await Promise.all([find(EXPORT_LIST_LIMIT), count()]);
+  return { items, total, truncated: total > items.length };
+}
+
+const emptyList = { items: [], total: 0, truncated: false } as const;
+
+// Campos da leitura. Fora ficam os ids de contas (userId, handlerId, correctiveActionUserId): podem ser de
+// outra pessoa. Os nomes copiados (responsável e quem registrou a ação) são os que a leitura já guarda.
+const readingItem = {
+  id: true, equipmentName: true, temperature: true, minTemperature: true, maxTemperature: true, outOfRange: true,
+  readAt: true, kitchenDate: true, responsibleName: true, note: true,
+  correctiveAction: true, correctiveNote: true, correctiveActionAt: true, correctiveActionByName: true,
+} as const;
+
+type ReadingItem = Prisma.TemperatureReadingGetPayload<{ select: typeof readingItem }>;
+
+function serializeReadingItem(row: ReadingItem) {
+  return {
+    ...row,
+    temperature: Number(row.temperature),
+    minTemperature: Number(row.minTemperature),
+    maxTemperature: Number(row.maxTemperature),
+    kitchenDate: row.kitchenDate.toISOString().slice(0, 10),
+  };
+}
+
+async function readingList(where: Prisma.TemperatureReadingWhereInput) {
+  const list = await cappedList(
+    (take) => prisma.temperatureReading.findMany({ where, select: readingItem, orderBy: { readAt: 'desc' }, take }),
+    () => prisma.temperatureReading.count({ where }),
+  );
+  return { ...list, items: list.items.map(serializeReadingItem) };
+}
+
+// Registro do Plano B sem nomes de terceiros (quem abriu no papel, quem lançou ou encerrou).
+const recordItem = {
+  id: true, productName: true, lot: true, storageType: true, openedAt: true, openedDate: true, discardAt: true,
+  outcome: true, closedAt: true, createdAt: true,
+} as const;
+
+type RecordItem = Prisma.ContingencyRecordGetPayload<{ select: typeof recordItem }>;
+
+function serializeRecordItem(row: RecordItem) {
+  return {
+    ...row,
+    openedDate: row.openedDate.toISOString().slice(0, 10),
+    discardAt: row.discardAt.toISOString().slice(0, 10),
+  };
+}
+
+async function recordList(where: Prisma.ContingencyRecordWhereInput) {
+  const list = await cappedList(
+    (take) => prisma.contingencyRecord.findMany({ where, select: recordItem, orderBy: { createdAt: 'desc' }, take }),
+    () => prisma.contingencyRecord.count({ where }),
+  );
+  return { ...list, items: list.items.map(serializeRecordItem) };
+}
+
+const outageItem = { id: true, durationMs: true, startedAt: true, reportedAt: true, reviewedAt: true } as const;
+
+function outageList(where: Prisma.ConnectivityOutageWhereInput) {
+  return cappedList(
+    (take) => prisma.connectivityOutage.findMany({ where, select: outageItem, orderBy: { reportedAt: 'desc' }, take }),
+    () => prisma.connectivityOutage.count({ where }),
+  );
+}
+
 const EXPORT_NOTICE = [
   'Este arquivo reúne os dados do usuário guardados no banco do GastroTag: cadastro, sessões de acesso,',
-  'etiquetas ligadas à conta, regras cadastradas e alterações nas configurações da cozinha.',
+  'etiquetas ligadas à conta, regras cadastradas, alterações nas configurações da cozinha, leituras de temperatura',
+  'dos equipamentos ligadas à conta e registros do Plano B (contingência) lançados pela conta e quedas avisadas por ela.',
   'Os logs de acesso (método, caminho, IP e tempo da requisição, sem identificar o usuário) ficam nos logs do Docker,',
   'com rotação de cerca de 30 MB por serviço, e não entram neste arquivo.',
   'Os nomes copiados nas etiquetas (responsável e quem encerrou) são registros de rastreabilidade dos alimentos.',
-  '"typedNameMatches" lista etiquetas sem ligação com a conta em que o nome digitado é igual ao nome do usuário',
-  'e pode incluir outra pessoa com o mesmo nome. Cada lista traz no máximo 5000 etiquetas ("truncated" indica corte).',
+  '"typedNameMatches" (em etiquetas e em leituras de temperatura) lista registros sem ligação com a conta em que o',
+  'nome digitado (responsável ou quem registrou a ação corretiva) é igual ao nome do usuário e pode incluir outra',
+  'pessoa com o mesmo nome. Cada lista traz no máximo 5000 itens ("truncated" indica corte).',
+  'No Plano B, quem abriu (como está no papel), quem encerrou um registro e quem revisou uma queda ficam guardados',
+  'só pelo nome: "contingency.nameMatches" lista os que têm o nome igual ao do usuário e, como "typedNameMatches",',
+  'pode incluir alguém com o mesmo nome.',
 ].join(' ');
 
 export const UserService = {
@@ -140,6 +214,10 @@ export const UserService = {
     const pseudonymized = isPseudonymized(user.email);
     const name = user.name.trim();
 
+    // Depois da remoção o nome é "Usuário removido ...": comparar não diria nada sobre a pessoa.
+    const compareName = !pseudonymized && name !== '';
+    const sameName = { equals: name, mode: 'insensitive' } as const;
+
     const [sessions, created, confirmedAsOperator, closed, typedNameMatches, rules, settingsEdits] = await Promise.all([
       prisma.userSession.findMany({
         where: { userId: id },
@@ -149,9 +227,8 @@ export const UserService = {
       labelList({ userId: id }),
       labelList({ handlerId: id }),
       labelList({ closedById: id }),
-      // Depois da remoção o nome é "Usuário removido ...": comparar não diria nada sobre a pessoa.
-      pseudonymized || !name
-        ? Promise.resolve({ items: [], total: 0, truncated: false })
+      !compareName
+        ? Promise.resolve(emptyList)
         : labelList({
           AND: [
             { userId: { not: id } },
@@ -173,6 +250,33 @@ export const UserService = {
       prisma.kitchenSettings.findMany({ where: { updatedById: id }, select: { updatedAt: true } }),
     ]);
 
+    const [readingsRecorded, readingsAsOperator, correctiveActions, readingsTypedName] = await Promise.all([
+      readingList({ userId: id }),
+      readingList({ handlerId: id }),
+      readingList({ correctiveActionUserId: id }),
+      // Como nas etiquetas: só as sem ligação por id com a conta; as ligadas ficam nas listas acima.
+      !compareName
+        ? Promise.resolve(emptyList)
+        : readingList({
+          AND: [
+            { userId: { not: id } },
+            { OR: [{ handlerId: null }, { handlerId: { not: id } }] },
+            { OR: [{ correctiveActionUserId: null }, { correctiveActionUserId: { not: id } }] },
+            { OR: [{ responsibleName: sameName }, { correctiveActionByName: sameName }] },
+          ],
+        }),
+    ]);
+
+    // Plano B: lançar e avisar guardam o id da conta; encerrar e revisar guardam só o nome copiado.
+    const [recordsCreated, outagesReported, recordsOpened, recordsClosed, outagesReviewed] = await Promise.all([
+      recordList({ createdById: id }),
+      outageList({ reportedById: id }),
+      // Quem abriu, como está escrito na folha de papel.
+      compareName ? recordList({ responsibleName: sameName }) : Promise.resolve(emptyList),
+      compareName ? recordList({ closedByName: sameName }) : Promise.resolve(emptyList),
+      compareName ? outageList({ reviewedByName: sameName }) : Promise.resolve(emptyList),
+    ]);
+
     return {
       exportedAt: new Date().toISOString(),
       notice: EXPORT_NOTICE,
@@ -181,6 +285,11 @@ export const UserService = {
       labels: { created, confirmedAsOperator, closed, typedNameMatches },
       rules,
       settingsEdits,
+      temperatureReadings: {
+        recorded: readingsRecorded, confirmedAsOperator: readingsAsOperator, correctiveActions,
+        typedNameMatches: readingsTypedName,
+      },
+      contingency: { recordsCreated, outagesReported, nameMatches: { recordsOpened, recordsClosed, outagesReviewed } },
     };
   },
 

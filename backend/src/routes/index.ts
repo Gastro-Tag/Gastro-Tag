@@ -141,7 +141,7 @@ router.get('/contingency/records', authenticate, requireAdmin, ContingencyContro
 router.post('/contingency/records/:id/close', authenticate, requireAdmin, ContingencyController.closeRecord);
 
 // Temperatura dos equipamentos: registro separado da etiqueta. Ler e registrar é de qualquer conta logada;
-// cadastrar, editar, desativar e consultar o período é só do ADMIN.
+// cadastrar, editar, desativar, reativar e consultar o período é só do ADMIN.
 // "today" e "readings" antes de qualquer /equipment/:id.
 router.get('/equipment', authenticate, EquipmentController.list);
 router.get('/equipment/today', authenticate, EquipmentController.today);
@@ -149,6 +149,7 @@ router.get('/equipment/readings', authenticate, requireAdmin, EquipmentControlle
 router.post('/equipment', authenticate, requireAdmin, EquipmentController.create);
 router.put('/equipment/:id', authenticate, requireAdmin, EquipmentController.update);
 router.delete('/equipment/:id', authenticate, requireAdmin, EquipmentController.remove);
+router.post('/equipment/:id/reactivate', authenticate, requireAdmin, EquipmentController.reactivate);
 router.post('/equipment/:id/readings', authenticate, EquipmentController.createReading);
 // Qualquer conta (o totem roda logado); não depende do registro estar ligado.
 router.post('/equipment/readings/:readingId/corrective-action', authenticate, EquipmentController.recordCorrectiveAction);

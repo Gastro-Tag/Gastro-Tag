@@ -145,3 +145,10 @@ export function pendingTodayText(count: number | undefined): string | null {
   if (!count || count <= 0) return null;
   return count === 1 ? '1 leitura sem ação, registre no painel' : `${count} leituras sem ação, registre no painel`;
 }
+
+/** Separa ativos e desativados (a lista vem com `all=true`), mantendo a ordem recebida. */
+export function splitEquipment<T extends { active: boolean }>(items: T[]): { active: T[]; inactive: T[] } {
+  return { active: items.filter((item) => item.active), inactive: items.filter((item) => !item.active) };
+}
+
+export const inactiveSectionTitle = (count: number): string => `Desativados (${count})`;

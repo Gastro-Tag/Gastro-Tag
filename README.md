@@ -278,6 +278,19 @@ Detalhes e restauração em [`scripts/README.md`](scripts/README.md). Os backups
 - **Limite de login por IP:** no Docker Desktop, aparelhos da rede local podem chegar à API com o mesmo IP, então tentativas de login falhas de um aparelho podem bloquear outros temporariamente.
 - O IP do notebook pode mudar entre redes; refaça o passo 3 (ou fixe com a reserva no roteador, no mesmo passo).
 
+## Guarda dos registros
+
+O GastroTag não apaga etiquetas, leituras de temperatura, registros do Plano B nem versões de regra: produtos, lotes, regras e equipamentos são **desativados**, não apagados, e o histórico continua consultável (a reativação de equipamentos fica em `/equipment`, seção "Desativados").
+
+O que o sistema realmente apaga:
+
+- **Sessões de login expiradas** (e as encerradas há mais de 7 dias), limpas quando o mesmo usuário entra de novo.
+- **Dumps de backup além de `BACKUP_RETENCAO`** (padrão 14 arquivos; conta arquivos, não dias): o script remove os mais antigos só depois de um dump novo bem-sucedido (veja [`scripts/README.md`](scripts/README.md)).
+- **Cópias na pasta de destino de `scripts/copiar-backup.sh`**: ele mantém só os 30 dumps mais recentes (padrão; o segundo argumento muda) e remove os mais antigos.
+- **Logs do Docker**: giram sozinhos (`max-size 10m`, `max-file 3` por serviço), então os mais antigos se perdem.
+
+Os backups são cópias do banco, não o registro principal. Os backups automáticos guardam os 14 dumps mais recentes (padrão, `BACKUP_RETENCAO`): um ao subir o serviço e um por dia no horário marcado. Se o servidor reinicia com frequência ou fica desligado no horário, isso cobre menos de 14 dias. Para manter cópias por mais tempo (por exemplo 180 dias), aumente `BACKUP_RETENCAO` no `.env` e confira o espaço do volume `backups_data`. A Portaria CVS 3/2026 (SP), com vigência adiada para 01/02/2027, pede guarda por 180 dias; este texto descreve o comportamento do sistema e não afirma conformidade. A remoção de dados pessoais de uma conta (tela de usuários) troca os dados pessoais por valores anônimos, mas mantém os registros.
+
 ## Modo totem
 
 A interface de totem para a bancada fica em `http://localhost/totem`: grade de produtos, data de descarte já calculada e impressão em 4 toques no caso simples. Detalhes de uso, instalação em modo quiosque e limitações em [`docs/TOTEM.md`](docs/TOTEM.md).
