@@ -29,8 +29,17 @@ import {
 } from '@/utils/labelTemplates';
 import { useLabelTemplate } from '@/hooks/useLabelTemplate';
 import { LabelTemplateStatus } from '@/components/labels/LabelTemplateStatus';
+import { NO_DAYS_NOTE, storageOptions } from '@/utils/totem';
+import { diasText } from '@/utils/vencimento';
+import { useAuthStore } from '@/store/authStore';
 
 const PACKAGE = 'embalagem';
+
+const STORAGE_CARD: Record<StorageType, { name: string; hint: string; icon: typeof Refrigerator; color: string }> = {
+  REFRIGERADO: { name: 'Refrigerado', hint: 'Sugestão: 4 °C', icon: Refrigerator, color: 'text-sky-600' },
+  CONGELADO: { name: 'Congelado', hint: 'Sugestão: −18 °C', icon: Snowflake, color: 'text-indigo-600' },
+  AMBIENTE: { name: 'Ambiente', hint: 'Sem temperatura', icon: Package, color: 'text-amber-600' },
+};
 
 export function LabelFormPage() {
   const [searchParams] = useSearchParams();
@@ -107,6 +116,10 @@ export function LabelFormPage() {
   const lots = useMemo(() => (product ? usableLots(product) : []), [product]);
   const expiredLots = useMemo(() => (product?.lots ?? []).filter((lot) => lot.computedStatus === 'expired' && !lot.needsReview), [product]);
   const selectedLot = lots.find((lot) => lot.id === form.source);
+  // Os 3 armazenamentos aparecem; os sem prazo no produto ficam por último com uma nota. Uma regra ativa pode
+  // dar o prazo e quem decide é o servidor (preview).
+  const storageChoices = product ? storageOptions(product) : [];
+  const accountName = useAuthStore((state) => state.user?.name);
 
   // Só o número válido segue ao servidor; sem ele, o preview calcula a data e não valida a faixa da regra.
   // Ambiente não tem temperatura: nada é exigido nem enviado, mesmo que algo tenha sido digitado antes.
@@ -247,7 +260,7 @@ export function LabelFormPage() {
         </button>
         <h1 className="page-title">Gerar Etiqueta</h1>
         <p className="page-subtitle">
-          Alimento: <strong className="text-charcoal-800">{product.name}</strong> • Marca: {product.brand}
+          Produto: <strong className="text-charcoal-800">{product.name}</strong> • Marca: {product.brand}
         </p>
       </div>
 
@@ -333,11 +346,20 @@ export function LabelFormPage() {
                   value={form.responsibleName}
                   onChange={(e) => setField('responsibleName', e.target.value)}
                   className="input pl-10"
-                  placeholder="Nome completo do manipulador"
+                  placeholder="Nome completo de quem está manipulando"
                   required
                   maxLength={100}
                 />
               </div>
+              {accountName && form.responsibleName.trim() !== accountName && (
+                <button
+                  type="button"
+                  className="mt-1.5 min-h-[32px] text-xs font-bold text-brand-700 underline underline-offset-2"
+                  onClick={() => setField('responsibleName', accountName)}
+                >
+                  Usar meu nome ({accountName})
+                </button>
+              )}
             </Field>
 
             <Field label="Data de Abertura / Preparo" required>
@@ -364,68 +386,36 @@ export function LabelFormPage() {
 
             <Field label="Condição de Armazenamento" required>
               <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 mt-1.5">
-                <label className={cn(
-                  'flex items-center gap-3 p-3.5 rounded-2xl border cursor-pointer transition-all',
-                  form.storageType === 'REFRIGERADO'
-                    ? 'border-brand-500 bg-brand-50 text-charcoal-800'
-                    : 'border-slate-300 hover:border-slate-400 bg-white text-slate-600'
-                )}>
-                  <input
-                    type="radio"
-                    name="storageType"
-                    value="REFRIGERADO"
-                    checked={form.storageType === 'REFRIGERADO'}
-                    onChange={() => setField('storageType', 'REFRIGERADO')}
-                    className="accent-brand-600"
-                  />
-                  <Refrigerator className="w-5 h-5 text-sky-600 shrink-0" />
-                  <div>
-                    <span className="text-xs font-bold block">Refrigerado</span>
-                    <span className="text-[11px] text-slate-600">Sugestão: 4 °C</span>
-                  </div>
-                </label>
-
-                <label className={cn(
-                  'flex items-center gap-3 p-3.5 rounded-2xl border cursor-pointer transition-all',
-                  form.storageType === 'CONGELADO'
-                    ? 'border-brand-500 bg-brand-50 text-charcoal-800'
-                    : 'border-slate-300 hover:border-slate-400 bg-white text-slate-600'
-                )}>
-                  <input
-                    type="radio"
-                    name="storageType"
-                    value="CONGELADO"
-                    checked={form.storageType === 'CONGELADO'}
-                    onChange={() => setField('storageType', 'CONGELADO')}
-                    className="accent-brand-600"
-                  />
-                  <Snowflake className="w-5 h-5 text-indigo-600 shrink-0" />
-                  <div>
-                    <span className="text-xs font-bold block">Congelado</span>
-                    <span className="text-[11px] text-slate-600">Sugestão: −18 °C</span>
-                  </div>
-                </label>
-
-                <label className={cn(
-                  'flex items-center gap-3 p-3.5 rounded-2xl border cursor-pointer transition-all',
-                  form.storageType === 'AMBIENTE'
-                    ? 'border-brand-500 bg-brand-50 text-charcoal-800'
-                    : 'border-slate-300 hover:border-slate-400 bg-white text-slate-600'
-                )}>
-                  <input
-                    type="radio"
-                    name="storageType"
-                    value="AMBIENTE"
-                    checked={form.storageType === 'AMBIENTE'}
-                    onChange={() => setField('storageType', 'AMBIENTE')}
-                    className="accent-brand-600"
-                  />
-                  <Package className="w-5 h-5 text-amber-600 shrink-0" />
-                  <div>
-                    <span className="text-xs font-bold block">Ambiente</span>
-                    <span className="text-[11px] text-slate-600">Sem temperatura</span>
-                  </div>
-                </label>
+                {storageChoices.map(({ type, hasDays }) => {
+                  const info = STORAGE_CARD[type];
+                  const Icon = info.icon;
+                  return (
+                    <label
+                      key={type}
+                      className={cn(
+                        'flex items-center gap-3 p-3.5 rounded-2xl border cursor-pointer transition-all',
+                        form.storageType === type
+                          ? 'border-brand-500 bg-brand-50 text-charcoal-800'
+                          : 'border-slate-300 hover:border-slate-400 bg-white text-slate-600'
+                      )}
+                    >
+                      <input
+                        type="radio"
+                        name="storageType"
+                        value={type}
+                        checked={form.storageType === type}
+                        onChange={() => setField('storageType', type)}
+                        className="accent-brand-600"
+                      />
+                      <Icon className={cn('w-5 h-5 shrink-0', info.color)} />
+                      <div>
+                        <span className="text-xs font-bold block">{info.name}</span>
+                        <span className="text-[11px] text-slate-600">{info.hint}</span>
+                        {!hasDays && <span className="mt-0.5 block text-[11px] font-semibold text-amber-700">{NO_DAYS_NOTE}</span>}
+                      </div>
+                    </label>
+                  );
+                })}
               </div>
             </Field>
 
@@ -480,8 +470,17 @@ export function LabelFormPage() {
             )}
           </form>
 
+          {/* Ajustes do aparelho (logo e modelo): recolhidos, não são dados do alimento */}
+          <details className="card group">
+            <summary className="flex min-h-[48px] cursor-pointer list-none items-center justify-between gap-3 px-5 py-3 text-xs font-bold uppercase tracking-wider text-slate-600 [&::-webkit-details-marker]:hidden">
+              <span>Ajustes de impressão deste aparelho</span>
+              <span className="text-[11px] font-semibold normal-case tracking-normal">
+                Etiqueta: {getLabelTemplate(templateId).name} · {logoUrl ? 'logo da cozinha' : 'logo GastroTag'}
+              </span>
+            </summary>
+            <div className="space-y-4 px-5 pb-5">
           {/* Logo Customizer */}
-          <div className="card p-5">
+          <div className="rounded-2xl border border-slate-200 p-5">
             <p className="text-xs font-bold uppercase tracking-wider text-slate-600 pb-2 border-b border-slate-100 mb-3">
               Identificação do Estabelecimento
             </p>
@@ -513,7 +512,7 @@ export function LabelFormPage() {
           </div>
 
           {/* Modelo de etiqueta (por aparelho) */}
-          <div className="card p-5">
+          <div className="rounded-2xl border border-slate-200 p-5">
             <p className="text-xs font-bold uppercase tracking-wider text-slate-600 pb-2 border-b border-slate-100 mb-3">
               Modelo da Etiqueta
             </p>
@@ -572,6 +571,9 @@ export function LabelFormPage() {
               tamanho de papel na impressora ({getLabelTemplate(templateId).name}).
             </p>
           </div>
+
+            </div>
+          </details>
 
           {expiryWarning && preview && (
             <div id="aviso-validade-digitada" role="alert" className="p-3.5 notice text-xs">
@@ -751,7 +753,7 @@ function LabelPreviewCard({
             </span>
           </div>
           <span className="text-[10px] font-bold bg-black/20 px-2 py-1 rounded-md">
-            {preview ? `${preview.rule.shelfLifeDays} dias` : '—'}
+            {preview ? diasText(preview.rule.shelfLifeDays) : '—'}
           </span>
         </div>
 

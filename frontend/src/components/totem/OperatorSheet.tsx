@@ -1,7 +1,8 @@
 import { useEffect, useRef, useState } from 'react';
 import { Check, Plus, ShieldCheck, User } from 'lucide-react';
 import { totemApi } from '@/services';
-import { extractError } from '@/services/api';
+import { extractError, extractErrorCode } from '@/services/api';
+import { pinErrorText } from '@/utils/pinError';
 import type { TotemOperator } from '@/types';
 import { useTotemStore } from '@/store/totemStore';
 import { cleanName } from '@/utils/totem';
@@ -62,7 +63,7 @@ export function OperatorSheet() {
             const { operator: verified, handlerToken: token, expiresAt } = data.data;
             setVerifiedOperator(verified, token, expiresAt);
           } catch (err) {
-            return extractError(err);
+            return pinErrorText(extractError(err), extractErrorCode(err));
           }
         }}
       />
@@ -92,7 +93,7 @@ export function OperatorSheet() {
     <div className="fixed inset-0 z-50 flex items-end justify-center bg-black/55" role="dialog" aria-modal="true" aria-label="Responsável">
       <div className="flex max-h-[100dvh] w-full max-w-5xl flex-col rounded-t-3xl bg-slate-100 p-4 pb-4 shadow-2xl sm:rounded-t-[32px] sm:p-6 sm:pb-8 [@media(max-height:500px)]:rounded-none [@media(max-height:500px)]:p-3 [@media(max-height:500px)]:pb-3">
         <h2 className="shrink-0 text-xl font-extrabold text-charcoal-800 sm:text-2xl">Quem está manipulando?</h2>
-        <p className="mb-3 mt-0.5 shrink-0 text-sm font-medium text-slate-500 sm:mb-5 sm:text-base [@media(max-height:500px)]:mb-2">
+        <p className="mb-3 mt-0.5 shrink-0 text-sm font-medium text-slate-600 sm:mb-5 sm:text-base [@media(max-height:500px)]:mb-2">
           {pinOperators.length > 0 ? 'Toque no seu nome. Quem tem PIN confirma o PIN.' : 'Toque no seu nome.'}
         </p>
 

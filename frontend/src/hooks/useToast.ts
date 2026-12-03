@@ -1,4 +1,5 @@
 import { useState, useCallback } from 'react';
+import { pushToast, toastDuration } from '@/utils/toast';
 
 export type ToastType = 'success' | 'error' | 'warning' | 'info';
 
@@ -15,13 +16,20 @@ export function useToast() {
 
   const push = useCallback((message: string, type: ToastType = 'info') => {
     const id = String(++nextToastId);
-    setToasts((prev) => [...prev, { id, message, type }]);
-    setTimeout(() => setToasts((prev) => prev.filter((t) => t.id !== id)), 3500);
+    // Mesmo aviso repetido não empilha: o novo substitui o anterior.
+    setToasts((prev) => pushToast(prev, { id, message, type }));
+    // Erro fica até 20 s (ou até a pessoa fechar); os outros somem num tempo proporcional ao texto.
+    setTimeout(() => setToasts((prev) => prev.filter((t) => t.id !== id)), toastDuration(type, message));
   }, []);
 
   const dismiss = useCallback((id: string) => {
     setToasts((prev) => prev.filter((t) => t.id !== id));
   }, []);
 
-  return { toasts, toast: push, dismiss };
+  // Ao trocar de tela, erros da tela anterior não fazem mais sentido (confirmações de sucesso ficam).
+  const clearErrors = useCallback(() => {
+    setToasts((prev) => prev.filter((t) => t.type !== 'error'));
+  }, []);
+
+  return { toasts, toast: push, dismiss, clearErrors };
 }

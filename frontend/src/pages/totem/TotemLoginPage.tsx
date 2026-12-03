@@ -33,7 +33,7 @@ export function TotemLoginPage() {
           <h1 className="text-3xl font-extrabold sm:text-4xl tracking-tight text-charcoal-800">
             Gastro<span className="text-brand-500">Tag</span>
           </h1>
-          <p className="mt-1 text-base font-medium sm:text-lg text-slate-500">Ativar este totem de etiquetas</p>
+          <p className="mt-1 text-base font-medium sm:text-lg text-slate-600">Ativar este totem de etiquetas</p>
         </div>
 
         <form onSubmit={handleSubmit} className="space-y-4 rounded-3xl border border-slate-200 bg-white p-5 sm:space-y-5 sm:p-8 shadow-card-lg">

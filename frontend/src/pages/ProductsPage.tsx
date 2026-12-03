@@ -103,7 +103,7 @@ export function ProductsPage() {
     if (!toDelete) return;
     try {
       await productApi.remove(toDelete.id);
-      toast(`"${toDelete.name}" removido com sucesso.`, 'success');
+      toast(`"${toDelete.name}" desativado.`, 'success');
       setToDelete(null);
       fetchProducts();
     } catch (err) {
@@ -286,9 +286,9 @@ export function ProductsPage() {
       {/* ── Confirm delete ───────────────────────────── */}
       <ConfirmDialog
         open={!!toDelete}
-        title="Excluir produto"
-        body={`Tem certeza que deseja remover "${toDelete?.name}"? Esta ação desativará o produto no catálogo.`}
-        confirmLabel="Excluir"
+        title="Desativar produto"
+        body={`Desativar "${toDelete?.name}"? O produto deixa de aparecer na lista e não pode mais ser etiquetado. Etiquetas, lotes e regras já registrados continuam no histórico. Por enquanto não há botão para reativar pela tela.`}
+        confirmLabel="Desativar"
         danger
         onConfirm={confirmDelete}
         onCancel={() => setToDelete(null)}
@@ -418,8 +418,8 @@ function ProductCard({ product: p, onLabel, onEdit, onLots, onDelete }: {
           <button
             onClick={onDelete}
             className="btn btn-ghost btn-sm p-2 text-slate-400 hover:text-rose-600 hover:bg-rose-50"
-            aria-label={`Excluir ${p.name}`}
-            title="Excluir produto"
+            aria-label={`Desativar ${p.name}`}
+            title="Desativar produto"
           >
             <Trash2 className="w-4 h-4" />
           </button>

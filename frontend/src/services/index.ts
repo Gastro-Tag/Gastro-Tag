@@ -118,10 +118,10 @@ export const productApi = {
 
 // ── Lots ────────────────────────────────────────────────
 export const lotApi = {
-  create: (productId: string, data: { code: string; expiryDate: string }) =>
+  create: (productId: string, data: { code: string; expiryDate: string; supplier?: string }) =>
     api.post<ApiResponse<ProductLot>>(`/products/${productId}/lots`, data),
 
-  update: (productId: string, lotId: string, data: { code?: string; expiryDate?: string }) =>
+  update: (productId: string, lotId: string, data: { code?: string; expiryDate?: string; supplier?: string }) =>
     api.put<ApiResponse<ProductLot>>(`/products/${productId}/lots/${lotId}`, data),
 
   remove: (productId: string, lotId: string) =>
@@ -272,6 +272,10 @@ export const equipmentApi = {
   /** Desativa (o histórico fica). */
   deactivate: (id: string) =>
     api.delete<ApiResponse<Equipment>>(`/equipment/${id}`),
+
+  /** Reativa (ADMIN); já ativo → 200 como está; nome igual ao de um ativo → 409. */
+  reactivate: (id: string) =>
+    api.post<ApiResponse<Equipment>>(`/equipment/${id}/reactivate`),
 
   /** 201 na criação, 200 no reenvio com o mesmo `requestId`. */
   addReading: (id: string, data: EquipmentReadingDTO) =>

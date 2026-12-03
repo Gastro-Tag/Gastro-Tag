@@ -155,10 +155,10 @@ export function CloseLabelDialog({ label, isAdmin, onClose, onClosed, initialOut
         )}
 
         <div className="flex flex-col-reverse gap-2 pt-1 sm:flex-row sm:justify-end">
-          <button type="button" className="btn btn-outline" onClick={onClose} disabled={submitting}>Cancelar</button>
+          <button type="button" className="btn btn-outline" onClick={onClose} disabled={submitting}>Voltar</button>
           <button type="submit" className={outcome === 'USADO' ? 'btn btn-primary' : 'btn btn-danger'} disabled={!canSubmit}>
             {submitting && <Spinner size="sm" className="text-white" />}
-            {outcome === 'USADO' ? 'Marcar como usado' : outcome === 'DESCARTADO' ? 'Confirmar descarte' : 'Cancelar etiqueta'}
+            {outcome === 'USADO' ? 'Confirmar uso' : outcome === 'DESCARTADO' ? 'Confirmar descarte' : 'Cancelar etiqueta'}
           </button>
         </div>
       </form>

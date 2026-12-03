@@ -1,4 +1,5 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
+import { setIdleDraft } from '@/utils/idleDraft';
 import { TouchKeyboard, type Capitalize, type KeyboardLayout } from './TouchKeyboard';
 
 interface KeyboardSheetProps {
@@ -34,6 +35,12 @@ export function KeyboardSheet({
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
 
+  // Texto digitado e ainda não confirmado: a volta ao início apagaria ("Ainda está aí?").
+  useEffect(() => {
+    setIdleDraft(draft !== initialValue && draft.length > 0, 'keyboard');
+    return () => setIdleDraft(false, 'keyboard');
+  }, [draft, initialValue]);
+
   function update(value: string) {
     setDraft(value);
     setError('');
@@ -59,7 +66,7 @@ export function KeyboardSheet({
       <div className="max-h-[100dvh] w-full max-w-5xl overflow-y-auto overscroll-contain rounded-t-3xl bg-slate-100 p-3 pb-4 shadow-2xl sm:rounded-t-[32px] sm:p-5 sm:pb-6 [@media(max-height:500px)]:grid [@media(max-height:500px)]:grid-cols-[minmax(0,2fr)_minmax(0,3fr)] [@media(max-height:500px)]:content-start [@media(max-height:500px)]:gap-x-3 [@media(max-height:500px)]:rounded-none [@media(max-height:500px)]:p-2 [@media(max-height:500px)]:pb-2">
         <div className="mb-2 px-1 sm:mb-3 [@media(max-height:500px)]:col-start-1 [@media(max-height:500px)]:mb-1">
           <h2 className="text-xl font-extrabold text-charcoal-800 sm:text-2xl">{title}</h2>
-          {hint && <p className="mt-0.5 text-sm font-medium text-slate-500 sm:text-base">{hint}</p>}
+          {hint && <p className="mt-0.5 text-sm font-medium text-slate-600 sm:text-base">{hint}</p>}
         </div>
 
         <div className="mb-2 min-h-[56px] break-all rounded-2xl border border-brand-500 bg-white px-4 py-2 text-2xl font-extrabold text-charcoal-800 sm:mb-3 sm:min-h-[72px] sm:px-5 sm:py-3 sm:text-3xl [@media(max-height:500px)]:col-start-1 [@media(max-height:500px)]:mb-1 [@media(max-height:500px)]:min-h-[48px]">

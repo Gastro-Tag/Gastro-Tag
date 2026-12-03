@@ -123,6 +123,11 @@ export const EquipmentController = {
     res.json({ success: true, data: await EquipmentService.deactivate(id) });
   },
 
+  async reactivate(req: Request, res: Response) {
+    const id = idSchema.parse(req.params.id);
+    res.json({ success: true, data: await EquipmentService.reactivate(id) });
+  },
+
   async createReading(req: Request, res: Response) {
     const equipmentId = idSchema.parse(req.params.id);
     const { handlerToken, responsibleName, ...data } = readingSchema.parse(req.body);

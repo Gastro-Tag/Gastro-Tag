@@ -164,6 +164,21 @@ export const EquipmentService = {
   },
 
   /**
+   * Reativa um equipamento desativado. Já ativo → devolve como está. O nome não pode coincidir com o de
+   * outro ativo (sem diferenciar maiúsculas): mesma trava do cadastro, para dois envios não criarem iguais.
+   */
+  async reactivate(id: string) {
+    const row = await prisma.$transaction(async (tx) => {
+      const current = await tx.equipment.findUnique({ where: { id } });
+      if (!current) throw Errors.notFound('Equipamento');
+      if (current.active) return current;
+      await assertNameFree(tx, current.name, id);
+      return tx.equipment.update({ where: { id }, data: { active: true } });
+    });
+    return serializeEquipment(row);
+  },
+
+  /**
    * Registra uma leitura. Fora da faixa não é recusada: grava `outOfRange`. O reenvio com o mesmo
    * `requestId` é resolvido antes de tudo (configuração, equipamento e token), como em POST /labels.
    */

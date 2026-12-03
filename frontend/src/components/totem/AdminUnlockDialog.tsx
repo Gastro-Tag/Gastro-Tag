@@ -33,7 +33,7 @@ export function AdminUnlockDialog({ onUnlock, onCancel }: { onUnlock: () => void
           <ShieldCheck className="h-8 w-8 shrink-0 text-brand-600" />
           <div>
             <h2 className="text-xl font-extrabold sm:text-2xl">Área do administrador</h2>
-            <p className="text-sm text-slate-500 sm:text-base">Confirme com uma conta de administrador.</p>
+            <p className="text-sm text-slate-600 sm:text-base">Confirme com uma conta de administrador.</p>
           </div>
         </div>
 
