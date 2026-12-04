@@ -1,8 +1,7 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { useNavigate } from 'react-router';
-import { isAxiosError } from 'axios';
 import {
-  AlarmClock, AlertTriangle, CheckCircle2, ClipboardList, Hash, History, PackageOpen, Printer,
+  AlarmClock, AlertTriangle, CheckCircle2, ChevronRight, ClipboardList, Hash, PackageOpen,
   Refrigerator, RefreshCw, Search, Snowflake, Tag, Thermometer, WifiOff, X,
 } from 'lucide-react';
 import { labelApi, productApi } from '@/services';
@@ -16,14 +15,14 @@ import { asLabelCode, pendingText, rejectedText } from '@/utils/contingencyQueue
 import { useDueLabels } from '@/hooks/useDueLabels';
 import { useKitchenInfo } from '@/hooks/useKitchenInfo';
 import { useEquipmentSummary } from '@/hooks/useEquipmentSummary';
-import { daysOverdue, formatBR, formatDateTimeBR, kitchenDayOf } from '@/utils/date';
+import { daysBetween, formatBR, kitchenDayOf } from '@/utils/date';
 import { diasText, labelExpiredText } from '@/utils/vencimento';
-import { printLabel } from '@/utils/printLabel';
 import { STORAGE_LABEL, getUsage, normalizeText } from '@/utils/totem';
+import { filterActiveLabels } from '@/utils/totemLabels';
 import { StorageIcon } from '@/components/ui/StorageIcon';
 import { cn } from '@/utils/cn';
 
-type Tab = 'nova' | 'ultimas';
+type Tab = 'nova' | 'etiquetas';
 
 /** Sistema fora do ar: o que fazer agora, sem nenhuma chamada à API. */
 function OfflineHome({ pending, rejected, onRegister, onRetry }: { pending: number; rejected: number; onRegister: () => void; onRetry: () => Promise<void> }) {
@@ -74,7 +73,9 @@ export function TotemHomePage() {
   // Código da etiqueta aberto pela busca única ("Abrir etiqueta XXXXXXXX").
   const [codeOpen, setCodeOpen] = useState<string | null>(null);
   const { offline, pending, rejected } = useTotemContext();
-  // Muda depois de encerrar pela folha do código: "Últimas etiquetas" recarrega.
+  // Etiqueta tocada na tela "Etiquetas": abre a mesma folha da busca pelo código, sem nova consulta.
+  const [openLabel, setOpenLabel] = useState<Label | null>(null);
+  // Muda depois de encerrar ou reimprimir pela folha: a lista de "Etiquetas" recarrega.
   const [recentKey, setRecentKey] = useState(0);
   const [category, setCategory] = useState('');
   const [notice, setNotice] = useState<Notice | null>(null);
@@ -103,7 +104,7 @@ export function TotemHomePage() {
   // Inatividade: o shell avisa e a tela volta ao estado inicial.
   useEffect(() => {
     const reset = () => {
-      setTab('nova'); setSearch(''); setSearchOpen(false); setCodeOpen(null); setCategory(''); setNotice(null);
+      setTab('nova'); setSearch(''); setSearchOpen(false); setCodeOpen(null); setOpenLabel(null); setCategory(''); setNotice(null);
     };
     window.addEventListener('totem:idle', reset);
     return () => window.removeEventListener('totem:idle', reset);
@@ -146,6 +147,7 @@ export function TotemHomePage() {
   }, [ordered, search, category]);
 
   const codeQuery = asLabelCode(search);
+  const categoryOf = useCallback((productId: string) => products.find((p) => p.id === productId)?.category, [products]);
 
   // Sistema fora do ar: o topo e a grade dão lugar a um bloco único (a etiqueta em outro fluxo não é interrompida).
   if (offline) return <OfflineHome pending={pending} rejected={rejected} onRegister={() => navigate('/totem/sem-sistema')} onRetry={due.reload} />;
@@ -175,9 +177,9 @@ export function TotemHomePage() {
               </span>
             )}
           </button>
-          {/* A grade de produtos é a tela inicial; "Últimas" abre a lista e toca-se de novo para voltar à grade. */}
-          <TabButton active={tab === 'ultimas'} icon={<History className="h-5 w-5 shrink-0 sm:h-6 sm:w-6" />} onClick={() => setTab(tab === 'ultimas' ? 'nova' : 'ultimas')}>
-            Últimas
+          {/* A grade de produtos é a tela inicial; "Etiquetas" abre as etiquetas ativas e toca-se de novo para voltar à grade. */}
+          <TabButton active={tab === 'etiquetas'} icon={<Tag className="h-5 w-5 shrink-0 sm:h-6 sm:w-6" />} onClick={() => setTab(tab === 'etiquetas' ? 'nova' : 'etiquetas')}>
+            Etiquetas
           </TabButton>
           {equipment.enabled && (
             <button
@@ -202,7 +204,8 @@ export function TotemHomePage() {
           )}
         </div>
 
-        {tab === 'nova' && (
+        {/* Mesma busca e mesmas categorias nas duas telas: na grade filtram produtos; em "Etiquetas", as etiquetas. */}
+        {(
           <div className="mt-2 space-y-2 sm:mt-3 sm:space-y-3">
             <div className="flex gap-2 sm:gap-3">
               <button
@@ -302,11 +305,25 @@ export function TotemHomePage() {
             </div>
           )
         ) : (
-          <RecentLabels key={recentKey} onNotice={setNotice} />
+          <ActiveLabels
+            key={recentKey}
+            search={search}
+            category={category}
+            categoryOf={categoryOf}
+            onOpen={setOpenLabel}
+            onClearFilters={() => { setSearch(''); setCategory(''); }}
+          />
         )}
       </div>
 
-      {codeOpen && <CodeLookupSheet code={codeOpen} onClose={() => setCodeOpen(null)} onClosedLabel={() => { void due.reload(); setRecentKey((n) => n + 1); }} />}
+      {(codeOpen || openLabel) && (
+        <CodeLookupSheet
+          code={codeOpen ?? undefined}
+          label={openLabel ?? undefined}
+          onClose={() => { setCodeOpen(null); setOpenLabel(null); }}
+          onClosedLabel={() => { void due.reload(); setRecentKey((n) => n + 1); }}
+        />
+      )}
 
       {searchOpen && (
         <KeyboardSheet
@@ -419,13 +436,20 @@ function EmptyBlock({ icon, title, text, action }: {
   );
 }
 
-// ── Últimas etiquetas / reimpressão ───────────────────────
-function RecentLabels({ onNotice }: { onNotice: (notice: Notice) => void }) {
-  const navigate = useNavigate();
+// ── Etiquetas ativas (antes "Últimas") ─────────────────────
+const ACTIVE_LIMIT = 100;
+
+function ActiveLabels({ search, category, categoryOf, onOpen, onClearFilters }: {
+  search: string;
+  category: string;
+  categoryOf: (productId: string) => string | null | undefined;
+  onOpen: (label: Label) => void;
+  onClearFilters: () => void;
+}) {
   const [labels, setLabels] = useState<Label[]>([]);
+  const [total, setTotal] = useState(0);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
-  const [busyId, setBusyId] = useState<string | null>(null);
   const kitchen = useKitchenInfo();
   const today = kitchen?.kitchenToday ?? kitchenDayOf();
 
@@ -433,8 +457,10 @@ function RecentLabels({ onNotice }: { onNotice: (notice: Notice) => void }) {
     setLoading(true);
     setError('');
     try {
-      const { data } = await labelApi.list({ page: 1, limit: 15, status: 'ATIVA' });
+      // Etiquetas ativas da cozinha toda, das mais recentes para as mais antigas (ordem da API).
+      const { data } = await labelApi.list({ page: 1, limit: ACTIVE_LIMIT, status: 'ATIVA' });
       setLabels(data.data);
+      setTotal(data.meta?.total ?? data.data.length);
     } catch (err) {
       setError(extractError(err));
     } finally {
@@ -444,34 +470,7 @@ function RecentLabels({ onNotice }: { onNotice: (notice: Notice) => void }) {
 
   useEffect(() => { void load(); }, [load]);
 
-  async function reprint(label: Label) {
-    if (busyId) return;
-    setBusyId(label.id);
-    try {
-      try {
-        printLabel(label, localStorage.getItem('gastrotag_logo'));
-      } catch {
-        onNotice({ tone: 'error', text: 'Não foi possível abrir a impressão. Confira a impressora e tente de novo.' });
-        return;
-      }
-      try {
-        await labelApi.registerPrint(label.id);
-        onNotice({ tone: 'ok', text: 'Etiqueta reimpressa e registrada no histórico.' });
-        void load();
-      } catch (err) {
-        if (isAxiosError(err) && !err.response) {
-          // Sem resposta (rede): a impressão já saiu, o aviso não pode sugerir que nada foi impresso.
-          onNotice({ tone: 'error', text: 'Etiqueta enviada para impressão, mas o registro no histórico falhou (sem rede?). A contagem de impressões pode ficar desatualizada.' });
-        } else {
-          // Com resposta (ex.: 409 etiqueta encerrada): o servidor recusou; a etiqueta impressa não vale.
-          onNotice({ tone: 'error', text: `${extractError(err)} Não use a etiqueta impressa.` });
-          void load();
-        }
-      }
-    } finally {
-      setBusyId(null);
-    }
-  }
+  const visible = useMemo(() => filterActiveLabels(labels, search, category, categoryOf), [labels, search, category, categoryOf]);
 
   if (loading) return <div className="flex h-64 items-center justify-center"><Spinner size="lg" /></div>;
   if (error) {
@@ -489,52 +488,59 @@ function RecentLabels({ onNotice }: { onNotice: (notice: Notice) => void }) {
       <EmptyBlock
         icon={<Tag className="h-14 w-14 text-slate-300" />}
         title="Nenhuma etiqueta ativa"
-        text="As etiquetas ativas aparecem aqui para reimpressão. As já encerradas ficam no histórico do painel."
+        text="As etiquetas abertas aparecem aqui para dar baixa ou reimprimir. As já encerradas ficam no histórico do painel."
+      />
+    );
+  }
+  if (visible.length === 0) {
+    return (
+      <EmptyBlock
+        icon={<Tag className="h-14 w-14 text-slate-300" />}
+        title="Nenhuma etiqueta encontrada"
+        text={search ? `Nada para “${search}”.` : 'Nenhuma etiqueta ativa nesta categoria.'}
+        action={<button type="button" className="btn btn-outline h-16 px-10 text-xl" onClick={onClearFilters}>Limpar filtros</button>}
       />
     );
   }
 
   return (
     <div className="mx-auto max-w-4xl space-y-3">
-      {labels.map((label) => {
-        const daysPast = daysOverdue(label.discardAt, today);
+      {total > labels.length && (
+        <p className="rounded-2xl bg-slate-100 px-4 py-3 text-base font-bold text-slate-700 sm:text-lg">
+          Mostrando as {labels.length} mais recentes de {total}. Use a busca para achar as outras.
+        </p>
+      )}
+      {visible.map((label) => {
+        const daysPast = daysBetween(label.discardAt, today);
+        const daysLeft = daysBetween(today, label.discardAt);
         const expired = daysPast > 0;
         return (
-        <div key={label.id} className="flex flex-col gap-3 rounded-3xl border border-slate-200 bg-white p-4 shadow-card sm:flex-row sm:items-center sm:gap-4">
-          <div className="min-w-0 flex-1">
-            <div className="line-clamp-2 break-words text-xl font-extrabold sm:text-2xl">{label.productName ?? label.product?.name ?? '—'}</div>
-            <div className="mt-1 flex flex-wrap gap-x-5 gap-y-1 text-base font-medium text-slate-600">
-              <span>Cód. <strong className="font-mono text-charcoal-800">{label.shortCode}</strong></span>
-              <span>Lote <strong className="text-charcoal-800">{label.lot}</strong></span>
-              <span>{STORAGE_LABEL[label.storageType]}</span>
-              <span>Descarte <strong className={expired ? 'text-rose-700' : 'text-brand-700'}>{formatBR(label.discardAt)}</strong></span>
-              <span>{formatDateTimeBR(label.createdAt)}</span>
+          <button
+            key={label.id}
+            type="button"
+            onClick={() => onOpen(label)}
+            aria-label={`Abrir etiqueta ${label.shortCode}, ${label.productName ?? label.product?.name ?? ''}`}
+            className="flex w-full touch-manipulation items-center gap-3 rounded-3xl border border-slate-200 bg-white p-4 text-left shadow-card transition-transform active:scale-[0.99] sm:gap-4"
+          >
+            <div className="min-w-0 flex-1">
+              <div className="line-clamp-2 break-words text-xl font-extrabold sm:text-2xl">{label.productName ?? label.product?.name ?? '—'}</div>
+              <div className="mt-1 flex flex-wrap gap-x-5 gap-y-1 text-base font-medium text-slate-600">
+                <span>Cód. <strong className="font-mono text-charcoal-800">{label.shortCode}</strong></span>
+                <span>Lote <strong className="text-charcoal-800">{label.lot}</strong></span>
+                <span>{STORAGE_LABEL[label.storageType]}</span>
+                <span>Descarte <strong className={expired ? 'text-rose-700' : 'text-brand-700'}>{formatBR(label.discardAt)}</strong></span>
+              </div>
+              <div
+                className={cn(
+                  'mt-2 inline-block rounded-md px-2.5 py-1 text-base font-bold',
+                  expired ? 'bg-rose-50 text-rose-700' : daysLeft <= 2 ? 'bg-amber-50 text-amber-800' : 'bg-emerald-50 text-emerald-800',
+                )}
+              >
+                {expired ? labelExpiredText(daysPast) : daysLeft === 0 ? 'Vence hoje' : `Vence em ${diasText(daysLeft)}`}
+              </div>
             </div>
-            {expired && (
-              <div className="mt-2 inline-block rounded-md bg-rose-50 px-2.5 py-1 text-base font-bold text-rose-700">{labelExpiredText(daysPast)}</div>
-            )}
-          </div>
-          {expired ? (
-            <button
-              type="button"
-              onClick={() => navigate('/totem/descartar')}
-              className="btn btn-danger h-14 w-full shrink-0 gap-2 px-6 text-lg font-extrabold sm:h-16 sm:w-auto"
-            >
-              <AlarmClock className="h-6 w-6" />
-              Ver em Para descartar
-            </button>
-          ) : (
-            <button
-              type="button"
-              disabled={busyId !== null}
-              onClick={() => void reprint(label)}
-              className="btn btn-primary h-14 w-full shrink-0 gap-2 px-6 text-lg font-extrabold sm:h-16 sm:w-auto"
-            >
-              {busyId === label.id ? <Spinner size="sm" className="text-white" /> : <Printer className="h-6 w-6" />}
-              Reimprimir
-            </button>
-          )}
-        </div>
+            <ChevronRight className="h-8 w-8 shrink-0 text-slate-400" aria-hidden="true" />
+          </button>
         );
       })}
     </div>

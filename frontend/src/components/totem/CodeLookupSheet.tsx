@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { useNavigate } from 'react-router';
-import { AlertTriangle, CheckCircle2, Scissors, ShieldCheck, Trash2, User } from 'lucide-react';
+import { isAxiosError } from 'axios';
+import { AlertTriangle, CheckCircle2, Printer, Scissors, ShieldCheck, Trash2, User } from 'lucide-react';
 import { labelApi } from '@/services';
 import { extractError } from '@/services/api';
 import type { DiscardReason, Label, LabelOutcome } from '@/types';
@@ -14,6 +15,7 @@ import { useTotemStore } from '@/store/totemStore';
 import { daysBetween, formatBR, formatDateTimeBR, kitchenDayOf } from '@/utils/date';
 import { CODE_LENGTH, codeActions, codeProblem, dueState, earlierWarning, normalizeCode } from '@/utils/fefo';
 import { isHandlerInvalid } from '@/utils/handler';
+import { printLabel } from '@/utils/printLabel';
 import { outcomeText, REASON_LABEL } from '@/utils/labelStatus';
 import { STORAGE_LABEL, getHandlerToken, getOperator } from '@/utils/totem';
 import { cn } from '@/utils/cn';
@@ -23,10 +25,13 @@ const deviceToday = kitchenDayOf;
 
 /**
  * Folha da etiqueta pelo código. Sem `code`: teclado só com o alfabeto do código. Com `code` (já digitado na busca
- * única da tela inicial): consulta direto e abre a folha, ou mostra o erro do servidor.
+ * única da tela inicial): consulta direto e abre a folha, ou mostra o erro do servidor. Com `label` (toque no cartão
+ * da tela "Etiquetas"): abre a folha direto, sem nova consulta.
  */
-export function CodeLookupSheet({ code, onClose, onClosedLabel }: { code?: string; onClose: () => void; onClosedLabel?: () => void }) {
-  const [label, setLabel] = useState<Label | null>(null);
+export function CodeLookupSheet({ code, label: initial, onClose, onClosedLabel }: {
+  code?: string; label?: Label; onClose: () => void; onClosedLabel?: () => void;
+}) {
+  const [label, setLabel] = useState<Label | null>(initial ?? null);
 
   if (label) return <CodeLabelSheet label={label} onClose={onClose} onClosedLabel={onClosedLabel} />;
   if (code) return <CodeAutoLookup code={code} onFound={setLabel} onClose={onClose} />;
@@ -183,6 +188,39 @@ function CodeLabelSheet({ label, onClose, onClosedLabel }: { label: Label; onClo
     }
   }
 
+  // Reimprimir (vinha do cartão de "Últimas"): imprime primeiro e depois registra no histórico.
+  async function reprint() {
+    if (lock.current) return;
+    lock.current = true;
+    setSubmitting(true);
+    setError('');
+    try {
+      try {
+        printLabel(label, localStorage.getItem('gastrotag_logo'));
+      } catch {
+        setError('Não foi possível abrir a impressão. Confira a impressora e tente de novo.');
+        return;
+      }
+      try {
+        await labelApi.registerPrint(label.id);
+        onClosedLabel?.();
+        setStep({ kind: 'done', tone: 'ok', text: `${label.shortCode} reimpressa e registrada no histórico.` });
+      } catch (err) {
+        if (isAxiosError(err) && !err.response) {
+          // Sem resposta (rede): a impressão já saiu, o aviso não pode sugerir que nada foi impresso.
+          setStep({ kind: 'done', tone: 'warn', text: 'Etiqueta enviada para impressão, mas o registro no histórico falhou (sem rede?). A contagem de impressões pode ficar desatualizada.' });
+        } else {
+          // Com resposta (ex.: 409 etiqueta encerrada): o servidor recusou; a etiqueta impressa não vale.
+          setError(`${extractError(err)} Não use a etiqueta impressa.`);
+          onClosedLabel?.();
+        }
+      }
+    } finally {
+      lock.current = false;
+      setSubmitting(false);
+    }
+  }
+
   const fefoUsed = step.kind === 'confirm' && step.outcome === 'USADO' && activeLabels
     ? earlierWarning(activeLabels.items, label) : null;
 
@@ -292,6 +330,16 @@ function CodeLabelSheet({ label, onClose, onClosedLabel }: { label: Label; onClo
                     className="btn btn-outline h-16 gap-2 text-lg font-extrabold sm:h-20 sm:text-xl"
                   >
                     <Scissors className="h-6 w-6" /> Dividir
+                  </button>
+                )}
+                {active && !expired && (
+                  <button
+                    type="button"
+                    disabled={submitting}
+                    onClick={() => void reprint()}
+                    className="btn btn-outline h-16 gap-2 text-lg font-extrabold sm:h-20 sm:text-xl"
+                  >
+                    {submitting ? <Spinner size="sm" /> : <Printer className="h-6 w-6" />} Reimprimir
                   </button>
                 )}
                 <button ref={active ? undefined : primaryRef} type="button" onClick={onClose} className="btn btn-ghost h-16 text-lg font-bold">Fechar</button>
