@@ -416,7 +416,7 @@ async function splitResult(db: Db, parentId: string, childWhere: Prisma.LabelWhe
 
 export interface LabelFilters {
   productId?: string; userId?: string; q?: string; from?: string; to?: string;
-  storageType?: StorageType;
+  storageType?: StorageType[];
   status?: 'ATIVA' | 'ENCERRADA'; due?: 'expired' | 'today' | 'upcoming'; parentLabelId?: string;
   /**
    * cadastrado: `lotId` preenchido; informado: `lotId` nulo (validade digitada na hora);
@@ -519,7 +519,7 @@ function labelWhere(filters: LabelFilters, period: 'openedAt' | 'createdAt'): Pr
         ...(toDate && { lt: kitchenDayStartInstant(addDays(toDate, 1)) }),
       } };
   return {
-    ...(productId && { productId }), ...(userId && { userId }), ...(storageType && { storageType }),
+    ...(productId && { productId }), ...(userId && { userId }), ...(storageType?.length && { storageType: { in: storageType } }),
     ...(status && { status }), ...(parentLabelId && { parentLabelId }),
     ...(dueWhere && { discardAt: dueWhere }),
     ...periodWhere,

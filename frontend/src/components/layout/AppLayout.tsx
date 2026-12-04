@@ -18,6 +18,7 @@ import {
 } from 'lucide-react';
 import { useAuthStore } from '@/store/authStore';
 import { cn } from '@/utils/cn';
+import { formatLongDay } from '@/utils/date';
 import { ChangePasswordDialog } from './ChangePasswordDialog';
 import { useKitchenTemplateSync } from '@/hooks/useLabelTemplate';
 
@@ -71,12 +72,7 @@ export function AppLayout({ children }: { children: ReactNode }) {
 
   const pageInfo = getPageInfo();
   const TopTitle = location.pathname.startsWith('/contingency') || location.pathname.startsWith('/equipment') ? 'h1' : 'p';
-  const todayFormatted = new Intl.DateTimeFormat('pt-BR', {
-    weekday: 'long',
-    day: 'numeric',
-    month: 'long',
-    timeZone: 'America/Manaus',
-  }).format(new Date());
+  const todayFormatted = formatLongDay();
 
   const chefName = user?.name ? `Chef ${user.name.split(' ')[0]}` : 'Chef Operador';
 
@@ -227,7 +223,7 @@ export function AppLayout({ children }: { children: ReactNode }) {
             <TopTitle className="text-lg font-bold text-charcoal-800 tracking-tight leading-none truncate">
               {pageInfo.title}
             </TopTitle>
-            <p className="text-xs text-slate-600 mt-1 capitalize font-medium">
+            <p className="text-xs text-slate-600 mt-1 font-medium">
               {todayFormatted} • {pageInfo.subtitle}
             </p>
           </div>

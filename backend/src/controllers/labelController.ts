@@ -5,6 +5,7 @@ import { OperatorService } from '../services/operatorService';
 import { parseDateOnly } from '../domain/shelfLife';
 import { LABEL_TEMPERATURE_MAX, LABEL_TEMPERATURE_MIN } from '../domain/temperature';
 import { SHORT_CODE_ALPHABET, SHORT_CODE_LENGTH } from '../utils/dateUtils';
+import { queryList } from '../utils/queryList';
 
 // O Postgres recusa o byte NUL em texto: sem esta guarda o erro viraria 500 em vez de 422.
 const noNul = (value: string) => !value.includes('\u0000');
@@ -99,7 +100,7 @@ const filterFields = z.object({
   q: z.string().max(120).refine(noNul, 'Busca inválida.').optional(),
   from: dateSchema.optional(),
   to: dateSchema.optional(),
-  storageType: z.enum(['REFRIGERADO', 'CONGELADO', 'AMBIENTE']).optional(),
+  storageType: queryList(z.enum(['REFRIGERADO', 'CONGELADO', 'AMBIENTE'])),
   status: z.enum(['ATIVA', 'ENCERRADA']).optional(),
   // Pela data da cozinha. Faz sentido junto com status=ATIVA.
   due: z.enum(['expired', 'today', 'upcoming']).optional(),

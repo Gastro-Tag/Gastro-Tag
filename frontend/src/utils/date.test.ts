@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { daysOverdue, daysUntil, daysUntilLabel, kitchenDayOf, productStatusLabel, weekdayShort } from './date';
+import { daysOverdue, daysUntil, daysUntilLabel, formatLongDay, kitchenDayOf, productStatusLabel, weekdayShort } from './date';
 
 describe('daysUntilLabel (lote)', () => {
   it('vencido', () => {
@@ -73,5 +73,11 @@ describe('daysUntil / daysOverdue', () => {
     expect(daysOverdue('2026-12-04', '2026-12-03')).toBe(0);
     expect(daysOverdue('2026-12-02', '2026-12-03')).toBe(1);
     expect(daysOverdue('2026-11-29T00:00:00.000Z', '2026-12-03')).toBe(4);
+  });
+});
+
+describe('formatLongDay', () => {
+  it('só a primeira letra maiúscula', () => {
+    expect(formatLongDay(new Date('2026-12-04T15:00:00Z'))).toBe('Sexta-feira, 4 de dezembro');
   });
 });
