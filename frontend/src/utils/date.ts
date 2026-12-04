@@ -83,3 +83,11 @@ export function weekdayShort(iso: string): string {
   if (date.getUTCFullYear() !== y || date.getUTCMonth() !== m - 1 || date.getUTCDate() !== d) return '';
   return WEEKDAYS_SHORT[date.getUTCDay()];
 }
+
+const LONG_DAY = new Intl.DateTimeFormat('pt-BR', { weekday: 'long', day: 'numeric', month: 'long', timeZone: 'America/Manaus' });
+
+/** "Sexta-feira, 4 de dezembro": só a primeira letra maiúscula, como na escrita normal. */
+export function formatLongDay(date: Date = new Date()): string {
+  const text = LONG_DAY.format(date);
+  return text.charAt(0).toUpperCase() + text.slice(1);
+}

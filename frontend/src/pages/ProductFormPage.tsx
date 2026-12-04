@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { useNavigate, useParams } from 'react-router';
 import { isAxiosError } from 'axios';
-import { ArrowLeft, Save, AlertCircle, Refrigerator, Snowflake, FileText, Package } from 'lucide-react';
+import { ArrowLeft, Save, Refrigerator, Snowflake, FileText, Package } from 'lucide-react';
 import { productApi } from '@/services';
 import { useToastContext } from '@/components/ui/Toast';
 import { Spinner, PageLoader } from '@/components/ui/Spinner';
@@ -172,14 +172,14 @@ export function ProductFormPage() {
   if (loading) return <PageLoader />;
   if (loadError) {
     return (
-      <div className="max-w-3xl">
+      <div className="max-w-4xl mx-auto">
         <LoadError title="Não foi possível carregar o produto." message={loadError} onRetry={() => setLoadTry((value) => value + 1)} />
       </div>
     );
   }
 
   return (
-    <div className="max-w-3xl space-y-6">
+    <div className="max-w-4xl mx-auto space-y-6">
       {/* Header */}
       <div>
         <button
@@ -294,16 +294,12 @@ export function ProductFormPage() {
               Prazo após a abertura
             </h2>
           </div>
+          <p className="-mt-2 text-xs text-slate-600 font-medium">
+            Preencha pelo menos uma condição. Deixe em branco as que não se aplicam.
+          </p>
 
-          <div className="notice p-3.5 text-xs flex items-start gap-2.5">
-            <AlertCircle className="notice-ico" />
-            <span>
-              Preencha ao menos uma condição (Refrigerado, Congelado ou Ambiente). Esses prazos alimentam o cálculo automático da data de descarte no momento da rotulagem.
-            </span>
-          </div>
-
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-            <Field label="Refrigerado (dias pós-abertura)">
+          <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
+            <Field label="Refrigerado — dias após aberto">
               <div className="relative">
                 <Refrigerator className="absolute left-3.5 top-1/2 -translate-y-1/2 w-4 h-4 text-sky-600" />
                 <input
@@ -316,12 +312,10 @@ export function ProductFormPage() {
                   placeholder="Ex: 3"
                 />
               </div>
-              <p className="text-xs text-slate-600 mt-1 font-medium">
-                Prazo máximo sob refrigeração (4 °C).
-              </p>
+              <p className="text-xs text-slate-600 mt-1 font-medium">Geladeira (até 4 °C).</p>
             </Field>
 
-            <Field label="Congelado (dias pós-abertura)">
+            <Field label="Congelado — dias após aberto">
               <div className="relative">
                 <Snowflake className="absolute left-3.5 top-1/2 -translate-y-1/2 w-4 h-4 text-indigo-600" />
                 <input
@@ -334,12 +328,10 @@ export function ProductFormPage() {
                   placeholder="Ex: 30"
                 />
               </div>
-              <p className="text-xs text-slate-600 mt-1 font-medium">
-                Prazo máximo em freezer (-18 °C).
-              </p>
+              <p className="text-xs text-slate-600 mt-1 font-medium">Freezer (−18 °C).</p>
             </Field>
 
-            <Field label="Dias em temperatura ambiente (após aberto)">
+            <Field label="Ambiente — dias após aberto">
               <div className="relative">
                 <Package className="absolute left-3.5 top-1/2 -translate-y-1/2 w-4 h-4 text-amber-600" />
                 <input
@@ -351,9 +343,7 @@ export function ProductFormPage() {
                   className="input pl-10"
                 />
               </div>
-              <p className="text-xs text-slate-600 mt-1 font-medium">
-                Para produto guardado fora de refrigeração depois de aberto (secos, óleos). Deixe vazio se não se aplica.
-              </p>
+              <p className="text-xs text-slate-600 mt-1 font-medium">Fora da geladeira (secos, óleos).</p>
             </Field>
           </div>
         </div>

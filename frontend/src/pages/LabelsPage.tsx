@@ -21,6 +21,23 @@ import { cn } from '@/utils/cn';
 import { extractError } from '@/services/api';
 import { LOT_SOURCE_OPTIONS, lotSourceText, parseLotSource } from '@/utils/lotSource';
 import { printLabel } from '@/utils/printLabel';
+import { FilterChips, type FilterOption } from '@/components/ui/FilterChips';
+
+const STORAGE_OPTIONS: FilterOption<StorageType>[] = [
+  { value: 'REFRIGERADO', label: 'Refrigerado' },
+  { value: 'CONGELADO', label: 'Congelado' },
+  { value: 'AMBIENTE', label: 'Ambiente' },
+];
+const STORAGE_TEXT: Record<StorageType, string> = { REFRIGERADO: 'refrigerado', CONGELADO: 'congelado', AMBIENTE: 'ambiente' };
+const STATUS_OPTIONS: FilterOption<LabelStatus>[] = [
+  { value: 'ATIVA', label: 'Ativas' },
+  { value: 'ENCERRADA', label: 'Encerradas' },
+];
+const DUE_OPTIONS: FilterOption<'expired' | 'today' | 'upcoming'>[] = [
+  { value: 'expired', label: 'Vencidas' },
+  { value: 'today', label: 'Vencem hoje' },
+  { value: 'upcoming', label: 'Próximas' },
+];
 
 export function LabelsPage() {
   const navigate = useNavigate();
@@ -33,7 +50,7 @@ export function LabelsPage() {
   const [search, setSearch] = useState('');
   const [from, setFrom] = useState('');
   const [to, setTo] = useState('');
-  const [storageType, setStorageType] = useState<StorageType | ''>('');
+  const [storageType, setStorageType] = useState<StorageType[]>([]);
   // O painel liga aqui com ?status=ATIVA&due=expired|today|upcoming.
   const [status, setStatus] = useState<LabelStatus | ''>(() => {
     const value = searchParams.get('status');
@@ -76,7 +93,7 @@ export function LabelsPage() {
       const base: LabelListParams = {
         q: debouncedSearch.trim() || undefined,
         from: from || undefined, to: to || undefined,
-        storageType: storageType || undefined,
+        storageType: storageType.length ? storageType : undefined,
         lotSource: lotSource || undefined,
       };
       if (discardToday) {
@@ -158,9 +175,9 @@ export function LabelsPage() {
     void fetchLabels();
   }
 
-  const hasFilters = Boolean(search || from || to || storageType || status || due || lotSource || discardToday);
+  const hasFilters = Boolean(search || from || to || storageType.length || status || due || lotSource || discardToday);
   const clearFilters = () => {
-    setSearch(''); setFrom(''); setTo(''); setStorageType(''); setStatus(''); setDue(''); setLotSource(''); setDiscardToday(false);
+    setSearch(''); setFrom(''); setTo(''); setStorageType([]); setStatus(''); setDue(''); setLotSource(''); setDiscardToday(false);
   };
 
   return (
@@ -227,51 +244,38 @@ export function LabelsPage() {
           />
           <span aria-hidden="true" className="pointer-events-none absolute -top-2 left-3 bg-white px-1 text-[10px] font-bold uppercase tracking-wide text-slate-600">Aberta até</span>
         </label>
-        <select
-          className="input text-xs"
-          aria-label="Armazenamento"
-          value={storageType}
-          onChange={(e) => setStorageType(e.target.value as StorageType | '')}
-        >
-          <option value="">Todos os armazenamentos</option>
-          <option value="REFRIGERADO">Refrigerado</option>
-          <option value="CONGELADO">Congelado</option>
-          <option value="AMBIENTE">Ambiente</option>
-        </select>
-        <select
-          className="input text-xs"
-          aria-label="Situação da etiqueta"
-          value={discardToday ? 'ATIVA' : status}
-          disabled={discardToday}
-          onChange={(e) => { setStatus(e.target.value as LabelStatus | ''); if (e.target.value !== 'ATIVA') setDue(''); }}
-        >
-          <option value="">Todas as situações</option>
-          <option value="ATIVA">Ativas</option>
-          <option value="ENCERRADA">Encerradas</option>
-        </select>
-        <select
-          className="input text-xs"
-          aria-label="Vencimento"
-          value={discardToday ? '' : due}
-          disabled={discardToday || status !== 'ATIVA'}
-          title={status !== 'ATIVA' ? 'Escolha "Ativas" para filtrar por vencimento' : undefined}
-          onChange={(e) => setDue(e.target.value as typeof due)}
-        >
-          <option value="">Qualquer vencimento</option>
-          <option value="expired">Vencidas</option>
-          <option value="today">Vencem hoje</option>
-          <option value="upcoming">Próximas</option>
-        </select>
-        <select
-          className="input text-xs"
-          aria-label="Embalagem"
-          value={lotSource}
-          onChange={(e) => setLotSource(parseLotSource(e.target.value))}
-        >
-          {LOT_SOURCE_OPTIONS.map((option) => (
-            <option key={option.value} value={option.value}>{option.label}</option>
-          ))}
-        </select>
+        <div className="flex flex-wrap gap-x-6 gap-y-3 md:col-span-2 xl:col-span-4">
+          <FilterChips
+            label="Armazenamento"
+            options={STORAGE_OPTIONS}
+            selected={storageType}
+            onChange={setStorageType}
+          />
+          <FilterChips
+            label="Situação"
+            multiple={false}
+            options={STATUS_OPTIONS}
+            selected={discardToday ? ['ATIVA'] : status ? [status] : []}
+            disabled={discardToday}
+            onChange={(next) => { const value = next[0] ?? ''; setStatus(value); if (value !== 'ATIVA') setDue(''); }}
+          />
+          <FilterChips
+            label="Vencimento"
+            multiple={false}
+            options={DUE_OPTIONS}
+            selected={!discardToday && due ? [due] : []}
+            disabled={discardToday || status !== 'ATIVA'}
+            title={status !== 'ATIVA' ? 'Escolha "Ativas" para filtrar por vencimento' : undefined}
+            onChange={(next) => setDue(next[0] ?? '')}
+          />
+          <FilterChips
+            label="Embalagem"
+            multiple={false}
+            options={LOT_SOURCE_OPTIONS.filter((option): option is FilterOption<LotSource> => option.value !== '')}
+            selected={lotSource ? [lotSource] : []}
+            onChange={(next) => setLotSource(next[0] ?? '')}
+          />
+        </div>
         <div className="flex flex-wrap items-center gap-2 md:col-span-2 xl:col-span-4 pt-1 print:hidden">
           <button
             type="button"
@@ -368,7 +372,7 @@ export function LabelsPage() {
         <ExportDialog
           filters={{
             q: debouncedSearch.trim() || undefined,
-            storageType: storageType || undefined,
+            storageType: storageType.length ? storageType : undefined,
             lotSource: lotSource || undefined,
             status: status || undefined,
             due: status === 'ATIVA' && due ? due : undefined,
@@ -396,7 +400,7 @@ function ExportDialog({ filters, shortcutActive, openedFrom, openedTo, onClose }
 
   const summary = [
     filters.q && `busca “${filters.q}”`,
-    filters.storageType && ({ REFRIGERADO: 'refrigerado', CONGELADO: 'congelado', AMBIENTE: 'ambiente' }[filters.storageType]),
+    [filters.storageType ?? []].flat().map((type) => STORAGE_TEXT[type]).join(' ou '),
     filters.status && (filters.status === 'ATIVA' ? 'ativas' : 'encerradas'),
     lotSourceText(filters.lotSource ?? '') && `embalagem: ${lotSourceText(filters.lotSource ?? '')}`,
     filters.due && { expired: 'vencidas', today: 'vencem hoje', upcoming: 'próximas' }[filters.due],

@@ -108,11 +108,13 @@ export interface CreateProductDTO {
   notes?:                 string;
 }
 
+export type ProductStorageFilter = 'refrigerado' | 'congelado' | 'ambiente';
+
 export interface ProductFilters {
   search?:   string;
   status?:   ProductStatus;
-  storage?:  'refrigerado' | 'congelado' | 'ambiente' | '';
-  category?: string;
+  storage?:  ProductStorageFilter[];
+  category?: string[];
   sort?:     'name' | 'brand' | 'date' | 'created';
   order?:    'asc' | 'desc';
   page?:     number;
@@ -248,7 +250,7 @@ export type LotSource = 'cadastrado' | 'informado' | 'anterior';
 
 export interface LabelListParams {
   productId?: string; userId?: string; page?: number; limit?: number;
-  q?: string; from?: string; to?: string; storageType?: string;
+  q?: string; from?: string; to?: string; storageType?: StorageType | StorageType[];
   status?: LabelStatus;
   /** Só com status ATIVA. */
   due?: 'expired' | 'today' | 'upcoming';
@@ -258,7 +260,7 @@ export interface LabelListParams {
 
 /** Filtros da exportação CSV (ADMIN). `from`/`to` valem para a data de criação. */
 export interface LabelExportParams {
-  q?: string; from?: string; to?: string; storageType?: string;
+  q?: string; from?: string; to?: string; storageType?: StorageType | StorageType[];
   status?: LabelStatus;
   due?: 'expired' | 'today' | 'upcoming';
   lotSource?: LotSource;
@@ -442,8 +444,8 @@ export interface SettingsUpdateMeta {
 
 export interface RuleFilters {
   productId?:       string;
-  category?:        string;
-  storageType?:     StorageType;
+  category?:        string | string[];
+  storageType?:     StorageType | StorageType[];
   includeInactive?: boolean;
   page?:            number;
   limit?:           number;

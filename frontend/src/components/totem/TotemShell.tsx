@@ -15,6 +15,7 @@ import { PrintTestPanel } from '@/components/labels/PrintTestPanel';
 import { useKitchenTemplateSync, useLabelTemplate } from '@/hooks/useLabelTemplate';
 import { LABEL_TEMPLATES, LABEL_TEMPLATE_NOT_CHOSEN_TEXT, getLabelTemplate } from '@/utils/labelTemplates';
 import { cn } from '@/utils/cn';
+import { formatLongDay } from '@/utils/date';
 import { createPressGesture } from '@/utils/pressGesture';
 import { AdminUnlockDialog } from './AdminUnlockDialog';
 import { OperatorSheet } from './OperatorSheet';
@@ -107,7 +108,7 @@ function TotemShell() {
   const outletContext: TotemOutletContext = { offline, pending: sync.pending, rejected: sync.rejected, refreshCounts: sync.refreshCounts };
 
   const clock = new Intl.DateTimeFormat('pt-BR', { hour: '2-digit', minute: '2-digit', timeZone: 'America/Manaus' }).format(now);
-  const date = new Intl.DateTimeFormat('pt-BR', { weekday: 'long', day: 'numeric', month: 'long', timeZone: 'America/Manaus' }).format(now);
+  const date = formatLongDay(now);
 
   return (
     <div className="totem-root flex h-[100dvh] flex-col bg-white text-charcoal-800">
@@ -139,7 +140,7 @@ function TotemShell() {
 
         <div className="hidden text-center md:block">
           <div className="text-3xl font-extrabold tabular-nums leading-none">{clock}</div>
-          <div className="mt-1 text-sm font-medium capitalize text-slate-600">{date}</div>
+          <div className="mt-1 text-sm font-medium text-slate-600">{date}</div>
         </div>
 
         <button
