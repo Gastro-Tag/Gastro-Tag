@@ -21,8 +21,8 @@ export type SortOrder     = 'asc' | 'desc';
 export interface ProductFilters {
   search?:   string;
   status?:   ProductStatus;
-  storage?:  'refrigerado' | 'congelado' | 'ambiente';
-  category?: string;
+  storage?:  ('refrigerado' | 'congelado' | 'ambiente')[];
+  category?: string[];
   sort?:     ProductSort;
   order?:    SortOrder;
   page?:     number;
@@ -58,23 +58,32 @@ export const ProductService = {
     // ── Build WHERE ────────────────────────────────────
     const where: Prisma.ProductWhereInput = { active: true };
 
+    // Cada filtro é um grupo OU; os grupos se somam (E).
+    const and: Prisma.ProductWhereInput[] = [];
+
     // Texto
     if (search) {
-      where.OR = [
+      and.push({ OR: [
         { name:  { contains: search, mode: 'insensitive' } },
         { brand: { contains: search, mode: 'insensitive' } },
-      ];
+      ] });
     }
 
-    // Categoria
-    if (category) {
-      where.category = { equals: category, mode: 'insensitive' };
+    // Categoria: qualquer uma das marcadas
+    if (category?.length) {
+      and.push({ OR: category.map((name) => ({ category: { equals: name, mode: 'insensitive' as const } })) });
     }
 
-    // Tipo de armazenamento
-    if (storage === 'refrigerado') where.daysValidRefrigerated = { gt: 0 };
-    if (storage === 'congelado')   where.daysValidFrozen       = { gt: 0 };
-    if (storage === 'ambiente')    where.daysValidAmbient      = { gt: 0 };
+    // Armazenamento: tem prazo em qualquer uma das condições marcadas
+    if (storage?.length) {
+      const byStorage: Record<string, Prisma.ProductWhereInput> = {
+        refrigerado: { daysValidRefrigerated: { gt: 0 } },
+        congelado:   { daysValidFrozen:       { gt: 0 } },
+        ambiente:    { daysValidAmbient:      { gt: 0 } },
+      };
+      and.push({ OR: storage.map((item) => byStorage[item]) });
+    }
+    if (and.length) where.AND = and;
 
     // Status baseado na validade dos lotes ativos
     if (status === 'valid' || status === 'expiring' || status === 'expired') {

@@ -3,6 +3,7 @@ import { z } from 'zod';
 import { RuleService } from '../services/ruleService';
 import { parseDateOnly } from '../domain/shelfLife';
 import { LABEL_TEMPERATURE_MAX, LABEL_TEMPERATURE_MIN } from '../domain/temperature';
+import { queryList } from '../utils/queryList';
 
 const noNullByte = (value: string) => !value.includes('\u0000');
 
@@ -48,8 +49,8 @@ const versionSchema = versionFields.refine(temperatureOrder, temperatureOrderErr
 
 const listSchema = z.object({
   productId: z.string().uuid().optional(),
-  category: z.string().trim().max(60).optional(),
-  storageType: z.enum(['REFRIGERADO', 'CONGELADO', 'AMBIENTE']).optional(),
+  category: queryList(z.string().trim().max(60).refine(noNullByte, 'Categoria inválida.')),
+  storageType: queryList(z.enum(['REFRIGERADO', 'CONGELADO', 'AMBIENTE'])),
   includeInactive: z.enum(['true', 'false']).optional().transform((value) => value === 'true'),
   page: z.coerce.number().int().positive().default(1),
   limit: z.coerce.number().int().positive().max(100).default(20),

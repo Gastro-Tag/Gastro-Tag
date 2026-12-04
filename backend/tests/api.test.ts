@@ -5639,3 +5639,100 @@ describe('refinamento: mensagens, byte NUL, lote e números do dashboard', () =>
     expect(typeof res.body.data.labelCount).toBe('number');
   });
 });
+
+describe('filtros com várias opções marcadas', () => {
+  const tag = `mf${suffix.slice(0, 6)}`;
+  const catA = `Cat A ${tag}`;
+  const catB = `Cat B ${tag}`;
+  const catC = `Cat C ${tag}`;
+  let adminToken = '';
+  const asAdmin = () => `Bearer ${adminToken}`;
+  let fridgeId = '';
+  let freezerId = '';
+  let shelfId = '';
+  let mixedId = '';
+
+  beforeAll(async () => {
+    const login = await request(app).post('/api/auth/login').set('X-Forwarded-For', '198.51.100.91')
+      .send({ email, password: 'TestPassword123!' });
+    adminToken = login.body.data.accessToken;
+    // Prazos fictícios, só para o teste.
+    const make = async (name: string, data: object) => {
+      const created = await prisma.product.create({ data: { name: `${name} ${tag}`, brand: 'Teste', ...data } });
+      productIds.push(created.id);
+      return created.id;
+    };
+    fridgeId = await make('Geladeira', { daysValidRefrigerated: 3, category: catA });
+    freezerId = await make('Freezer', { daysValidFrozen: 30, category: catB });
+    shelfId = await make('Prateleira', { daysValidAmbient: 60, category: catC });
+    mixedId = await make('Misto', { daysValidRefrigerated: 3, daysValidFrozen: 30, daysValidAmbient: 60 });
+  });
+
+  const products = (query: string) =>
+    request(app).get(`/api/products?search=${encodeURIComponent(tag)}&limit=100&${query}`).set('Authorization', asAdmin());
+  const idsOf = (res: { body: { data: { id: string }[] } }) => res.body.data.map((item) => item.id).sort();
+
+  it('products: one storage keeps working, several storages return any of them', async () => {
+    const one = await products('storage=congelado').expect(200);
+    expect(idsOf(one)).toEqual([freezerId, mixedId].sort());
+
+    const two = await products('storage=refrigerado&storage=congelado').expect(200);
+    expect(idsOf(two)).toEqual([fridgeId, freezerId, mixedId].sort());
+    expect(two.body.meta.total).toBe(3);
+
+    // Formato do axios (storage[]=) dá o mesmo resultado.
+    const brackets = await products('storage[]=refrigerado&storage[]=congelado').expect(200);
+    expect(idsOf(brackets)).toEqual(idsOf(two));
+
+    expect((await products('storage=geladeira')).status).toBe(422);
+  });
+
+  it('products: several categories, ignoring case, combined with storage', async () => {
+    const cats = `category=${encodeURIComponent(catA)}&category=${encodeURIComponent(catC.toUpperCase())}`;
+    expect(idsOf(await products(cats).expect(200))).toEqual([fridgeId, shelfId].sort());
+    // Os grupos se somam: categoria A ou C, e prazo ambiente.
+    expect(idsOf(await products(`${cats}&storage=ambiente`).expect(200))).toEqual([shelfId]);
+  });
+
+  it('labels: several storage types in the list and in the CSV export', async () => {
+    const create = (storageType: string, storageTemperature?: number) =>
+      request(app).post('/api/labels').set('Authorization', asAdmin()).send({
+        productId: mixedId, lot: 'LOT-MF', originalExpiryDate: daysFromToday(90), openedAt: today(),
+        responsibleName: 'Turno de teste', storageType, storageTemperature,
+      }).expect(201);
+    await create('REFRIGERADO', 4);
+    await create('CONGELADO', -18);
+    await create('AMBIENTE');
+
+    const list = (query: string) =>
+      request(app).get(`/api/labels?productId=${mixedId}&limit=100&${query}`).set('Authorization', asAdmin());
+    const types = (res: { body: { data: { storageType: string }[] } }) => res.body.data.map((label) => label.storageType).sort();
+    expect(types(await list('storageType=AMBIENTE').expect(200))).toEqual(['AMBIENTE']);
+    expect(types(await list('storageType=REFRIGERADO&storageType=CONGELADO').expect(200))).toEqual(['CONGELADO', 'REFRIGERADO']);
+    expect((await list('storageType=GELADEIRA')).status).toBe(422);
+
+    const csv = await request(app).get(`/api/labels/export.csv?productId=${mixedId}&storageType[]=REFRIGERADO&storageType[]=AMBIENTE`)
+      .set('Authorization', asAdmin()).expect(200);
+    const rows = csv.text.trim().split(/\r?\n/).slice(1);
+    expect(rows).toHaveLength(2);
+    expect(csv.text).not.toContain('Congelado');
+  });
+
+  it('rules: several categories and storage types', async () => {
+    const createRule = async (category: string, storageType: string, extra: object) => {
+      const res = await request(app).post('/api/shelf-life-rules').set('Authorization', asAdmin())
+        .send({ ...ruleBody, category, storageType, shelfLifeDays: 3, ...extra }).expect(201);
+      ruleIds.push(res.body.data.id);
+      return res.body.data.id as string;
+    };
+    const ruleA = await createRule(catA, 'REFRIGERADO', { minTemperature: 0, maxTemperature: 5 });
+    const ruleB = await createRule(catB, 'CONGELADO', { minTemperature: -25, maxTemperature: -12 });
+    const ruleC = await createRule(catC, 'AMBIENTE', {});
+
+    const rules = (query: string) =>
+      request(app).get(`/api/shelf-life-rules?limit=100&${query}`).set('Authorization', asAdmin());
+    const cats = `category=${encodeURIComponent(catA)}&category=${encodeURIComponent(catB)}&category=${encodeURIComponent(catC)}`;
+    expect(idsOf(await rules(cats).expect(200))).toEqual([ruleA, ruleB, ruleC].sort());
+    expect(idsOf(await rules(`${cats}&storageType=REFRIGERADO&storageType=AMBIENTE`).expect(200))).toEqual([ruleA, ruleC].sort());
+  });
+});

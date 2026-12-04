@@ -3,6 +3,7 @@ import { Request, Response } from 'express';
 import { z } from 'zod';
 
 import { ProductService, ProductFilters } from '../services/productService';
+import { queryList } from '../utils/queryList';
 
 // O Postgres recusa o byte NUL em texto: sem esta guarda o erro viraria 500 em vez de 422.
 const noNul = (value: string) => !value.includes('\u0000');
@@ -47,8 +48,8 @@ const listQuerySchema = z.object({
   status: z
     .enum(['all', 'valid', 'expiring', 'expired', 'recent', 'no_lot'])
     .optional(),
-  storage: z.enum(['refrigerado', 'congelado', 'ambiente']).optional(),
-  category: z.string().refine(noNul, 'Categoria inválida.').optional(),
+  storage: queryList(z.enum(['refrigerado', 'congelado', 'ambiente'])),
+  category: queryList(z.string().max(60).refine(noNul, 'Categoria inválida.')),
   sort: z.enum(['name', 'brand', 'date', 'created']).optional(),
   order: z.enum(['asc', 'desc']).optional(),
   page: z.coerce.number().int().positive().optional(),

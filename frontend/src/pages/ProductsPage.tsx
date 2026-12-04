@@ -6,7 +6,8 @@ import {
   Edit2, Boxes
 } from 'lucide-react';
 import { productApi } from '@/services';
-import type { Product, ProductFilters, ProductStatus } from '@/types';
+import type { Product, ProductFilters, ProductStatus, ProductStorageFilter } from '@/types';
+import { FilterChips, type FilterOption } from '@/components/ui/FilterChips';
 import { StatusBadge } from '@/components/ui/StatusBadge';
 import { EmptyState }  from '@/components/ui/EmptyState';
 import { Pagination }  from '@/components/ui/Pagination';
@@ -20,6 +21,12 @@ import { cn } from '@/utils/cn';
 import { diasText } from '@/utils/vencimento';
 import { extractError } from '@/services/api';
 import { useAuthStore } from '@/store/authStore';
+
+const STORAGE_OPTIONS: FilterOption<ProductStorageFilter>[] = [
+  { value: 'refrigerado', label: 'Refrigerado' },
+  { value: 'congelado',   label: 'Congelado' },
+  { value: 'ambiente',    label: 'Ambiente' },
+];
 
 // ── Filter tab config ────────────────────────────────────
 const statusTabs: { value: ProductStatus; label: string }[] = [
@@ -48,13 +55,15 @@ export function ProductsPage() {
   const [removing, setRemoving]     = useState(false);
   const [categories, setCategories] = useState<string[]>([]);
   const [toDelete, setToDelete]     = useState<Product | null>(null);
-  const [filtersOpen, setFiltersOpen] = useState(false);
+  // Abre já aberto quando a URL traz filtro marcado, para ele não ficar escondido.
+  const [filtersOpen, setFiltersOpen] = useState(() => params.has('storage') || params.has('category'));
 
   // ── Filters from URL ───────────────────────────────────
   const [search,   setSearch]   = useState(params.get('search')   ?? '');
   const [status,   setStatus]   = useState<ProductStatus>((params.get('status')  as ProductStatus) ?? 'all');
-  const [storage,  setStorage]  = useState(params.get('storage')  ?? '');
-  const [category, setCategory] = useState(params.get('category') ?? '');
+  const [storage,  setStorage]  = useState<ProductStorageFilter[]>(() =>
+    params.getAll('storage').filter((v): v is ProductStorageFilter => STORAGE_OPTIONS.some((o) => o.value === v)));
+  const [category, setCategory] = useState<string[]>(() => params.getAll('category').filter(Boolean));
   const [sort,     setSort]     = useState(params.get('sort')     ?? 'name');
   const [order,    setOrder]    = useState<'asc'|'desc'>((params.get('order') as 'asc'|'desc') ?? 'asc');
   const [page,     setPage]     = useState(Number(params.get('page')) || 1);
@@ -75,8 +84,8 @@ export function ProductsPage() {
       const filters: ProductFilters = {
         search:   debouncedSearch || undefined,
         status:   status !== 'all' ? status : undefined,
-        storage:  (storage as any) || undefined,
-        category: category || undefined,
+        storage:  storage.length ? storage : undefined,
+        category: category.length ? category : undefined,
         sort:     (sort as any) || 'name',
         order,
         page,
@@ -86,8 +95,8 @@ export function ProductsPage() {
       const p = new URLSearchParams();
       if (debouncedSearch) p.set('search', debouncedSearch);
       if (status !== 'all') p.set('status', status);
-      if (storage)  p.set('storage', storage);
-      if (category) p.set('category', category);
+      storage.forEach((v) => p.append('storage', v));
+      category.forEach((v) => p.append('category', v));
       p.set('sort', sort); p.set('order', order); p.set('page', String(page));
       setParams(p, { replace: true });
 
@@ -214,27 +223,19 @@ export function ProductsPage() {
 
         {/* Advanced filters dropdown card */}
         {filtersOpen && (
-          <div className="card grid grid-cols-1 gap-4 p-5 sm:grid-cols-2 lg:grid-cols-4 bg-white">
-            <div>
-              <label className="block text-xs font-bold uppercase tracking-wider text-slate-500 mb-1.5">
-                Armazenamento
-              </label>
-              <select value={storage} onChange={(e) => changeFilter(setStorage)(e.target.value)} className="input text-xs">
-                <option value="">Todos</option>
-                <option value="refrigerado">Refrigerado</option>
-                <option value="congelado">Congelado</option>
-                <option value="ambiente">Ambiente</option>
-              </select>
-            </div>
-            <div>
-              <label className="block text-xs font-bold uppercase tracking-wider text-slate-500 mb-1.5">
-                Categoria
-              </label>
-              <select value={category} onChange={(e) => changeFilter(setCategory)(e.target.value)} className="input text-xs">
-                <option value="">Todas</option>
-                {categories.map((c) => <option key={c} value={c}>{c}</option>)}
-              </select>
-            </div>
+          <div className="card grid grid-cols-1 gap-4 p-5 sm:grid-cols-2 bg-white">
+            <FilterChips
+              label="Armazenamento"
+              options={STORAGE_OPTIONS}
+              selected={storage}
+              onChange={changeFilter(setStorage)}
+            />
+            <FilterChips
+              label="Categoria"
+              options={[...new Set([...categories, ...category])].map((c) => ({ value: c, label: c }))}
+              selected={category}
+              onChange={changeFilter(setCategory)}
+            />
             <div>
               <label className="block text-xs font-bold uppercase tracking-wider text-slate-500 mb-1.5">
                 Ordenar por

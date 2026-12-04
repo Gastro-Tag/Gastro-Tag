@@ -96,11 +96,11 @@ export function ProductLotsPage() {
     </div>
   );
 
-  if (!product) return loadError ? <div className="max-w-3xl">{retry}</div> : <PageLoader />;
+  if (!product) return loadError ? <div className="max-w-4xl mx-auto">{retry}</div> : <PageLoader />;
   const lots = product.lots ?? [];
 
   return (
-    <div className="max-w-3xl space-y-6">
+    <div className="max-w-4xl mx-auto space-y-6">
       <div>
         <button
           onClick={() => navigate('/products')}

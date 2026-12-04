@@ -18,6 +18,7 @@ import { InlineLoader, Spinner } from '@/components/ui/Spinner';
 import { useToastContext } from '@/components/ui/Toast';
 import { formatBR, formatDateTimeBR, kitchenDayOf } from '@/utils/date';
 import { STORAGE_FULL_LABEL } from '@/utils/labelStatus';
+import { FilterChips, type FilterOption } from '@/components/ui/FilterChips';
 import { formatTemperatureRange } from '@/utils/temperature';
 import { cn } from '@/utils/cn';
 import { GUARDA_BACKUP_TEXT, GUARDA_NORM_TEXT, GUARDA_RETENTION_TEXT, GUARDA_TITLE } from '@/utils/guarda';
@@ -43,6 +44,12 @@ type Dialog =
   | { kind: 'enable-block'; counts: { total: number; missingCount: number } | null }
   | null;
 
+const RULE_STORAGE_OPTIONS: FilterOption<StorageType>[] = [
+  { value: 'REFRIGERADO', label: 'Refrigerado' },
+  { value: 'CONGELADO', label: 'Congelado' },
+  { value: 'AMBIENTE', label: 'Ambiente' },
+];
+
 interface RulePrefill { productId: string; productLabel: string; storageType: StorageType }
 
 /** Quantos produtos aparecem antes de "Mostrar todos". */
@@ -62,8 +69,8 @@ export function ShelfLifeRulesPage() {
   const [loadError, setLoadError] = useState('');
   const [page, setPage] = useState(1);
   const [productId, setProductId] = useState('');
-  const [category, setCategory] = useState('');
-  const [storageType, setStorageType] = useState<StorageType | ''>('');
+  const [category, setCategory] = useState<string[]>([]);
+  const [storageType, setStorageType] = useState<StorageType[]>([]);
   const [includeInactive, setIncludeInactive] = useState(false);
   const [products, setProducts] = useState<Product[]>([]);
   const [categories, setCategories] = useState<string[]>([]);
@@ -205,8 +212,8 @@ export function ShelfLifeRulesPage() {
     const filters: RuleFilters = {
       page, limit: 20,
       productId: productId || undefined,
-      category: category || undefined,
-      storageType: storageType || undefined,
+      category: category.length ? category : undefined,
+      storageType: storageType.length ? storageType : undefined,
       includeInactive: includeInactive || undefined,
     };
     try {
@@ -253,7 +260,7 @@ export function ShelfLifeRulesPage() {
     }
   }
 
-  const hasFilters = Boolean(productId || category || storageType || includeInactive);
+  const hasFilters = Boolean(productId || category.length || storageType.length || includeInactive);
 
   return (
     <div className="space-y-6">
@@ -339,20 +346,10 @@ export function ShelfLifeRulesPage() {
 
       {tab === 'regras' && (
         <div id="painel-regras" role="tabpanel" aria-labelledby="aba-regras" className="space-y-6">
-          <div className="card grid grid-cols-1 gap-3 bg-white p-4 sm:p-5 md:grid-cols-2 xl:grid-cols-5">
+          <div className="card grid grid-cols-1 gap-3 bg-white p-4 sm:p-5 md:grid-cols-2 xl:grid-cols-3">
             <select className="input text-xs" aria-label="Filtrar por produto" value={productId} onChange={(e) => setProductId(e.target.value)}>
               <option value="">Todos os produtos</option>
               {products.map((product) => <option key={product.id} value={product.id}>{product.name} — {product.brand}</option>)}
-            </select>
-            <select className="input text-xs" aria-label="Filtrar por categoria" value={category} onChange={(e) => setCategory(e.target.value)}>
-              <option value="">Todas as categorias</option>
-              {categories.map((item) => <option key={item} value={item}>{item}</option>)}
-            </select>
-            <select className="input text-xs" aria-label="Filtrar por armazenamento" value={storageType} onChange={(e) => setStorageType(e.target.value as StorageType | '')}>
-              <option value="">Todo armazenamento</option>
-              <option value="REFRIGERADO">Refrigerado</option>
-              <option value="CONGELADO">Congelado</option>
-              <option value="AMBIENTE">Ambiente</option>
             </select>
             <label className="flex min-h-[2.5rem] items-center gap-2 text-xs font-semibold text-slate-600">
               <input
@@ -372,11 +369,25 @@ export function ShelfLifeRulesPage() {
                 <button
                   type="button"
                   className="btn btn-ghost btn-sm text-slate-500"
-                  onClick={() => { setProductId(''); setCategory(''); setStorageType(''); setIncludeInactive(false); }}
+                  onClick={() => { setProductId(''); setCategory([]); setStorageType([]); setIncludeInactive(false); }}
                 >
                   Limpar filtros
                 </button>
               )}
+            </div>
+            <div className="flex flex-wrap gap-x-6 gap-y-3 md:col-span-2 xl:col-span-3">
+              <FilterChips
+                label="Armazenamento"
+                options={RULE_STORAGE_OPTIONS}
+                selected={storageType}
+                onChange={setStorageType}
+              />
+              <FilterChips
+                label="Categoria"
+                options={[...new Set([...categories, ...category])].map((item) => ({ value: item, label: item }))}
+                selected={category}
+                onChange={setCategory}
+              />
             </div>
           </div>
 
@@ -474,15 +485,12 @@ export function ShelfLifeRulesPage() {
               // Filtra pelo alvo da regra criada (produto, ou categoria se for de categoria), para ela aparecer
               // mesmo fora da página 1, e a destaca.
               const nextProduct = created.productId ?? '';
-              const nextCategory = created.productId ? '' : (created.category ?? '');
-              const changes = productId !== nextProduct || category !== nextCategory || storageType !== ''
-                || includeInactive || page !== 1;
-              setProductId(nextProduct); setCategory(nextCategory); setStorageType(''); setIncludeInactive(false); setPage(1);
+              const nextCategory = created.productId || !created.category ? [] : [created.category];
+              // Listas novas sempre mudam os filtros, então o efeito de filtros já busca de novo.
+              setProductId(nextProduct); setCategory(nextCategory); setStorageType([]); setIncludeInactive(false); setPage(1);
               setHighlightId(created.id);
               selectTab('regras');
               void fetchMissing();
-              // Com filtro novo, o efeito de filtros já busca; só busca à mão se nada mudou.
-              if (!changes) void fetchRules();
               return;
             }
             void fetchRules(); void fetchMissing();

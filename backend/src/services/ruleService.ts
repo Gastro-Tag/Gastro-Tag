@@ -26,8 +26,8 @@ export interface RuleCreateInput extends RuleVersionInput {
 
 export interface RuleFilters {
   productId?: string;
-  category?: string;
-  storageType?: StorageType;
+  category?: string[];
+  storageType?: StorageType[];
   includeInactive?: boolean;
   page?: number;
   limit?: number;
@@ -131,8 +131,8 @@ export const RuleService = {
     const where: Prisma.ShelfLifeRuleWhereInput = {
       ...(!includeInactive && { active: true }),
       ...(productId && { productId }),
-      ...(category && { category: { equals: category, mode: 'insensitive' } }),
-      ...(storageType && { storageType }),
+      ...(category?.length && { OR: category.map((name) => ({ category: { equals: name, mode: 'insensitive' as const } })) }),
+      ...(storageType?.length && { storageType: { in: storageType } }),
     };
     const [total, items] = await Promise.all([
       prisma.shelfLifeRule.count({ where }),
