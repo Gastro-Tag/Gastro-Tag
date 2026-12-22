@@ -1,0 +1,2 @@
+# Um bloco por cliente, criado por deploy/vps/novo-cliente.sh.
+import /etc/caddy/clientes/*.caddy

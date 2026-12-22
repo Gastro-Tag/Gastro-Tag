@@ -310,6 +310,8 @@ export interface KitchenInfo {
   kitchenName?: string | null;
   /** Registro de temperatura dos equipamentos ligado (item 14); ausente = tratar como desligado. */
   equipmentTemperatureEnabled?: boolean;
+  /** Fuso IANA da instalação; servidor antigo não envia. */
+  kitchenTimeZone?: string;
 }
 
 export interface LabelPreview {

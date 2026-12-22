@@ -1,3 +1,4 @@
+import { instantOfWallTime, wallTimeOf } from './kitchenTimeZone';
 import type { ContingencyOutcome, ContingencyPreview, ContingencyRecord, ContingencyRecordDTO, DiscardReason, StorageType } from '@/types';
 
 // Lógica pura do formulário "Lançar etiqueta de papel" (contingência). Não imprime nada; o servidor calcula o descarte.
@@ -29,26 +30,29 @@ export const CONTINGENCY_OUTCOME_LABEL: Record<ContingencyOutcome, string> = {
 
 const pad = (n: number) => String(n).padStart(2, '0');
 
-/** Data/hora local no formato do `datetime-local` (YYYY-MM-DDTHH:mm). */
-export function toLocalInput(date: Date): string {
+/** Data/hora no formato do `datetime-local`. Sem `timeZone`, usa o relógio do aparelho. */
+export function toLocalInput(date: Date, timeZone?: string): string {
+  if (timeZone) return wallTimeOf(date, timeZone);
   return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}T${pad(date.getHours())}:${pad(date.getMinutes())}`;
 }
 
-/** `datetime-local` (hora do aparelho) para ISO UTC; null se vazio ou inválido. */
-export function localInputToIso(value: string): string | null {
+/** `datetime-local` para ISO UTC; null se vazio ou inválido. Sem `timeZone`, o valor é lido no relógio do aparelho. */
+export function localInputToIso(value: string, timeZone?: string): string | null {
   if (!/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}/.test(value)) return null;
-  const date = new Date(value);
-  return Number.isNaN(date.getTime()) ? null : date.toISOString();
+  const local = new Date(value);
+  if (Number.isNaN(local.getTime())) return null;
+  const date = timeZone ? instantOfWallTime(value, timeZone) : local;
+  return date ? date.toISOString() : null;
 }
 
 const OTHER_NOTE_MIN = 3;
 
 /** Primeiro erro do formulário (mensagem curta em pt-BR) ou null se está pronto para calcular/registrar. */
-export function validateContingencyForm(form: ContingencyForm, now: Date = new Date()): string | null {
+export function validateContingencyForm(form: ContingencyForm, now: Date = new Date(), timeZone?: string): string | null {
   if (!form.productId) return 'Escolha o produto.';
   if (!form.lot.trim()) return 'Informe o lote.';
   if (!/^\d{4}-\d{2}-\d{2}$/.test(form.originalExpiryDate)) return 'Informe a validade do fabricante.';
-  const openedIso = localInputToIso(form.openedAtLocal);
+  const openedIso = localInputToIso(form.openedAtLocal, timeZone);
   if (!openedIso) return 'Informe a data e a hora da abertura.';
   if (new Date(openedIso).getTime() > now.getTime() + 60_000) return 'A abertura não pode estar no futuro.';
   if (!form.responsibleName.trim()) return 'Informe o responsável da folha.';
@@ -60,8 +64,8 @@ export function validateContingencyForm(form: ContingencyForm, now: Date = new D
 }
 
 /** Corpo da API. Chame só depois de `validateContingencyForm` devolver null. */
-export function buildContingencyDTO(form: ContingencyForm): ContingencyRecordDTO {
-  const openedAt = localInputToIso(form.openedAtLocal);
+export function buildContingencyDTO(form: ContingencyForm, timeZone?: string): ContingencyRecordDTO {
+  const openedAt = localInputToIso(form.openedAtLocal, timeZone);
   if (!openedAt) throw new Error('Data de abertura inválida.');
   return {
     productId: form.productId,

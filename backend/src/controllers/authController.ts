@@ -2,7 +2,7 @@ import { Request, Response } from 'express';
 import { z } from 'zod';
 import { AuthService } from '../services/authService';
 import { SettingsService } from '../services/settingsService';
-import { kitchenToday, MAX_BACKDATE_DAYS } from '../utils/dateUtils';
+import { kitchenTimeZone, kitchenToday, MAX_BACKDATE_DAYS } from '../utils/dateUtils';
 
 const loginSchema = z.object({
   // E-mail sem diferenciar maiúsculas: a conta é guardada em minúsculas.
@@ -58,6 +58,7 @@ export const AuthController = {
     // requireValidatedRule: a tela avisa antes; quem recusa a etiqueta sem regra é o servidor.
     // labelTemplate: padrão da cozinha; a exceção do aparelho (se houver) vale antes dele, no navegador.
     // equipmentTemperatureEnabled: o frontend mostra o registro de temperatura dos equipamentos só se ligado.
+    // kitchenTimeZone: fuso da instalação; a tela e a etiqueta impressa mostram as horas nele.
     // kitchenName: nome da cozinha no topo da etiqueta impressa (A4 e 100×60); null = não configurado.
     const [user, { requireValidatedRule, labelTemplate, equipmentTemperatureEnabled, kitchenName }] = await Promise.all([
       AuthService.currentUser(req.user!.sub),
@@ -69,7 +70,7 @@ export const AuthController = {
       data: user,
       meta: {
         kitchenToday: kitchenToday().toISOString().slice(0, 10), maxBackdateDays: MAX_BACKDATE_DAYS, requireValidatedRule,
-        labelTemplate, equipmentTemperatureEnabled, kitchenName,
+        labelTemplate, equipmentTemperatureEnabled, kitchenName, kitchenTimeZone: kitchenTimeZone(),
       },
     });
   },

@@ -1,5 +1,6 @@
 import type { Label, RuleSourceType } from '@/types';
-import { formatBR, weekdayShort } from './date';
+import { formatBR, weekdayShort, kitchenDayOf } from './date';
+import { kitchenFormatter } from './kitchenTimeZone';
 import { getKitchenPrintName, getLabelTemplate, loadLabelTemplateId, type LabelTemplate } from './labelTemplates';
 
 export function esc(value: unknown): string {
@@ -110,14 +111,12 @@ function storageShort(label: Label): string {
   return label.storageType === 'REFRIGERADO' ? 'Refrig.' : 'Congel.';
 }
 
-// Dia e hora da cozinha (mesmo fuso do formatDateTimeBR): en-CA formata o dia como YYYY-MM-DD.
-const KITCHEN_DAY = new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Manaus', year: 'numeric', month: '2-digit', day: '2-digit' });
-const KITCHEN_TIME = new Intl.DateTimeFormat('pt-BR', { timeZone: 'America/Manaus', hour: '2-digit', minute: '2-digit', hourCycle: 'h23' });
+const kitchenTimeFormat = kitchenFormatter('pt-BR', { hour: '2-digit', minute: '2-digit', hourCycle: 'h23' });
 // Só um instante de verdade (com hora) serve: uma data pura em createdAt viraria "00:00", hora falsa.
 const TIMESTAMP_PATTERN = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}/;
 
 /**
- * Hora do registro da etiqueta (HH:mm, America/Manaus), só quando é verdadeira para a abertura: a abertura do dia
+ * Hora do registro da etiqueta (HH:mm, fuso da cozinha), só quando é verdadeira para a abertura: a abertura do dia
  * é o mesmo dia da cozinha do registro. Abertura retroativa (ou qualquer dado duvidoso) devolve null: a etiqueta
  * leva só a data. A hora é a do registro no sistema, não a de quando o produto foi aberto de fato.
  */
@@ -129,8 +128,8 @@ export function openingTime(label: Pick<Label, 'openedAt' | 'createdAt'> & Parti
   const instant = new Date(created);
   if (Number.isNaN(instant.getTime())) return null;
   const openedDay = typeof label.openedAt === 'string' ? label.openedAt.slice(0, 10) : '';
-  if (!openedDay || openedDay !== KITCHEN_DAY.format(instant)) return null;
-  return KITCHEN_TIME.format(instant);
+  if (!openedDay || openedDay !== kitchenDayOf(instant)) return null;
+  return kitchenTimeFormat().format(instant);
 }
 
 /** Data de abertura, com a hora do registro quando ela vale (`showTime` é a permissão do ajuste automático). */
@@ -434,13 +433,9 @@ export function printLabel(labelOrLabels: Label | Label[], logoUrl: string | nul
 
 const TEST_DAYS_AHEAD = 2;
 
-function kitchenToday(now: Date): string {
-  return KITCHEN_DAY.format(now);
-}
-
-/** Etiqueta fictícia só para testar a impressora; nunca vai à API. A data é o dia da cozinha (America/Manaus). */
+/** Etiqueta fictícia só para testar a impressora; nunca vai à API. A data é o dia da cozinha. */
 export function buildTestLabel(now: Date = new Date()): Label {
-  const today = kitchenToday(now);
+  const today = kitchenDayOf(now);
   const discard = new Date(Date.UTC(Number(today.slice(0, 4)), Number(today.slice(5, 7)) - 1, Number(today.slice(8, 10)) + TEST_DAYS_AHEAD))
     .toISOString().slice(0, 10);
   return {

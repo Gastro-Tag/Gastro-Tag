@@ -375,7 +375,7 @@ function History({ equipment, kitchenToday, onActionSaved }: { equipment: Equipm
   }, []);
 
   // Padrão: últimos 7 dias da cozinha, assim que o "hoje" do servidor chega. Se /auth/me demorar ou falhar,
-  // depois de 4 s usa o dia da cozinha (America/Manaus) calculado no aparelho, para o histórico não ficar vazio.
+  // depois de 4 s usa o dia da cozinha calculado no aparelho (fuso guardado), para o histórico não ficar vazio.
   useEffect(() => {
     if (from) return undefined;
     function start(today: string) {

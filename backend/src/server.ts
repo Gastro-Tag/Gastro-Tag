@@ -3,6 +3,7 @@ import type { Server } from 'node:http';
 import app from './app';
 import { prisma } from './prisma/client';
 import { logger } from './utils/logger';
+import { assertKitchenTimeZone } from './utils/dateUtils';
 import { AdminBootstrapService } from './services/adminBootstrapService';
 
 const PORT = Number(process.env.PORT) || 3333;
@@ -14,6 +15,7 @@ let shuttingDown = false;
 
 async function bootstrap(): Promise<void> {
   try {
+    assertKitchenTimeZone();
     await prisma.$connect();
     logger.info('PostgreSQL conectado');
     await AdminBootstrapService.ensure();

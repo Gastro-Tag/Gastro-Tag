@@ -39,12 +39,10 @@ app.use(cors({
 app.use(express.json({ limit: JSON_BODY_LIMIT }));
 app.use(express.urlencoded({ extended: true, limit: JSON_BODY_LIMIT }));
 
-// ── API routes ────────────────────────────────────────────
-app.use('/api', router);
-
 // ── Health check ──────────────────────────────────────────
-// Confere o banco; sem detalhes do erro na resposta (usado pelo healthcheck do Docker).
-app.get('/health', async (_req, res) => {
+// Confere o banco; sem detalhes do erro na resposta. /health: healthcheck do Docker (rede interna).
+// /api/health: o mesmo, alcançável pelo site, para um monitor externo avisar quando o sistema cair.
+app.get(['/health', '/api/health'], async (_req, res) => {
   try {
     await prisma.$queryRaw`SELECT 1`;
     res.json({ status: 'ok', db: 'ok' });
@@ -53,6 +51,9 @@ app.get('/health', async (_req, res) => {
     res.status(503).json({ status: 'error', db: 'error' });
   }
 });
+
+// ── API routes ────────────────────────────────────────────
+app.use('/api', router);
 
 // ── 404 ───────────────────────────────────────────────────
 app.use((_req, res) => res.status(404).json({ success: false, error: { message: 'Rota não encontrada.', code: 'NOT_FOUND' } }));

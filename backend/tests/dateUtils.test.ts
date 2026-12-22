@@ -1,10 +1,21 @@
 ﻿import { afterEach, describe, expect, it } from 'vitest';
-import { addMonths, daysBetween, kitchenDayStartInstant, kitchenToday, kitchenWeekAgo } from '../src/utils/dateUtils';
+import { addMonths, assertKitchenTimeZone, daysBetween, kitchenDayStartInstant, kitchenToday, kitchenWeekAgo } from '../src/utils/dateUtils';
 
 const originalTimeZone = process.env.KITCHEN_TIME_ZONE;
 afterEach(() => {
   if (originalTimeZone === undefined) delete process.env.KITCHEN_TIME_ZONE;
   else process.env.KITCHEN_TIME_ZONE = originalTimeZone;
+});
+
+describe('kitchen time zone at startup', () => {
+  it('accepts a valid name or the default and refuses an invalid one', () => {
+    process.env.KITCHEN_TIME_ZONE = 'America/Sao_Paulo';
+    expect(assertKitchenTimeZone).not.toThrow();
+    delete process.env.KITCHEN_TIME_ZONE;
+    expect(assertKitchenTimeZone).not.toThrow();
+    process.env.KITCHEN_TIME_ZONE = 'America/Brasilia';
+    expect(assertKitchenTimeZone).toThrow(/KITCHEN_TIME_ZONE inválido/);
+  });
 });
 
 describe('kitchen calendar boundaries', () => {
