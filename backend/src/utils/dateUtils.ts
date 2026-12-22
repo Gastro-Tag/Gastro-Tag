@@ -13,6 +13,20 @@ function readMaxBackdateDays(): number {
   return value;
 }
 
+/** Fuso da cozinha (KITCHEN_TIME_ZONE, padrão America/Manaus). Um por instalação. */
+export function kitchenTimeZone(): string {
+  return process.env.KITCHEN_TIME_ZONE || 'America/Manaus';
+}
+
+/** Recusa subir com fuso inválido: um erro de digitação só apareceria ao calcular a primeira etiqueta. */
+export function assertKitchenTimeZone(): void {
+  try {
+    new Intl.DateTimeFormat('pt-BR', { timeZone: kitchenTimeZone() });
+  } catch {
+    throw new Error('KITCHEN_TIME_ZONE inválido. Use um nome como America/Manaus ou America/Sao_Paulo.');
+  }
+}
+
 /** dd/mm/aaaa de uma data sem horário (meia-noite UTC). */
 export function formatDateBR(date: Date): string {
   const iso = date.toISOString().slice(0, 10);
@@ -21,7 +35,7 @@ export function formatDateBR(date: Date): string {
 
 /** dd/mm/aaaa HH:mm de um instante, no fuso da cozinha. */
 export function formatKitchenDateTime(date: Date): string {
-  const timeZone = process.env.KITCHEN_TIME_ZONE || 'America/Manaus';
+  const timeZone = kitchenTimeZone();
   const parts = new Intl.DateTimeFormat('en-CA', {
     timeZone, year: 'numeric', month: '2-digit', day: '2-digit',
     hour: '2-digit', minute: '2-digit', hourCycle: 'h23',
@@ -63,7 +77,7 @@ export function daysUntil(date: Date): number {
 
 /** Dia da cozinha (meia-noite UTC) de um instante; sem instante, o de agora. */
 export function kitchenToday(at: Date = new Date()): Date {
-  const timeZone = process.env.KITCHEN_TIME_ZONE || 'America/Manaus';
+  const timeZone = kitchenTimeZone();
   const parts = new Intl.DateTimeFormat('en-CA', {
     timeZone, year: 'numeric', month: '2-digit', day: '2-digit',
   }).formatToParts(at);
@@ -72,7 +86,7 @@ export function kitchenToday(at: Date = new Date()): Date {
 }
 
 export function kitchenDayStartInstant(date = kitchenToday()): Date {
-  const timeZone = process.env.KITCHEN_TIME_ZONE || 'America/Manaus';
+  const timeZone = kitchenTimeZone();
   const guess = new Date(date);
   guess.setUTCHours(0, 0, 0, 0);
   const parts = new Intl.DateTimeFormat('en-CA', {

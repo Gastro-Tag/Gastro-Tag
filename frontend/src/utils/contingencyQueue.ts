@@ -1,6 +1,7 @@
 import type { ContingencyCatalogItem, ContingencySyncDTO, StorageType } from '@/types';
 import { codeProblem, normalizeCode } from './fefo';
 import { kitchenDayOf } from './date';
+import { kitchenFormatter } from './kitchenTimeZone';
 import { cleanName, normalizeText } from './totem';
 
 // Registro de abertura sem sistema (contingência no tablet). Tudo aqui é local ao aparelho e puro o bastante para testar:
@@ -411,13 +412,13 @@ export function responsibleForSync(name: string): string {
   return cleanName(name).slice(0, 80);
 }
 
-const DAY_MONTH_TIME = new Intl.DateTimeFormat('pt-BR', {
-  day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit', hour12: false, timeZone: 'America/Manaus',
+const dayMonthTimeFormat = kitchenFormatter('pt-BR', {
+  day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit', hour12: false,
 });
 
 /** "03/12 14:05" (hora da cozinha) para a tela "Escreva na etiqueta". */
 export function formatDayMonthTime(iso: string): string {
   const date = new Date(iso);
   if (Number.isNaN(date.getTime())) return '—';
-  return DAY_MONTH_TIME.format(date).replace(',', '');
+  return dayMonthTimeFormat().format(date).replace(',', '');
 }

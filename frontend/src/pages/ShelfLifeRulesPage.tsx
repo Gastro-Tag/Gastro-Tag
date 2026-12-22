@@ -17,6 +17,7 @@ import { Pagination } from '@/components/ui/Pagination';
 import { InlineLoader, Spinner } from '@/components/ui/Spinner';
 import { useToastContext } from '@/components/ui/Toast';
 import { formatBR, formatDateTimeBR, kitchenDayOf } from '@/utils/date';
+import { kitchenFormatter } from '@/utils/kitchenTimeZone';
 import { STORAGE_FULL_LABEL } from '@/utils/labelStatus';
 import { FilterChips, type FilterOption } from '@/components/ui/FilterChips';
 import { formatTemperatureRange } from '@/utils/temperature';
@@ -566,7 +567,7 @@ function RequireRuleCard({ settings, error, busy, onRetry, onToggle }: {
           </p>
           {settings.updatedAt && settings.updatedByName && (
             <p className="mt-1 text-[11px] text-slate-600">
-              Configurações alteradas por {settings.updatedByName} em {formatDateBRManaus(settings.updatedAt)}
+              Configurações alteradas por {settings.updatedByName} em {formatKitchenDate(settings.updatedAt)}
             </p>
           )}
         </div>
@@ -683,10 +684,12 @@ function ExpiryWarningCard({ settings, busy, onSave }: {
   );
 }
 
-function formatDateBRManaus(iso: string): string {
+const kitchenDateFormat = kitchenFormatter('pt-BR', { day: '2-digit', month: '2-digit', year: 'numeric' });
+
+function formatKitchenDate(iso: string): string {
   const date = new Date(iso);
   if (Number.isNaN(date.getTime())) return '—';
-  return new Intl.DateTimeFormat('pt-BR', { day: '2-digit', month: '2-digit', year: 'numeric', timeZone: 'America/Manaus' }).format(date);
+  return kitchenDateFormat().format(date);
 }
 
 function MissingRulesSection({ blocking, items, meta, loading, error, onRetry, onCreate }: {

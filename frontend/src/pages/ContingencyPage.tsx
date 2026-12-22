@@ -17,6 +17,7 @@ import {
   validateContingencyForm, type ContingencyForm,
 } from '@/utils/contingency';
 import { cn } from '@/utils/cn';
+import { getKitchenTimeZone } from '@/utils/kitchenTimeZone';
 
 /** Registros de contingência: o que a cozinha abriu com etiqueta de papel durante uma queda de rede (digitado aqui ou gravado pelo totem). Só ADMIN. Não imprime etiqueta. */
 export function ContingencyPage() {
@@ -258,7 +259,7 @@ function PaperRecordForm({ products, productsError, onRetryProducts, linkedOutag
   const [error, setError] = useState('');
 
   const outageId = linkedOutageId;
-  const maxOpened = toLocalInput(new Date());
+  const maxOpened = toLocalInput(new Date(), getKitchenTimeZone());
 
   const filtered = useMemo(() => {
     const term = normalizeText(search);
@@ -275,7 +276,7 @@ function PaperRecordForm({ products, productsError, onRetryProducts, linkedOutag
   }
 
   const formWithOutage: ContingencyForm = { ...form, outageId };
-  const validation = validateContingencyForm(formWithOutage);
+  const validation = validateContingencyForm(formWithOutage, new Date(), getKitchenTimeZone());
   const emUsoVencido = blocksEmUso(preview, form.outcome);
 
   async function calculate() {
@@ -283,7 +284,7 @@ function PaperRecordForm({ products, productsError, onRetryProducts, linkedOutag
     setBusy('preview');
     setError('');
     try {
-      const { data } = await contingencyApi.preview(buildContingencyDTO(formWithOutage));
+      const { data } = await contingencyApi.preview(buildContingencyDTO(formWithOutage, getKitchenTimeZone()));
       setPreview(data.data);
     } catch (err) {
       setPreview(null);
@@ -299,7 +300,7 @@ function PaperRecordForm({ products, productsError, onRetryProducts, linkedOutag
     setBusy('save');
     setError('');
     try {
-      await contingencyApi.create(buildContingencyDTO(formWithOutage));
+      await contingencyApi.create(buildContingencyDTO(formWithOutage, getKitchenTimeZone()));
       toast('Etiqueta de papel lançada.', 'success');
       // Mantém responsável (e a queda escolhida) para lançar a próxima linha da mesma folha.
       setForm({ ...EMPTY_CONTINGENCY_FORM, responsibleName: form.responsibleName });

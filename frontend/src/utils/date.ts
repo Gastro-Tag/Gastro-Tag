@@ -1,3 +1,5 @@
+import { kitchenFormatter } from './kitchenTimeZone';
+
 /** Parse ISO date string without timezone shift */
 export function parseDate(iso: string): Date {
   const [y, m, d] = iso.split('T')[0].split('-').map(Number);
@@ -12,23 +14,22 @@ export function formatBR(iso: string): string {
 }
 
 // Criado uma vez: montar o formatador a cada chamada pesa em listas grandes (relatório de até 2000 linhas).
-const MANAUS_DATE_TIME = new Intl.DateTimeFormat('pt-BR', { dateStyle: 'short', timeStyle: 'short', timeZone: 'America/Manaus' });
+const dateTimeFormat = kitchenFormatter('pt-BR', { dateStyle: 'short', timeStyle: 'short' });
 
-/** Format a timestamp consistently with the application's Manaus timezone. */
+/** Data e hora no fuso da cozinha, não no do aparelho. */
 export function formatDateTimeBR(iso?: string | null): string {
   if (!iso) return '—';
   const date = new Date(iso);
   if (Number.isNaN(date.getTime())) return '—';
-  return MANAUS_DATE_TIME.format(date);
+  return dateTimeFormat().format(date);
 }
 
-// Fuso fixo: espelha o padrão de KITCHEN_TIME_ZONE no backend. Onde há `kitchenToday` do servidor (/auth/me), ele tem prioridade.
-const KITCHEN_TIME_ZONE = 'America/Manaus';
-const KITCHEN_DAY = new Intl.DateTimeFormat('en-CA', { timeZone: KITCHEN_TIME_ZONE, year: 'numeric', month: '2-digit', day: '2-digit' });
+// Onde há `kitchenToday` do servidor (/auth/me), ele tem prioridade sobre o dia calculado aqui.
+const kitchenDayFormat = kitchenFormatter('en-CA', { year: 'numeric', month: '2-digit', day: '2-digit' });
 
-/** Dia civil da cozinha (America/Manaus) como YYYY-MM-DD, independente do fuso do aparelho. */
+/** Dia civil da cozinha como YYYY-MM-DD, independente do fuso do aparelho. */
 export function kitchenDayOf(now: Date = new Date()): string {
-  return KITCHEN_DAY.format(now);
+  return kitchenDayFormat().format(now);
 }
 
 /** Days between today (dia da cozinha) and a future/past date (negative = past) */
@@ -84,10 +85,10 @@ export function weekdayShort(iso: string): string {
   return WEEKDAYS_SHORT[date.getUTCDay()];
 }
 
-const LONG_DAY = new Intl.DateTimeFormat('pt-BR', { weekday: 'long', day: 'numeric', month: 'long', timeZone: 'America/Manaus' });
+const longDayFormat = kitchenFormatter('pt-BR', { weekday: 'long', day: 'numeric', month: 'long' });
 
 /** "Sexta-feira, 4 de dezembro": só a primeira letra maiúscula, como na escrita normal. */
 export function formatLongDay(date: Date = new Date()): string {
-  const text = LONG_DAY.format(date);
+  const text = longDayFormat().format(date);
   return text.charAt(0).toUpperCase() + text.slice(1);
 }

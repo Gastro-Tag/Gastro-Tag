@@ -1822,6 +1822,7 @@ describe('etapa G1: operador com PIN, limite de abertura, descarte do dia, CSV e
       expect(me.body.meta).toEqual({
         kitchenToday: today(), maxBackdateDays: 2, requireValidatedRule: false, labelTemplate: null,
         equipmentTemperatureEnabled: false, kitchenName: null,
+        kitchenTimeZone: process.env.KITCHEN_TIME_ZONE || 'America/Manaus',
       });
     });
 
@@ -2050,9 +2051,11 @@ describe('etapa G1: operador com PIN, limite de abertura, descarte do dia, CSV e
 
   describe('saúde', () => {
     it('answers ok when the database responds and 503 without details when it does not', async () => {
-      const ok = await request(app).get('/health');
-      expect(ok.status).toBe(200);
-      expect(ok.body).toEqual({ status: 'ok', db: 'ok' });
+      for (const path of ['/health', '/api/health']) {
+        const ok = await request(app).get(path);
+        expect(ok.status).toBe(200);
+        expect(ok.body).toEqual({ status: 'ok', db: 'ok' });
+      }
 
       const outage = vi.spyOn(prisma, '$queryRaw').mockRejectedValueOnce(new Error('conexão recusada'));
       try {

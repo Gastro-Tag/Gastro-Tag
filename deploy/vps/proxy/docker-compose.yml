@@ -1,0 +1,31 @@
+# Entrada única da VPS: HTTPS automático (Let's Encrypt) e um endereço por cliente.
+# Sobe com deploy/vps/preparar.sh. Um arquivo por cliente em ${GT_DADOS}/proxy/clientes/*.caddy.
+name: gt-proxy
+services:
+  caddy:
+    image: caddy:2.10.2-alpine
+    restart: unless-stopped
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "3"
+    ports:
+      - "${GT_PORTA_HTTP:-80}:80"
+      - "${GT_PORTA_HTTPS:-443}:443"
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - ${GT_DADOS:?Defina GT_DADOS}/proxy/clientes:/etc/caddy/clientes:ro
+      - caddy_data:/data
+      - caddy_config:/config
+    networks:
+      - proxy
+
+networks:
+  proxy:
+    name: gastrotag_proxy
+    external: true
+
+volumes:
+  caddy_data:
+  caddy_config:

@@ -13,6 +13,7 @@ import type {
 import type { LabelTemplateId } from '@/utils/labelTemplates';
 import { exportFilename } from '@/utils/titular';
 import type { ActiveLabelSummary } from '@/utils/fefo';
+import { setKitchenTimeZone } from '@/utils/kitchenTimeZone';
 
 // ── Auth ────────────────────────────────────────────────
 export const authApi = {
@@ -33,8 +34,12 @@ export const authApi = {
     api.post<ApiResponse<{ valid: boolean }>>('/auth/verify-admin', { email, password }),
 
   /** `meta` traz kitchenToday e maxBackdateDays (G1); pode vir também dentro de `data`. */
-  me: () =>
-    api.get<ApiResponse<User & Partial<KitchenInfo>> & { meta?: Partial<KitchenInfo> }>('/auth/me'),
+  me: async () => {
+    const response = await api.get<ApiResponse<User & Partial<KitchenInfo>> & { meta?: Partial<KitchenInfo> }>('/auth/me');
+    // Gravado aqui, antes de qualquer tela tratar a resposta: toda consulta ao /auth/me passa por este ponto.
+    setKitchenTimeZone(response.data?.meta?.kitchenTimeZone);
+    return response;
+  },
 };
 
 // ── Users ───────────────────────────────────────────────

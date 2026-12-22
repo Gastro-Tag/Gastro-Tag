@@ -1,0 +1,29 @@
+# Complemento do docker-compose.yml para VPS com várias cozinhas: cada cliente é um projeto do
+# Compose (gt-<cliente>), com banco, API, site e backup próprios. Não use à mão: os scripts de
+# deploy/vps montam os parâmetros. Guia: deploy/vps/README.md. Requer Docker Compose >= 2.24.4 (!reset).
+services:
+  db:
+    container_name: !reset null
+  api:
+    container_name: !reset null
+    # Imagem única para todos os clientes, construída uma vez por versão (deploy/vps/atualizar.sh).
+    build: !reset null
+    image: gastrotag-api:${GT_VERSAO:?Defina GT_VERSAO}
+  frontend:
+    container_name: !reset null
+    build: !reset null
+    image: gastrotag-frontend:${GT_VERSAO:?Defina GT_VERSAO}
+    # Sem porta no servidor: só o proxy HTTPS (deploy/vps/proxy) chega aqui.
+    ports: !reset []
+    networks:
+      default:
+      proxy:
+        aliases:
+          - gt-${GT_CLIENTE:?Defina GT_CLIENTE}
+  backup:
+    container_name: !reset null
+
+networks:
+  proxy:
+    name: gastrotag_proxy
+    external: true

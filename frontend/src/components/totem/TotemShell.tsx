@@ -16,6 +16,7 @@ import { useKitchenTemplateSync, useLabelTemplate } from '@/hooks/useLabelTempla
 import { LABEL_TEMPLATES, LABEL_TEMPLATE_NOT_CHOSEN_TEXT, getLabelTemplate } from '@/utils/labelTemplates';
 import { cn } from '@/utils/cn';
 import { formatLongDay } from '@/utils/date';
+import { kitchenFormatter } from '@/utils/kitchenTimeZone';
 import { createPressGesture } from '@/utils/pressGesture';
 import { AdminUnlockDialog } from './AdminUnlockDialog';
 import { OperatorSheet } from './OperatorSheet';
@@ -36,6 +37,8 @@ export function TotemRoute() {
   if (!accessToken || !user) return <Navigate to="/totem/login" replace />;
   return <TotemShell />;
 }
+
+const clockFormat = kitchenFormatter('pt-BR', { hour: '2-digit', minute: '2-digit' });
 
 function TotemShell() {
   useKitchenTemplateSync(); // padrão da cozinha também na reimpressão do início
@@ -107,7 +110,7 @@ function TotemShell() {
 
   const outletContext: TotemOutletContext = { offline, pending: sync.pending, rejected: sync.rejected, refreshCounts: sync.refreshCounts };
 
-  const clock = new Intl.DateTimeFormat('pt-BR', { hour: '2-digit', minute: '2-digit', timeZone: 'America/Manaus' }).format(now);
+  const clock = clockFormat().format(now);
   const date = formatLongDay(now);
 
   return (

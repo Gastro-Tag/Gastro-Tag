@@ -123,7 +123,7 @@ Ajustes no diálogo de impressão do navegador. A mesma ajuda aparece em "Como c
 - **Escala:** 100% ou "Padrão" (não use "Ajustar à página").
 - **Cabeçalhos e rodapés:** desligados.
 
-O botão **Imprimir teste** (nos dois lugares acima) imprime uma etiqueta fictícia ("TESTE — NÃO USAR") no modelo que vale no aparelho; o modelo e a origem dele aparecem ao lado ("Sai no modelo: ..."). A data da etiqueta de teste é o dia da cozinha (fuso America/Manaus) mais 2. A impressão de teste não grava nada e não chama o servidor para imprimir (a tela só lê o padrão da cozinha, como já faz). Ainda não houve teste em impressora térmica física: confira a etiqueta de teste em papel antes de usar.
+O botão **Imprimir teste** (nos dois lugares acima) imprime uma etiqueta fictícia ("TESTE — NÃO USAR") no modelo que vale no aparelho; o modelo e a origem dele aparecem ao lado ("Sai no modelo: ..."). A data da etiqueta de teste é o dia da cozinha (fuso configurado no servidor; padrão America/Manaus) mais 2. A impressão de teste não grava nada e não chama o servidor para imprimir (a tela só lê o padrão da cozinha, como já faz). Ainda não houve teste em impressora térmica física: confira a etiqueta de teste em papel antes de usar.
 
 Em todos os modelos, ao lado da data de descarte (no 60×40, na linha do "Descartar em") sai um bloco preto com o dia da semana do descarte (DOM, SEG, TER, QUA, QUI, SEX, SÁB). Ele é desenhado como imagem e sai mesmo com "gráficos de fundo" desligado.
 
